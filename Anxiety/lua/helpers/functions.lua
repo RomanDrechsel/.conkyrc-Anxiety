@@ -16,6 +16,33 @@ function InArray(tab, val)
     return false
 end
 
+function IsHexColor(color)
+    if not color or type(color) ~= "string" then
+        return false
+    end
+
+    color = color:gsub("^#", "")
+    if (#color ~= 6 and #color ~= 8) or not color:match("^%x+$") then
+        return false
+    end
+
+    return true
+end
+
+function SplitHexColor(color)
+    if not IsHexColor(color) then
+        return nil, nil, nil, nil
+    end
+
+    color = color:gsub("^#", "")
+    local r = tonumber(color:sub(1, 2), 16) / 255
+    local g = tonumber(color:sub(3, 4), 16) / 255
+    local b = tonumber(color:sub(5, 6), 16) / 255
+    local a = (tonumber(color:sub(7, 8), 16) or 255) / 255
+
+    return r, g, b, a
+end
+
 function FormatBytes(bytes)
     if bytes then
         bytes = tonumber(Trim(bytes))

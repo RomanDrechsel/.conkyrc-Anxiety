@@ -29,25 +29,37 @@ return {
     VideoCard = nil,
     AMDGPUAddress = nil,
     Colors = colors,
-    BackgroundImage = nil,
+    WindowBackgroundImage = nil,
+    WindowBackgroundColor = "#0B1C2CE8",
+    WindowBorder = {
+        Left = {
+            Width = 2,
+            Color = "#101D2E7F"
+        },
+    },
     MarginX = 10,
     MarginY = 10,
     Padding = 6,
 
     Clock = font("EP Boxi", 40, colors.Cyan, false),
     Date = font(headerFont, 16, colors.Muted, false),
-    Header = font(headerFont, 20, colors.Cyan, true),
+    Header = {
+        Text = font(headerFont, 20, colors.Cyan, true),
+        Line = {
+            Color = colors.Cyan,
+            Width = 4,
+        }
+    },
     Text = {
         Label = font(headerFont, 14, colors.Muted, false),
         Info = font(dataFont, 14, colors.Text, false),
         Special = font(dataFont, 15, colors.Violet, true),
         Large = font(dataFont, 17, colors.Text, true)
     },
-
     LineGraph = {
         HistoryCount = 90,
         DefaultHeight = 100,
-        Background = "#101D2ECC",
+        Background = "#101D2EAA",
         Radius = 6,
         Gradient = true,
         ShowLastPoint = true,
@@ -55,7 +67,7 @@ return {
             Scale = 100,
             LineColor = colors.Cyan,
             LineWidth = 1.5,
-            Background = "#55E6FF40",
+            Background = "#101D2EAA",
             ShowLine = false
         },
         Border = {
@@ -72,7 +84,7 @@ return {
 
     PieGraph = {
         DefaultSize = 100,
-        Background = "#00000060",
+        Background = "#101D2EAA",
         PaddingPercent = 5,
         Graph = {
             Scale = 100,
@@ -100,7 +112,7 @@ return {
 
     BarGraph = {
         DefaultHeight = 15,
-        Background = "#182A40",
+        Background = "#101D2EAA",
         Radius = 5,
         Graph = {
             Scale = 100,

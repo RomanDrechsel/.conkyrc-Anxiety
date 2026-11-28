@@ -34,14 +34,22 @@ function GraphStyle.rounded(cr, x, y, width, height, radius)
 end
 
 function GraphStyle.gradient(cr, x1, y1, x2, y2, color1, color2, fade)
+    local r, g, b, a = SplitHexColor(color1)
+    if not r or not g or not b or not a then
+        return
+    end
+
     local p = cairo_pattern_create_linear(x1, y1, x2, y2)
-    local r, g, b, a = HexToRGBA(color1)
     cairo_pattern_add_color_stop_rgba(p, 0, r, g, b, a)
 
     if fade then
         cairo_pattern_add_color_stop_rgba(p, 1, r, g, b, 0)
     else
-        r, g, b, a = HexToRGBA(color2 or color1)
+        r, g, b, a = SplitHexColor(color2 or color1)
+        if not r or not g or not b or not a then
+            cairo_pattern_destroy(p)
+            return
+        end
         cairo_pattern_add_color_stop_rgba(p, 1, r, g, b, a)
     end
 

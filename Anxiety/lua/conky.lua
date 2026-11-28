@@ -55,6 +55,7 @@ function conky_pre()
         return
     end
 
+    -- update ticks for some classes
     if Sensors then
         Sensors:Update()
     end
@@ -77,6 +78,7 @@ function conky_pre()
         NET:Update()
     end
 
+    -- create cairo surface and cairo context to draw on
     local cs = conky_surface()
     if not cs then
         print("No cairo surface")
@@ -84,13 +86,10 @@ function conky_pre()
     end
     local cr = cairo_create(cs)
 
-    if background == nil and Config.BackgroundImage then
-        background = cairo_image_surface_create_from_png(pwd .. "../" .. Config.BackgroundImage)
-    end
-
+    -- Draw all widgets
     if cr then
         if Draw then
-            Draw:Background(cr, background)
+            Draw:WindowBackground(cr, conky_window)
         end
 
         local y = Config.MarginY
@@ -123,7 +122,12 @@ function conky_pre()
         if Processes then
             y = Processes:Display(cr, y)
         end
+
+        if Draw then
+            Draw:WindowBorder(cr, conky_window)
+        end
     end
 
+    -- destory cairo context
     cairo_destroy(cr)
 end
