@@ -8,7 +8,11 @@ dofile(root .. "/lua/helpers/init_functions.lua")
 local monitor = GetRightmostMonitor()
 local geometry = GetAvailableScreenGeometry(monitor)
 local height = geometry and geometry.Height or 1440
+local width = 370
+local alignment = "middle_right"
 
+print("[Anxiety] Conky window position: monitor " .. monitor .. " at " .. alignment)
+print("[Anxiety] Conky window size: " .. width .. "x" .. height .. "px")
 
 conky.config = {
     lua_load = '/mnt/zusatz/Coding/Github/MyConky/Anxiety/lua/conky.lua', --lua_load
@@ -26,15 +30,16 @@ conky.config = {
     own_window_class = 'Anxiety',
     own_window_namespace = 'dock',
 	own_window_hints = 'above,sticky,skip_taskbar,skip_pager',
-    own_window_color = '#D9080F1C',
+    own_window_color = '#00000000',
 	show_graph_scale = false,
-	alignment = 'middle_right',
+	alignment = alignment,
 	gap_x = 0,
-	gap_y = -360,
+	gap_y = 0,
 	use_xft = true,
-	maximum_width = 350,
-    minimum_width = 350,
-	minimum_height = 1384,
+	maximum_width = width,
+    minimum_width = width,
+	minimum_height = height,
+    maximum_height = height,
     output_backend = 'wayland',
     display = monitor,
 	lua_draw_hook_pre = 'pre',
