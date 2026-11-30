@@ -7,11 +7,16 @@ import re
 import shutil
 import subprocess
 import tempfile
+import os
 from pathlib import Path
 
+project_root = Path(__file__).resolve().parent.parent
+lua_directory = project_root / "lua"
+env = os.environ.copy()
+env["LUA_PATH"] = f"{lua_directory}/?.lua;;"
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = ROOT / "lua" / "customization_schema.lua"
+SCHEMA = ROOT / "lua" / "loader" / "customization_schema.lua"
 
 LUA_TOKENS = re.compile(
     r"--\[(?P<comment_level>=*)\[.*?\](?P=comment_level)\]"
@@ -26,8 +31,8 @@ COLOR_FIELDS = {"Background", "Color", "EmptyColor", "EndColor", "FontColor", "L
 
 READ_REFERENCES = r"""
 local root = arg[1]
-local json = dofile(root .. "/lua/json.lua")
-local customization = dofile(root .. "/lua/customization.lua")
+local json = dofile(root .. "/lua/helpers/json.lua")
+local customization = dofile(root .. "/lua/loader/customization.lua")
 
 local function read(file, name)
     local value, err = customization.read(root .. "/" .. file, name)
@@ -48,9 +53,9 @@ local function types(value)
 end
 
 io.write(json.stringify({
-    theme = types(read("themes/theme_nebula.lua", "Theme")),
-    en = types(read("language/en.lua", "Locale")),
-    de = types(read("language/de.lua", "Locale"))
+    theme = types(read("/lua/buildIn/themes/theme_nebula.lua", "Theme")),
+    en = types(read("/lua/buildIn/languages/en.lua", "Locale")),
+    de = types(read("/lua/buildIn/languages/de.lua", "Locale"))
 }))
 """
 
@@ -82,16 +87,20 @@ def locale_keys():
 
 
 def read_references(lua_executable):
+
     with tempfile.TemporaryDirectory() as directory:
         script = Path(directory) / "read_references.lua"
         script.write_text(READ_REFERENCES, encoding="utf-8")
+
         result = subprocess.run(
             [lua_executable, str(script), str(ROOT)],
             check=True,
             capture_output=True,
             text=True,
             encoding="utf-8",
+            env=env,
         )
+
     return json.loads(result.stdout)
 
 

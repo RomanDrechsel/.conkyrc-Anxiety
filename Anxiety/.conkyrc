@@ -39,7 +39,6 @@ conky.config = {
 	maximum_width = width,
     minimum_width = width,
 	minimum_height = height,
-    maximum_height = height,
     output_backend = 'wayland',
     display = monitor,
 	lua_draw_hook_pre = 'pre',

@@ -10,28 +10,29 @@ package.path = pwd .. "?.lua;" .. package.path
 
 JSON = require("helpers.json")
 require("helpers.functions")
-local root = pwd .. "../"
 
-require('config')
+-- Load config
+local root = pwd .. "../"
 local ConfigLoader = require("loader.config_loader")
 local configLoader = ConfigLoader:new(pwd .. "buildIn/", pwd .. "../customizable/")
 configLoader.Debug = true
 Config = configLoader:load()
 
+-- load theme and merge with config
 local themeLoader = require("loader.theme_loader")
-
 Theme = themeLoader:load(root, Config.Theme)
 themeLoader:apply(Config, Theme)
 
-Config = configLoader:finalize(Config)
-
+-- load locale
 Locale = require("loader.language_loader"):load(root, Config.Language)
+
+configLoader:finalize(Config)
 
 print("[Anxiety] Using localization: '" .. Config.Language .. "'")
 print("[Anxiety] Using theme: '" .. Config.Theme .. "'")
 
 require('cairo')
-CacheDir = HomePath() .. ".cache/conky/Anxiety/"
+CacheDir = HomePath() .. ".cache/conky-Anxiety/"
 
 require('helpers.timer')
 require('helpers.draw')
@@ -48,9 +49,8 @@ require("widgets.harddisk")
 require("widgets.ram")
 require("widgets.network")
 require("widgets.processes")
-local background = nil
 
-function conky_pre()
+function conky_pre() -- called before drawing
     if conky_window == nil or conky_window.width <= 0 or conky_window.height <= 0 then
         return
     end

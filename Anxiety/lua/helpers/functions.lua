@@ -176,3 +176,25 @@ function VarDump(o)
         return tostring(o)
     end
 end
+
+function TableMerge(defaults, overrides)
+    local result = TableCopy(defaults or {})
+
+    if type(overrides) ~= "table" then
+        return result
+    end
+
+    for key, value in pairs(overrides) do
+        if type(value) == "table" then
+            if type(result[key]) == "table" then
+                result[key] = TableMerge(result[key], value)
+            else
+                result[key] = TableCopy(value)
+            end
+        else
+            result[key] = value
+        end
+    end
+
+    return result
+end

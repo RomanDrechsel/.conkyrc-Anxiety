@@ -1,45 +1,56 @@
 local colors = {
-    Background = "#080F1C",
-    Surface = "#101D2E",
-    Border = "#28445E",
-    Cyan = "#55E6FF",
     Blue = "#4788F5",
-    Violet = "#B49AFF",
+    Border = "#28445E",
     Text = "#E1EFFA",
+    Violet = "#B49AFF",
     Muted = "FF9BABB8",
-    Amber = "FFFA9614"
+    Cyan = "#55E6FF",
 }
 
 local headerFont = "DejaVu Sans"
 local dataFont = "DejaVu Sans Mono"
 
 Theme = {
-    Colors = colors,
-    BackgroundImage = nil,
+    WindowBackgroundImage = nil,
+    WindowBackgroundColor = "#0B1C2CE8",
+    WindowBorder = {
+        Left = {
+            Width = 2,
+            Color = "#101D2E7F"
+        },
+    },
     MarginX = 10,
     MarginY = 10,
     Padding = 3,
 
     Clock = _ENV.font("EP Boxi", 40, colors.Cyan, false),
     Date = _ENV.font(headerFont, 16, colors.Muted, false),
-    Header = _ENV.font(headerFont, 20, colors.Cyan, true),
+    Header = {
+        Text = _ENV.font(headerFont, 20, colors.Cyan, true),
+        Line = {
+            Color = colors.Cyan,
+            Width = 4,
+        }
+    },
     Text = {
         Label = _ENV.font(headerFont, 14, colors.Muted, false),
         Info = _ENV.font(dataFont, 14, colors.Text, false),
         Special = _ENV.font(dataFont, 15, colors.Violet, true),
         Large = _ENV.font(dataFont, 17, colors.Text, true)
     },
-
     LineGraph = {
+        HistoryCount = 90,
         DefaultHeight = 100,
-        Background = "#101D2ECC",
+        Background = "#101D2EAA",
         Radius = 6,
         Gradient = true,
         ShowLastPoint = true,
         Graph = {
+            Scale = 100,
             LineColor = colors.Cyan,
             LineWidth = 1.5,
-            Background = "#55E6FF40"
+            Background = "#101D2EAA",
+            ShowLine = false
         },
         Border = {
             Color = colors.Border,
@@ -55,12 +66,14 @@ Theme = {
 
     PieGraph = {
         DefaultSize = 100,
-        Background = "#00000060",
+        Background = "#101D2EAA",
         PaddingPercent = 5,
         Graph = {
+            Scale = 100,
             Color = colors.Blue,
             EndColor = colors.Cyan,
             EmptyColor = "#20334A",
+            FillColor = "#4788F540",
             BarWidthPercent = 24,
             PaddingPercent = 5,
             StartAngle = -90,
@@ -81,10 +94,12 @@ Theme = {
 
     BarGraph = {
         DefaultHeight = 15,
-        Background = "#182A40",
+        Background = "#101D2EAA",
         Radius = 5,
         Graph = {
+            Scale = 100,
             Color = colors.Blue,
+            FillColor = "#4788F540",
             EndColor = colors.Cyan
         },
         Border = {
@@ -111,5 +126,3 @@ Theme = {
         }
     }
 }
-
-return Theme

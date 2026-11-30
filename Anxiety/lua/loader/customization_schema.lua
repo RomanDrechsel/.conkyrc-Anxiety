@@ -12,6 +12,7 @@ return {
         ["Locale"] = "string",
         ["MEM"] = "string",
         ["Memory"] = "string",
+        ["NA"] = "string",
         ["Name"] = "string",
         ["Network"] = "string",
         ["NoNetwork"] = "string",
@@ -26,7 +27,6 @@ return {
         ["VideoCard"] = "string",
     },
     ["theme"] = {
-        ["BackgroundImage"] = "string",
         ["BarGraph"] = {
             ["Background"] = "color",
             ["Border"] = {
@@ -37,6 +37,8 @@ return {
             ["Graph"] = {
                 ["Color"] = "color",
                 ["EndColor"] = "color",
+                ["FillColor"] = "string",
+                ["Scale"] = "number",
             },
             ["Grid"] = {
                 ["Color"] = "color",
@@ -51,17 +53,6 @@ return {
             ["FontFamily"] = "string",
             ["FontSize"] = "number",
         },
-        ["Colors"] = {
-            ["Amber"] = "color",
-            ["Background"] = "color",
-            ["Blue"] = "color",
-            ["Border"] = "color",
-            ["Cyan"] = "color",
-            ["Muted"] = "color",
-            ["Surface"] = "color",
-            ["Text"] = "color",
-            ["Violet"] = "color",
-        },
         ["Date"] = {
             ["Bold"] = "boolean",
             ["FontColor"] = "color",
@@ -69,10 +60,16 @@ return {
             ["FontSize"] = "number",
         },
         ["Header"] = {
-            ["Bold"] = "boolean",
-            ["FontColor"] = "color",
-            ["FontFamily"] = "string",
-            ["FontSize"] = "number",
+            ["Line"] = {
+                ["Color"] = "color",
+                ["Width"] = "number",
+            },
+            ["Text"] = {
+                ["Bold"] = "boolean",
+                ["FontColor"] = "color",
+                ["FontFamily"] = "string",
+                ["FontSize"] = "number",
+            },
         },
         ["LineGraph"] = {
             ["Background"] = "color",
@@ -86,6 +83,8 @@ return {
                 ["Background"] = "color",
                 ["LineColor"] = "color",
                 ["LineWidth"] = "number",
+                ["Scale"] = "number",
+                ["ShowLine"] = "boolean",
             },
             ["Grid"] = {
                 ["Color"] = "color",
@@ -93,6 +92,7 @@ return {
                 ["PartsX"] = "number",
                 ["PartsY"] = "number",
             },
+            ["HistoryCount"] = "number",
             ["Radius"] = "number",
             ["ShowLastPoint"] = "boolean",
         },
@@ -123,6 +123,7 @@ return {
                 ["Color"] = "color",
                 ["EmptyColor"] = "color",
                 ["EndColor"] = "color",
+                ["FillColor"] = "string",
                 ["Label"] = {
                     ["Bold"] = "boolean",
                     ["FontColor"] = "color",
@@ -130,6 +131,7 @@ return {
                     ["FontSize"] = "number",
                 },
                 ["PaddingPercent"] = "number",
+                ["Scale"] = "number",
                 ["ShowValue"] = "boolean",
                 ["StartAngle"] = "number",
                 ["ValueFont"] = {
@@ -170,6 +172,13 @@ return {
                 ["FontColor"] = "color",
                 ["FontFamily"] = "string",
                 ["FontSize"] = "number",
+            },
+        },
+        ["WindowBackgroundColor"] = "string",
+        ["WindowBorder"] = {
+            ["Left"] = {
+                ["Color"] = "color",
+                ["Width"] = "number",
             },
         },
     },

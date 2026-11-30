@@ -64,35 +64,98 @@ function Customization.read(path, objectName)
     return result
 end
 
-function Customization.load(loader, root, load_file)
-    local function readValid(path)
-        local object, err, code = Customization.read(path, loader.objectName)
-        if err then
-            return nil, err, code
-        end
+local function deepCopy(value)
+    if type(value) ~= "table" then
+        return value
+    end
 
-        local ok, validationError = validate(object, loader.schema, loader.objectName, loader.optional or {}, loader.dateFormats)
-        if not ok then
-            return nil, validationError
+    local result = {}
+
+    for key, entry in pairs(value) do
+        result[key] = deepCopy(entry)
+    end
+
+    return result
+end
+
+local function deepMerge(defaults, overrides)
+    local result = deepCopy(defaults)
+
+    for key, value in pairs(overrides) do
+        if type(value) == "table" and type(result[key]) == "table" then
+            result[key] = deepMerge(result[key], value)
+        else
+            result[key] = deepCopy(value)
         end
-        return object
+    end
+
+    return result
+end
+
+function Customization.load(loader, root, load_file)
+    local fallbackObject = nil
+
+    local function validateObject(object)
+        return validate(
+            object,
+            loader.schema,
+            loader.objectName,
+            loader.optional or {},
+            loader.dateFormats
+        )
     end
 
     local function useFallback(reason)
-        local path = root .. loader.builtInDirectory .. "/" .. loader.fallback .. ".lua"
         if reason then
             print(("[Anxiety] %s: %s. Using %s."):format(loader.objectName, reason, loader.fallback))
         end
-        local object, err = readValid(path)
-        if not object then
-            error(("[Anxiety] Invalid %s fallback at %s: %s"):format(loader.objectName, path, err), 0)
+
+        if fallbackObject then
+            return deepCopy(fallbackObject)
         end
+
+        local path = root .. loader.builtInDirectory .. "/" .. loader.fallback .. ".lua"
+        local object, err = Customization.read(path, loader.objectName)
+
+        if not object then
+            error(("[Anxiety] Invalid %s fallback at %s: %s"):format(loader.objectName, path, tostring(err)), 0)
+        end
+
+        local ok, validationError = validateObject(object)
+
+        if not ok then
+            error(("[Anxiety] Invalid %s fallback at %s: %s"):format(loader.objectName, path, tostring(validationError)), 0)
+        end
+
+        fallbackObject = object
+
+        return deepCopy(fallbackObject)
+    end
+
+    local function readValid(path)
+        local object, err, code = Customization.read(path, loader.objectName)
+
+        if not object then
+            return nil, err, code
+        end
+
+        -- Merge missing properties from the fallback object.
+        object = deepMerge(useFallback(), object)
+
+        -- Validate the complete merged object.
+        local ok, validationError = validateObject(object)
+
+        if not ok then
+            return nil, validationError
+        end
+
         return object
     end
 
     if load_file == nil then
         return useFallback()
     end
+
     local name = type(load_file) == "string" and load_file:gsub("%.lua$", "")
     if not name or not name:match("^[%w_-]+$") then
         return useFallback("invalid file name in " .. loader.setting)
@@ -100,24 +163,32 @@ function Customization.load(loader, root, load_file)
 
     local file = "/" .. name .. ".lua"
     local path = root .. loader.customDirectory .. file
+
     local object, err, code = readValid(path)
+
     if object then
         return object
     end
-    if code ~= 2 then -- ENOENT: the requested custom file does not exist.
-        return useFallback(path .. ": " .. err)
+
+    -- Fall back immediately if the custom file exists but is invalid.
+    if code ~= 2 then
+        return useFallback(path .. ": " .. tostring(err))
     end
 
     if name == loader.fallback then
         return useFallback()
     end
 
+    -- Try the requested built-in customization.
     path = root .. loader.builtInDirectory .. file
+
     object, err = readValid(path)
+
     if object then
         return object
     end
-    return useFallback(path .. ": " .. err)
+
+    return useFallback(path .. ": " .. tostring(err))
 end
 
 return Customization

@@ -4,7 +4,7 @@ local ThemeLoader = {
     setting = "Config.Theme",
     objectName = "Theme",
     schema = require("loader.customization_schema").theme,
-    optional = { ["Theme.BackgroundImage"] = true },
+    rules = require("loader.customization_rules").theme,
     customDirectory = "customizable/themes",
     builtInDirectory = "lua/buildIn/themes",
     fallback = "theme_nebula"

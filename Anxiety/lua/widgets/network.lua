@@ -7,14 +7,16 @@ function NET:new()
     self:_getPing()
 
     self._json = nil
-    if Config.NetworkGraph then
-        self.Graph = LineGraph:new(Config.LineGraph, nil, 70)
+    self.Graph = LineGraph:new(nil, nil, 70)
 
-        self.Graph.Lines = {
-            ["down"] = Config.NetworkGraph.Download,
-            ["up"] = Config.NetworkGraph.Upload,
-        }
-    end
+    self.Graph.Lines = {
+        ["down"] = TableMerge(Config.NetworkGraph.Download, {
+            Scale = Config.Network.DownloadMaxBytesPerSecond
+        }),
+        ["up"] = TableMerge(Config.NetworkGraph.Upload, {
+            Scale = Config.Network.UploadMaxBytesPerSecond
+        })
+    }
     return self
 end
 

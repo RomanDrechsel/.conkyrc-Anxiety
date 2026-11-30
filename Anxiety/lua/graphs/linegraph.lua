@@ -2,17 +2,16 @@ LineGraph = {}
 LineGraph.__index = LineGraph
 
 function LineGraph:new(config, width, height)
-    local o = setmetatable({ Data = {}, Lines = {}, Width = width, Height = height }, self)
-    o:setConfig(config or Config.LineGraph)
-    return o
-end
+    local o = setmetatable({
+        Data = {},
+        Lines = {},
+        Width = width,
+        Height = height
+    }, self)
 
-function LineGraph:setConfig(config)
-    self.Config = TableCopy(config or {})
-    self.Config.Graph = self.Config.Graph or {}
-    self.Config.Border = self.Config.Border or {}
-    self.Config.Grid = self.Config.Grid or {}
-    self.Config.Graph.Scale = self.Config.Graph.Scale or 100
+    o.Config = TableMerge(Config.LineGraph, config)
+
+    return o
 end
 
 function LineGraph:Draw(cr, x, y, data)
@@ -40,7 +39,6 @@ function LineGraph:Draw(cr, x, y, data)
 
     for key, _ in pairs(data) do
         self.Data[key] = self.Data[key] or {}
-        self.Lines[key] = self.Lines[key] or self.Config.Graph
     end
 
     local keys = {}
@@ -59,10 +57,24 @@ function LineGraph:Draw(cr, x, y, data)
     local series = {}
     for _, key in ipairs(keys) do
         local history = self.Data[key]
-        local style = self.Lines[key] or self.Config.Graph
-        local scale = GraphStyle.number(style.Scale, 100)
-        if scale <= 0 then
-            scale = 100
+        local line = self.Lines[key]
+
+        -- Accept a numeric scale or a table of per-line overrides.
+        if type(line) == "number" then
+            line = { Scale = line }
+        end
+
+        local style = TableMerge(self.Config.Graph, line)
+
+        -- Use the graph scale if the line scale is missing or invalid.
+        local fallbackScale = GraphStyle.number(self.Config.Graph.Scale, 100)
+        if fallbackScale <= 0 or fallbackScale ~= fallbackScale or fallbackScale == math.huge then
+            fallbackScale = 100
+        end
+
+        local scale = GraphStyle.number(style.Scale, fallbackScale)
+        if scale <= 0 or scale ~= scale or scale == math.huge then
+            scale = fallbackScale
         end
         local lw = GraphStyle.clamp(GraphStyle.number(style.LineWidth, 1), 0, math.min(width, height))
         local dot = style.ShowLastPoint ~= false and self.Config.ShowLastPoint ~= false and lw > 0
