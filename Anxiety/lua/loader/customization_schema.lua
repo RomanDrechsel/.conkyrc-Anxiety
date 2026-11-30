@@ -103,11 +103,23 @@ return {
                 ["Background"] = "color",
                 ["LineColor"] = "color",
                 ["LineWidth"] = "number",
+                ["Text"] = {
+                    ["Bold"] = "boolean",
+                    ["FontColor"] = "color",
+                    ["FontFamily"] = "string",
+                    ["FontSize"] = "number",
+                },
             },
             ["Upload"] = {
                 ["Background"] = "color",
                 ["LineColor"] = "color",
                 ["LineWidth"] = "number",
+                ["Text"] = {
+                    ["Bold"] = "boolean",
+                    ["FontColor"] = "color",
+                    ["FontFamily"] = "string",
+                    ["FontSize"] = "number",
+                },
             },
         },
         ["Padding"] = "number",
@@ -147,6 +159,19 @@ return {
                 ["PartsX"] = "number",
             },
             ["PaddingPercent"] = "number",
+        },
+        ["Temperature"] = {
+            ["CPU"] = {
+                ["Colors"] = {
+                    ["$array"] = {
+                        ["Color"] = "color",
+                        ["Max"] = "number",
+                        ["Min"] = "number",
+                    },
+                },
+                ["DefaultColor"] = "color",
+                ["InvalidColor"] = "color",
+            },
         },
         ["Text"] = {
             ["Info"] = {

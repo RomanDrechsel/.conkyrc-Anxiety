@@ -24,24 +24,31 @@ function NET:Display(cr, y)
     y = Draw:Header(cr, Locale.Network, y)
 
     y = Draw:Row(cr, y, Locale.ExternIP, Config.Text.Label, nil, nil, Locale.Ping, nil)
-
     y = Draw:Row(cr, y, self.CurrentIP, Config.Text.Large, nil, nil, self:Ping(), nil)
 
     if self._json and self.Graph then
-        local down = self._json["speed_down"]
-        local up = self._json["speed_up"]
-        local speed = self:Speed()
-        local total = self:Total()
-        if not IsEmpty(speed) or not IsEmpty(total) then
-            y = Draw:Row(cr, y, speed, Config.Text.Info, nil, nil, total, nil)
-        end
+        local down      = self._json["speed_down"]
+        local up        = self._json["speed_up"]
 
-        local data = {
+        local totalDown = self._json["total_down"]
+        local totalUp   = self._json["total_up"]
+
+        local downFont  = Config.NetworkGraph.Download.Text
+        local upFont    = Config.NetworkGraph.Upload.Text
+
+        -- Download speed and total.
+        y               = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown) or "-", downFont)
+
+        -- Upload speed and total.
+        y               = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp) or "-", upFont)
+
+        -- Draw the network graph.
+        local data      = {
             ["down"] = down,
-            ["up"] = up,
+            ["up"] = up
         }
 
-        y = self.Graph:Draw(cr, Config.MarginX, y + 5, data)
+        y               = self.Graph:Draw(cr, Config.MarginX, y + 5, data)
     end
 
     return y
@@ -57,60 +64,6 @@ function NET:Update()
     if self._timerPing:Ready() then
         self:_getPing()
     end
-end
-
-function NET:Speed()
-    if self._json then
-        local down = self._json["speed_down"]
-        local up = self._json["speed_up"]
-
-        if up or down then
-            local ret = ""
-            if down then
-                ret = FormatBytes(down)
-            else
-                ret = "-"
-            end
-
-            ret = ret .. " / ";
-            if up then
-                ret = ret .. FormatBytes(up)
-            else
-                ret = ret .. "-"
-            end
-
-            return ret
-        end
-    end
-
-    return nil
-end
-
-function NET:Total()
-    if self._json then
-        local down = self._json["total_down"]
-        local up = self._json["total_up"]
-
-        if up or down then
-            local ret = ""
-            if down then
-                ret = FormatBytes(down)
-            else
-                ret = "-"
-            end
-
-            ret = ret .. " / ";
-            if up then
-                ret = ret .. FormatBytes(up)
-            else
-                ret = ret .. "-"
-            end
-
-            return ret
-        end
-    end
-
-    return nil
 end
 
 function NET:Ping()

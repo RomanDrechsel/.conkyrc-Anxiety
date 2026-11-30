@@ -18,6 +18,25 @@ local function validate(value, schema, path, optional, dateFormats)
         end
     elseif expected == "number" and (value ~= value or math.abs(value) == math.huge) then
         return nil, path .. ": expected a finite number"
+    elseif expected == "table" and schema["$array"] ~= nil then
+        local count, highest = 0, 0
+        for key in pairs(value) do
+            if type(key) ~= "number" or key < 1 or key % 1 ~= 0 then
+                return nil, path .. ": expected an array with positive integer indices"
+            end
+            count = count + 1
+            highest = math.max(highest, key)
+        end
+        if count ~= highest then
+            return nil, path .. ": array must not contain holes"
+        end
+        for index = 1, count do
+            local ok, err = validate(value[index], schema["$array"],
+                path .. "[" .. index .. "]", optional, dateFormats)
+            if not ok then
+                return nil, err
+            end
+        end
     elseif expected == "table" then
         for key, field in pairs(schema) do
             local ok, err = validate(rawget(value, key), field, path .. "." .. key, optional, dateFormats)
@@ -78,12 +97,17 @@ local function deepCopy(value)
     return result
 end
 
-local function deepMerge(defaults, overrides)
+local function deepMerge(defaults, overrides, schema)
+    -- Arrays are replaced as a whole, including explicitly empty arrays.
+    if type(schema) == "table" and schema["$array"] ~= nil then
+        return deepCopy(overrides)
+    end
     local result = deepCopy(defaults)
 
     for key, value in pairs(overrides) do
         if type(value) == "table" and type(result[key]) == "table" then
-            result[key] = deepMerge(result[key], value)
+            result[key] = deepMerge(result[key], value,
+                type(schema) == "table" and schema[key] or nil)
         else
             result[key] = deepCopy(value)
         end
@@ -96,13 +120,23 @@ function Customization.load(loader, root, load_file)
     local fallbackObject = nil
 
     local function validateObject(object)
-        return validate(
+        local ok, err = validate(
             object,
             loader.schema,
             loader.objectName,
             loader.optional or {},
             loader.dateFormats
         )
+        if not ok then
+            return nil, err
+        end
+
+        -- Apply semantic theme rules after structural validation.
+        if loader.objectName == "Theme" then
+            local rules = require("loader.customization_rules")
+            return rules.theme.validate(object)
+        end
+        return true
     end
 
     local function useFallback(reason)
@@ -140,7 +174,10 @@ function Customization.load(loader, root, load_file)
         end
 
         -- Merge missing properties from the fallback object.
-        object = deepMerge(useFallback(), object)
+        if type(object) ~= "table" then
+            return nil, loader.objectName .. ": expected a table"
+        end
+        object = deepMerge(useFallback(), object, loader.schema)
 
         -- Validate the complete merged object.
         local ok, validationError = validateObject(object)

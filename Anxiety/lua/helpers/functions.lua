@@ -47,13 +47,13 @@ function FormatBytes(bytes)
     if bytes then
         bytes = tonumber(Trim(bytes))
         if bytes > 1073741824 then
-            return string.format("%.2fGiB", bytes / 1073741824)
+            return string.format("%.2f GiB", bytes / 1073741824)
         elseif bytes > 1048576 then
-            return string.format("%.2fMiB", bytes / 1048576)
+            return string.format("%.2f MiB", bytes / 1048576)
         elseif bytes > 1024 then
-            return string.format("%.2fKiB", bytes / 1024)
+            return string.format("%.2f KiB", bytes / 1024)
         else
-            return string.format("%.0fB", bytes)
+            return string.format("%.0f B", bytes)
         end
     end
     return Locale.NA

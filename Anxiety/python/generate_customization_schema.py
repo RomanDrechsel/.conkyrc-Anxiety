@@ -27,7 +27,7 @@ LUA_TOKENS = re.compile(
     re.DOTALL,
 )
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
-COLOR_FIELDS = {"Background", "Color", "EmptyColor", "EndColor", "FontColor", "LineColor"}
+COLOR_FIELDS = {"Background", "Color", "EmptyColor", "EndColor", "FontColor", "LineColor", "DefaultColor", "InvalidColor"}
 
 READ_REFERENCES = r"""
 local root = arg[1]
@@ -45,8 +45,28 @@ local function types(value)
         return type(value)
     end
     local result = {}
+    local count, highest = 0, 0
+    local hasNumeric, hasString = false, false
+    for key in pairs(value) do
+        if type(key) == "number" and key >= 1 and key % 1 == 0 then
+            hasNumeric = true
+            count = count + 1
+            highest = math.max(highest, key)
+        elseif type(key) == "string" then
+            hasString = true
+        else
+            error("reference keys must be strings or positive integer indices")
+        end
+    end
+    if hasNumeric then
+        assert(not hasString and count == highest, "reference arrays must be dense")
+        for index = 1, count do
+            result[index] = types(value[index])
+        end
+        return { ["$array"] = result }
+    end
     for key, item in pairs(value) do
-        assert(type(key) == "string", "reference keys must be strings")
+        assert(key ~= "$array", "$array is reserved for schema arrays")
         result[key] = types(item)
     end
     return result
@@ -105,17 +125,21 @@ def read_references(lua_executable):
 
 
 def theme_schema(fields, path=()):
-    result = {}
-    for key, value in fields.items():
-        if isinstance(value, dict):
-            result[key] = theme_schema(value, path + (key,))
-        elif value == "string" and (key in COLOR_FIELDS or path == ("Colors",)):
-            result[key] = "color"
-        elif value in {"string", "number", "boolean"}:
-            result[key] = value
-        else:
-            raise ValueError(f"Unsupported theme field type at {'.'.join(path + (key,))}: {value}")
-    return result
+    if isinstance(fields, dict):
+        if "$array" in fields:
+            items = [theme_schema(item, path + ("[]",)) for item in fields["$array"]]
+            if not items or any(item != items[0] for item in items[1:]):
+                raise ValueError(f"Array items must have a common schema at {'.'.join(path)}")
+            return {"$array": items[0]}
+        return {key: theme_schema(value, path + (key,)) for key, value in fields.items()}
+    # The JSON helper may serialize an empty Lua table as [].
+    if fields == []:
+        return {}
+    if fields == "string" and (path[-1:] and (path[-1] in COLOR_FIELDS or path[:-1] == ("Colors",))):
+        return "color"
+    if isinstance(fields, str) and fields in {"string", "number", "boolean"}:
+        return fields
+    raise ValueError(f"Unsupported theme field type at {'.'.join(path)}: {fields}")
 
 
 def lua_table(fields, depth=0):

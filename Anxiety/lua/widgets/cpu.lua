@@ -1,4 +1,6 @@
-CPU = { CPUName = "", GraphMain = nil, CPUCount = 1 }
+require("helpers.Temperature")
+
+CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, MinTemp = 30, MaxTemp = 95 }
 
 function CPU:new()
     self.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'")
@@ -12,6 +14,8 @@ function CPU:new()
         self._configSmallGraph.Graph.BarWidthPercent = 75
         self._configSmallGraph.Graph.Label.FontSize = 12
         self._configSmallGraph.PaddingPercent = 20
+        self.MinTemp = self:GetMinTemperature()
+        self.MaxTemp = self:GetMaxTemperature()
     end
 
     if Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
@@ -46,8 +50,7 @@ function CPU:Display(cr, y)
 
         -- Draw total CPU utilization
         local util = self:Utilization(0)
-        self.GraphMain:Draw(cr, Config.MarginX, y, util, { util .. "%", self:Temp() })
-
+        self.GraphMain:Draw(cr, Config.MarginX, y, util, { util .. "%", Temperature:new(self:Temp(), Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU) })
         self.GraphsSmall = self.GraphsSmall or {}
 
         if showCores then
@@ -82,14 +85,29 @@ function CPU:Temp()
     if Sensors and Sensors.Json then
         local temp = Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_input")
         if temp then
-            return ToNumber(temp) .. "°C"
+            return ToNumber(temp)
         end
     end
-    return ""
+    return nil
 end
 
 function CPU:Utilization(cpu)
     return tonumber(conky_parse("${cpu cpu" .. cpu .. "}"))
+end
+
+function CPU:GetMaxTemperature()
+    if not Sensors or not Sensors.Json then
+        return nil
+    end
+    return Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_max") or Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_crit")
+end
+
+function CPU:GetMinTemperature()
+    if not Sensors or not Sensors.Json then
+        return nil
+    end
+
+    return Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_min")
 end
 
 CPU:new()

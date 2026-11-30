@@ -71,15 +71,23 @@ function PieGraph:Draw(cr, x, y, data, label)
         cairo_text_extents(cr, text, ext)
         cairo_new_path(cr); cairo_move_to(cr, cx - ext.width / 2 - ext.x_bearing, cy - ext.height / 2 - ext.y_bearing); cairo_show_text(cr, text); cairo_new_path(cr)
     end
+
     if label ~= nil then
-        if type(label) ~= 'table' then
+        if type(label) ~= "table" or getmetatable(label) == Temperature then
             label = { label }
         end
 
-        Draw:Font(cr, graph.Label)
+        local fontHeight = GetFontHeight(cr)
 
         for i, line in ipairs(label) do
-            Draw:PointText(cr, line, cx, cy + radius * 1.4 + GetFontHeight(cr) * (i - 1))
+            local textY = cy + radius * 1.4 + fontHeight * (i - 1)
+
+            if type(line) == "table" and getmetatable(line) == Temperature then
+                line:Draw(cr, cx, textY)
+            else
+                Draw:Font(cr, graph.Label)
+                Draw:PointText(cr, line, cx, textY)
+            end
         end
     end
 

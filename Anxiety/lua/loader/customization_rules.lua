@@ -25,6 +25,54 @@ for _, edge in ipairs(edges) do
     optional[path .. ".Color"] = true
 end
 
+local function validateTemperatureProfile(temperature, path)
+    if type(temperature) ~= "table" then
+        return false, path .. " must be a table"
+    end
+    for _, key in ipairs({ "DefaultColor", "InvalidColor" }) do
+        if not isHexColor(temperature[key]) then
+            return false, path .. "." .. key .. " must be a valid hex color"
+        end
+    end
+    local colors = temperature.Colors
+    if type(colors) ~= "table" then
+        return false, path .. ".Colors must be an array"
+    end
+    local count, highest = 0, 0
+    for key in pairs(colors) do
+        if type(key) ~= "number" or key < 1 or key % 1 ~= 0 then
+            return false, path .. ".Colors must be an array"
+        end
+        count = count + 1
+        highest = math.max(highest, key)
+    end
+    if count == 0 or count ~= highest then
+        return false, path .. ".Colors must be a non-empty array without holes"
+    end
+    for index, entry in ipairs(colors) do
+        local entryPath = path .. ".Colors[" .. index .. "]"
+        if type(entry) ~= "table" then
+            return false, entryPath .. " must be a table"
+        end
+        local min, max = entry.Min, entry.Max
+        if type(min) ~= "number" or type(max) ~= "number"
+            or not (min >= 0 and max <= 1 and min < max) then
+            return false, entryPath .. ": expected 0 <= Min < Max <= 1"
+        end
+        if not isHexColor(entry.Color) then
+            return false, entryPath .. ".Color must be a valid hex color"
+        end
+        -- Gaps are allowed; overlapping ranges are not.
+        for previous = 1, index - 1 do
+            local other = colors[previous]
+            if min < other.Max and max > other.Min then
+                return false, entryPath .. " overlaps with Colors[" .. previous .. "]"
+            end
+        end
+    end
+    return true
+end
+
 local function validateTheme(theme)
     if type(theme) ~= "table" then
         return false, "Theme must be a table"
@@ -38,6 +86,27 @@ local function validateTheme(theme)
     if theme.WindowBackgroundColor ~= nil
         and not isHexColor(theme.WindowBackgroundColor) then
         return false, "Theme.WindowBackgroundColor must be a valid hex color"
+    end
+
+    local temperatures = theme.Temperature
+    if temperatures ~= nil then
+        if type(temperatures) ~= "table" then
+            return false, "Theme.Temperature must be a table"
+        end
+
+        for name, profile in pairs(temperatures) do
+            if type(name) ~= "string" then
+                return false, "Theme.Temperature profile names must be strings"
+            end
+
+            local ok, err = validateTemperatureProfile(
+                profile, "Theme.Temperature." .. name
+            )
+
+            if not ok then
+                return false, err
+            end
+        end
     end
 
     local borders = theme.WindowBorder
