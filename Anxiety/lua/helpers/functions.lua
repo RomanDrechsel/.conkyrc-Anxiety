@@ -1,3 +1,7 @@
+function Log(str)
+    print(((Config and Config.LogPrefix) or "") .. VarDump(str))
+end
+
 function Trim(s)
     return tostring(s):match("^%s*(.-)%s*$")
 end
@@ -47,13 +51,13 @@ function FormatBytes(bytes)
     if bytes then
         bytes = tonumber(Trim(bytes))
         if bytes > 1073741824 then
-            return string.format("%.2f GiB", bytes / 1073741824)
+            return string.format("%.2f", bytes / 1073741824) .. Locale.GiB
         elseif bytes > 1048576 then
-            return string.format("%.2f MiB", bytes / 1048576)
+            return string.format("%.2f", bytes / 1048576) .. Locale.MiB
         elseif bytes > 1024 then
-            return string.format("%.2f KiB", bytes / 1024)
+            return string.format("%.2f", bytes / 1024) .. Locale.KiB
         else
-            return string.format("%.0f B", bytes)
+            return string.format("%.0f", bytes) .. Locale.Byte
         end
     end
     return Locale.NA
@@ -88,10 +92,17 @@ function ShellQuote(value)
     return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
 end
 
-function IsPackageInstalled(package)
-    return os.execute(
-        "pacman -Q " .. ShellQuote(package) .. " >/dev/null 2>&1"
-    ) == true
+function CommandExists(command)
+    if type(command) ~= "string" or command == "" then
+        return false
+    end
+
+    -- Prevent shell command injection.
+    if not command:match("^[%w_%.%-]+$") then
+        return false
+    end
+
+    return os.execute("command -v " .. command .. " >/dev/null 2>&1") == true
 end
 
 function DirExists(path)
@@ -102,12 +113,12 @@ function FileExists(path)
     return os.execute("test -f " .. ShellQuote(path)) == true
 end
 
-function ToNumber(number)
+function FloatToNumber(number)
     number = tonumber(number)
     if number then
         return math.floor(number + 0.5)
     end
-    return -1
+    return nil
 end
 
 function TableCopy(t)

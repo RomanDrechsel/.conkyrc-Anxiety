@@ -1,37 +1,45 @@
-Locale = {}
+return {
 
-Locale.Locale = "en_US";
+    Locale = "en_US",
 
-Locale.Clock = "%I:%M:%S%p"
-Locale.Date = "%A, %B %d. %Y"
+    Clock = "%I:%M:%S%p",
+    Date = "%A, %B %d. %Y",
 
-Locale.System = "System"
-Locale.Host = "Host / User"
-Locale.Uptime = "Uptime"
-Locale.Processes = "Processes"
+    System = "System",
+    Host = "Host / User",
+    Uptime = "Uptime",
+    Processes = "Processes",
 
-Locale.CPU = "CPU"
+    CPU = "CPU",
 
-Locale.RAM = "RAM"
-Locale.Swap = "SWAP"
+    RAM = "RAM",
+    Swap = "SWAP",
 
-Locale.VideoCard = "Video"
-Locale.GPU = "GPU"
-Locale.Memory = "Memory"
-Locale.Fan = "Fan"
-Locale.Power = "Usage"
+    GrapicsCard = "Graphics card",
+    GPU = "Usage",
+    Utilization = "Load",
+    Memory = "Memory",
+    Fan = "Fan",
+    RPM = "rpm",
+    Power = "Power",
 
-Locale.Disk = "Hard disk"
+    Disk = "Hard disk",
 
-Locale.Network = "Network"
-Locale.ExternIP = "External IP"
-Locale.Ping = "Ping"
-Locale.NoNetwork = "No internet!"
+    Network = "Network",
+    ExternIP = "External IP",
+    Ping = "Ping",
+    NoNetwork = "No internet!",
 
-Locale.Name = "Name"
-Locale.PID = "PID"
-Locale.MEM = "MEM"
+    Name = "Name",
+    PID = "PID",
+    MEM = "MEM",
 
-Locale.NA = "N/A"
+    NA = "N/A",
 
-return Locale;
+    GiB = "GiB",
+    MiB = "MiB",
+    KiB = "KiB",
+    Byte = "B",
+
+    Watt = "W",
+}

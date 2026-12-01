@@ -28,8 +28,8 @@ Locale = require("loader.language_loader"):load(root, Config.Language)
 
 configLoader:finalize(Config)
 
-print("[Anxiety] Using localization: '" .. Config.Language .. "'")
-print("[Anxiety] Using theme: '" .. Config.Theme .. "'")
+Log("Using localization: '" .. Config.Language .. "'")
+Log("Using theme: '" .. Config.Theme .. "'")
 
 require('cairo')
 CacheDir = HomePath() .. ".cache/conky-Anxiety/"
@@ -60,9 +60,9 @@ function conky_pre() -- called before drawing
         Sensors:Update()
     end
 
-    if GPU_Nvidia then
-        GPU_Nvidia:Update()
-    elseif GPU_AMD then
+
+    -- GPU_Nvidia needs no update
+    if GPU_AMD then
         GPU_AMD:Update()
     end
 
@@ -81,7 +81,7 @@ function conky_pre() -- called before drawing
     -- create cairo surface and cairo context to draw on
     local cs = conky_surface()
     if not cs then
-        print("No cairo surface")
+        Log("No cairo surface")
         return
     end
     local cr = cairo_create(cs)

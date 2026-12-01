@@ -41,7 +41,7 @@ function Disk:Temp()
     if Sensors and Sensors.Json then
         local curr = Sensors.FindNumber(nil, "nvme-pci-", "Composite", "temp1_input");
         if curr then
-            return ToNumber(curr) .. "°C"
+            return FloatToNumber(curr) .. "°C"
         end
     end
     return "";
@@ -80,7 +80,7 @@ function Disk:Update()
                 local _, size, used, _, _, mount = line:match("(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)")
                 if InArray(Config.Partitions, mount) then
                     local percent = tonumber(string.format("%.2f", used / size * 100))
-                    self._df[mount] = { size = ToNumber(size) * 1024, used = ToNumber(used) * 1024, percent = percent }
+                    self._df[mount] = { size = FloatToNumber(size) * 1024, used = FloatToNumber(used) * 1024, percent = percent }
                 end
             end
         end

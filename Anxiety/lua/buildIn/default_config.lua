@@ -1,5 +1,5 @@
 return {
-    -- Config: --
+    LogPrefix = "[Anxiety] ",
     Language = "en",
     Theme = "theme_nebula",
     Partitions = { "/" },

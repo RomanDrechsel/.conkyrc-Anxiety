@@ -1,47 +1,57 @@
-Sensors = {}
+Sensors = { Init = false, Json = nil }
+Sensors.__index = Sensors
 
 function Sensors:new()
     local sensors = setmetatable({}, self)
-    if IsPackageInstalled("sensors") == false then
-        print("Package \"sensors\" not installed!")
-        print("run \"sudo pacman -Sq lm_sensors\"")
+    if not CommandExists("sensors") then
+        Log("Package \"sensors\" not installed!")
     else
         sensors.Init = true
+        sensors:Update()
     end
 
     return sensors
 end
 
 function Sensors:Update()
+    self.Json = nil
+
+    if not self.Init then
+        return
+    end
+
     local sensors = ReadCli("sensors -j")
     if IsEmpty(sensors) then
-        self.Json = nil
-    else
-        local success, json = pcall(JSON.parse, sensors)
-        if success and json and json ~= JSON.null then
-            self.Json = json
-        else
-            self.Json = nil
-        end
+        return
+    end
+
+    local success, json = pcall(JSON.parse, sensors)
+
+    if success and type(json) == "table" and json ~= JSON.null then
+        self.Json = json
     end
 end
 
 function Sensors:Get(...)
+    if not self.Init or not self.Json then
+        return nil
+    end
+
+    local value = self.Json
     for i = 1, select("#", ...) do
         local key = select(i, ...)
 
-        if type(self.Json) ~= "table" or key == nil then
+        if type(value) ~= "table" or key == nil then
             return nil
         end
 
-        self.Json = self.Json[key]
-
-        if self.Json == nil then
+        value = value[key]
+        if value == nil then
             return nil
         end
     end
 
-    return self.Json
+    return value
 end
 
 function Sensors:GetNumber(default, ...)
@@ -71,3 +81,5 @@ end
 function Sensors:FindNumber(default, chipPrefix, ...)
     return tonumber(self:Find(chipPrefix, ...)) or default
 end
+
+Sensors = Sensors:new()

@@ -1,28 +1,36 @@
-require("helpers.Temperature")
+require("helpers.temperature")
 
-CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, MinTemp = 30, MaxTemp = 95 }
+---@class CPU
+---@field GraphMain PieGraph|nil
+---@field _configSmallGraph table|nil
+---@field GraphLine LineGraph|nil
+CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, MinTemp = 30, MaxTemp = 95, _configSmallGraph = nil }
+CPU.__index = CPU
 
 function CPU:new()
-    self.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'")
-    self.CPUCount = tonumber(ReadCli("lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil)
+    local cpu = setmetatable({}, self)
+    cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or cpu.CPUName
+    cpu.CPUCount = tonumber(ReadCli("lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or cpu.CPUCount
 
     if Config.PieGraph.Graph.Color then
         local configMainGraph = TableCopy(Config.PieGraph)
         configMainGraph.Graph.Radius = 30
-        self.GraphMain = PieGraph:new(configMainGraph, 90, 170)
-        self._configSmallGraph = TableCopy(Config.PieGraph)
-        self._configSmallGraph.Graph.BarWidthPercent = 75
-        self._configSmallGraph.Graph.Label.FontSize = 12
-        self._configSmallGraph.PaddingPercent = 20
-        self.MinTemp = self:GetMinTemperature()
-        self.MaxTemp = self:GetMaxTemperature()
+        cpu.GraphMain = PieGraph:new(configMainGraph, 90, 170)
+        cpu._configSmallGraph = TableCopy(Config.PieGraph)
+        cpu._configSmallGraph.Graph.BarWidthPercent = 75
+        cpu._configSmallGraph.Graph.Label.FontSize = 12
+        cpu._configSmallGraph.PaddingPercent = 20
+
+        local temp = cpu:GetTemperature()
+        cpu.MinTemp = temp.Min or cpu.MinTemp
+        cpu.MaxTemp = temp.Max or temp.Critical or cpu.MaxTemp
     end
 
     if Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
-        self.GraphLine = LineGraph:new(Config.LineGraph, nil, 70)
+        cpu.GraphLine = LineGraph:new(Config.LineGraph, nil, 70)
     end
 
-    return self
+    return cpu
 end
 
 function CPU:Display(cr, y)
@@ -50,7 +58,8 @@ function CPU:Display(cr, y)
 
         -- Draw total CPU utilization
         local util = self:Utilization(0)
-        self.GraphMain:Draw(cr, Config.MarginX, y, util, { util .. "%", Temperature:new(self:Temp(), Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU) })
+        local temp = self:GetTemperature()
+        self.GraphMain:Draw(cr, Config.MarginX, y, util, { util .. "%", Temperature:new(temp.Current, Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU) })
         self.GraphsSmall = self.GraphsSmall or {}
 
         if showCores then
@@ -81,33 +90,36 @@ function CPU:Display(cr, y)
     return y
 end
 
-function CPU:Temp()
-    if Sensors and Sensors.Json then
-        local temp = Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_input")
-        if temp then
-            return ToNumber(temp)
-        end
-    end
-    return nil
-end
-
 function CPU:Utilization(cpu)
     return tonumber(conky_parse("${cpu cpu" .. cpu .. "}"))
 end
 
-function CPU:GetMaxTemperature()
-    if not Sensors or not Sensors.Json then
-        return nil
+function CPU:GetTemperature()
+    local profiles = {
+        { Chip = "k10temp-",  Label = "Tdie",         Sensor = "temp2" },
+        { Chip = "k10temp-",  Label = "Tctl",         Sensor = "temp1" },
+        { Chip = "coretemp-", Label = "Package id 0", Sensor = "temp1" }
+    }
+
+    for _, profile in ipairs(profiles) do
+        local sensor = Sensors:Find(profile.Chip, profile.Label)
+
+        if type(sensor) == "table" then
+            local prefix = profile.Sensor
+            local current = tonumber(sensor[prefix .. "_input"])
+
+            if current ~= nil then
+                return {
+                    Current = current,
+                    Min = tonumber(sensor[prefix .. "_min"]),
+                    Max = tonumber(sensor[prefix .. "_max"]),
+                    Critical = tonumber(sensor[prefix .. "_crit"])
+                }
+            end
+        end
     end
-    return Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_max") or Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_crit")
+
+    return { Current = nil, Min = nil, Max = nil, Critical = nil }
 end
 
-function CPU:GetMinTemperature()
-    if not Sensors or not Sensors.Json then
-        return nil
-    end
-
-    return Sensors:FindNumber(nil, "k10temp-", "Tctl", "temp1_min")
-end
-
-CPU:new()
+CPU = CPU:new()

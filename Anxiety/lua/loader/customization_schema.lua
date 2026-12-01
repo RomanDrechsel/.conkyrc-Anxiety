@@ -8,6 +8,7 @@ return {
         ["ExternIP"] = "string",
         ["Fan"] = "string",
         ["GPU"] = "string",
+        ["GrapicsCard"] = "string",
         ["Host"] = "string",
         ["Locale"] = "string",
         ["MEM"] = "string",
@@ -21,10 +22,11 @@ return {
         ["Power"] = "string",
         ["Processes"] = "string",
         ["RAM"] = "string",
+        ["RPM"] = "string",
         ["Swap"] = "string",
         ["System"] = "string",
         ["Uptime"] = "string",
-        ["VideoCard"] = "string",
+        ["Watt"] = "string",
     },
     ["theme"] = {
         ["BarGraph"] = {
@@ -162,6 +164,17 @@ return {
         },
         ["Temperature"] = {
             ["CPU"] = {
+                ["Colors"] = {
+                    ["$array"] = {
+                        ["Color"] = "color",
+                        ["Max"] = "number",
+                        ["Min"] = "number",
+                    },
+                },
+                ["DefaultColor"] = "color",
+                ["InvalidColor"] = "color",
+            },
+            ["GPU"] = {
                 ["Colors"] = {
                     ["$array"] = {
                         ["Color"] = "color",

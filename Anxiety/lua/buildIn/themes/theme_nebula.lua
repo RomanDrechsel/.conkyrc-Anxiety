@@ -1,9 +1,9 @@
 local colors = {
-    Cyan = "#55E6FF",
-    Blue = "#559CF5",
+    Cyan   = "#55E6FF",
+    Blue   = "#559CF5",
     Violet = "#C1ABFF",
-    Text = "#E1EFFA",
-    Muted = "#BCCBD9",
+    Text   = "#F0F6FF",
+    Muted  = "#8FA6BC",
 }
 local headerFont = "DejaVu Sans"
 local dataFont = "DejaVu Sans Mono"
@@ -128,16 +128,52 @@ Theme = {
 
     Temperature = {
         CPU = {
-            DefaultColor = "#E1EFFA",
-            InvalidColor = "#BCCBD9",
+            DefaultColor = colors.Muted,
+            InvalidColor = "FFFF3957",
             Colors = {
-                { Min = 0.00, Max = 0.20, Color = "#55E6FF" },
-                { Min = 0.20, Max = 0.40, Color = "#65DDB4" },
-                { Min = 0.40, Max = 0.70, Color = "#E1EFFA" },
-                { Min = 0.70, Max = 0.85, Color = "#FFE08A" },
-                { Min = 0.85, Max = 0.95, Color = "#FFAC55" },
-                { Min = 0.95, Max = 1.00, Color = "#FF647C" }
+                {
+                    Max = 0.70,
+                    Color = colors.Muted
+                },
+                {
+                    Min = 0.70,
+                    Max = 0.85,
+                    Color = "#FFE08A"
+                },
+                {
+                    Min = 0.85,
+                    Max = 0.95,
+                    Color = "#FFAC55"
+                },
+                {
+                    Min = 0.95,
+                    Color = "#FF647C"
+                }
             }
-        }
+        },
+        GPU = {
+            DefaultColor = colors.Text,
+            InvalidColor = "FFFF3957",
+            Colors = {
+                {
+
+                    Max = 0.70, Color = colors.Muted
+                },
+                {
+                    Min = 0.70,
+                    Max = 0.85,
+                    Color = "#FFE08A"
+                },
+                {
+                    Min = 0.85,
+                    Max = 0.95,
+                    Color = "#FFAC55"
+                },
+                {
+                    Min = 0.95,
+                    Color = "#FF647C"
+                }
+            }
+        },
     },
 }

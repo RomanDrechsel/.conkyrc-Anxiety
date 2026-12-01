@@ -1,10 +1,32 @@
 local Customization = {}
 
-local function validate(value, schema, path, optional, dateFormats)
-    local expected = type(schema) == "table" and "table" or schema
-    if value == nil and optional[path] then
+local function isOptional(path, optional)
+    if optional[path] then
         return true
     end
+
+    -- Normalize array indices.
+    local normalized = path:gsub("%[%d+%]", "[]")
+
+    if optional[normalized] then
+        return true
+    end
+
+    -- Normalize temperature profile names.
+    normalized = normalized:gsub(
+        "^Theme%.Temperature%.[^%.]+%.",
+        "Theme.Temperature.*."
+    )
+
+    return optional[normalized] == true
+end
+
+local function validate(value, schema, path, optional, dateFormats)
+    if value == nil and isOptional(path, optional) then
+        return true
+    end
+
+    local expected = type(schema) == "table" and "table" or schema
 
     local actual = type(value)
     if actual ~= expected and not (expected == "color" and actual == "string") then
@@ -120,28 +142,31 @@ function Customization.load(loader, root, load_file)
     local fallbackObject = nil
 
     local function validateObject(object)
+        local rules = loader.rules or {}
+        local optional = rules.optional or loader.optional or {}
+
+        -- Validate the schema.
         local ok, err = validate(
             object,
             loader.schema,
             loader.objectName,
-            loader.optional or {},
+            optional,
             loader.dateFormats
         )
         if not ok then
             return nil, err
         end
 
-        -- Apply semantic theme rules after structural validation.
-        if loader.objectName == "Theme" then
-            local rules = require("loader.customization_rules")
-            return rules.theme.validate(object)
+        -- Apply semantic customization rules.
+        if type(rules.validate) == "function" then
+            return rules.validate(object)
         end
         return true
     end
 
     local function useFallback(reason)
         if reason then
-            print(("[Anxiety] %s: %s. Using %s."):format(loader.objectName, reason, loader.fallback))
+            Log(("%s: %s. Using %s."):format(loader.objectName, reason, loader.fallback))
         end
 
         if fallbackObject then

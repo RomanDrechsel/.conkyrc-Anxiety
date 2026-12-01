@@ -1,13 +1,14 @@
 BarGraph = {}
 BarGraph.__index = BarGraph
+
 function BarGraph:new(config, height)
     local graph = setmetatable({}, self)
-    graph:setConfig(config or Config.BarGraph)
+    graph:_setConfig(config or Config.BarGraph)
     graph.Height = height or graph.Config.DefaultHeight
     return graph
 end
 
-function BarGraph:setConfig(config)
+function BarGraph:_setConfig(config)
     self.Config = TableCopy(config or {})
 end
 

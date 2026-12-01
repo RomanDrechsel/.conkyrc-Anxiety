@@ -40,7 +40,7 @@ function ConfigLoader:load(filename)
     local custom, customError = self:_loadFile(customPath)
 
     if not custom then
-        print("[ConfigLoader] Using default configuration: " .. tostring(customError))
+        Log("[ConfigLoader] Using default configuration: " .. tostring(customError))
         return self:_copy(defaults)
     end
 
@@ -55,7 +55,7 @@ end
 
 function ConfigLoader:_log(message)
     if self.Debug then
-        print("[ConfigLoader] " .. message)
+        Log("[ConfigLoader] " .. message)
     end
 end
 

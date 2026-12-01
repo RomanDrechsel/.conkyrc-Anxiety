@@ -1,26 +1,33 @@
-GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil }
+---@class GPU_AMD
+---@field GraphLine LineGraph|nil
+---@field _timerEveryMin Timer|nil
+GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil, _timerEveryMin = nil }
+GPU_AMD.__index = GPU_AMD
 
+---@return GPU_AMD
 function GPU_AMD:new()
-    self.Path, self.PCIAddress = self:_findDevice()
-    self.HwmonPath = nil
-    self.DriverVersion = nil
-    self.CardName = nil
-    self.GraphLine = nil
-    self.Data = {}
-    self._timerEveryMin = Timer:new(60)
+    local gpu = setmetatable({ Data = {} }, self)
+    gpu.Path, gpu.PCIAddress, gpu.Driver = gpu:_findDevice()
+    gpu._timerEveryMin = Timer:new(60)
+    gpu:_configureGraph()
 
-    if self.Path then
-        print("AMD-GPU Device found: " .. self.Path)
-        local graph = Config.LineGraph and Config.LineGraph.Graph
-        if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-            self.GraphLine = LineGraph:new(Config.LineGraph, nil, 60)
-        end
-        self:_runOncePerMin()
-        self:_readMeasurements()
+    if gpu.Path then
+        gpu:_runOncePerMin()
+        gpu:_readMeasurements()
     else
-        print("No AMD-GPU Device found!")
+        Log("No AMD-GPU Device found!")
     end
-    return self
+
+    return gpu
+end
+
+function GPU_AMD:_configureGraph()
+    self.GraphLine = nil
+    local graph = Config.LineGraph and Config.LineGraph.Graph
+
+    if self.Path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
+        self.GraphLine = LineGraph:new(Config.LineGraph, nil, 60)
+    end
 end
 
 function GPU_AMD:_runOncePerMin()
@@ -31,7 +38,7 @@ function GPU_AMD:_runOncePerMin()
     self.HwmonPath = self:_findHwmon()
 
     -- Identify the selected PCI device, not the active OpenGL renderer.
-    local name = Config.VideoCard
+    local name = Config.GPU
     if type(name) ~= "string" or name == "" then
         name = nil
         if self.PCIAddress and self.PCIAddress:match("^%x+:%x+:%x+%.%x+$") then
@@ -43,8 +50,8 @@ function GPU_AMD:_runOncePerMin()
     end
     self.CardName = name or "AMD GPU"
 
-    -- The in-kernel AMDGPU driver follows the kernel release, not Mesa's version.
-    local version = self:_readFile("/sys/module/amdgpu/version")
+    -- The in-kernel graphics driver follows the kernel release, not Mesa's version.
+    local version = self:_readFile("/sys/module/" .. self.Driver .. "/version")
     self.DriverVersion = version or self:_readFile("/proc/sys/kernel/osrelease")
 end
 
@@ -57,10 +64,14 @@ function GPU_AMD:_readMeasurements()
     data.VRAMUsed = self:_readNumber(self.Path .. "mem_info_vram_used")
     data.VRAMTotal = self:_readNumber(self.Path .. "mem_info_vram_total")
     data.Edge = self:_readHwmon("temp1_input")
-    data.Junction = self:_readHwmon("temp2_input")
-    data.MemoryTemperature = self:_readHwmon("temp3_input")
+    if self.Driver == "amdgpu" then
+        data.Junction = self:_readHwmon("temp2_input")
+        data.MemoryTemperature = self:_readHwmon("temp3_input")
+    end
     data.Fan = self:_readHwmon("fan1_input")
     data.FanMaximum = self:_readHwmon("fan1_max")
+    data.PWM = self:_readHwmon("pwm1")
+    data.PWMMaximum = self:_readHwmon("pwm1_max")
     data.Power = self:_readHwmon("power1_average") or self:_readHwmon("power1_input")
     data.PowerLimit = self:_readHwmon("power1_cap")
     local frequency = self:_readHwmon("freq1_input")
@@ -84,14 +95,13 @@ end
 
 function GPU_AMD:Update()
     if self._timerEveryMin:Ready() then
-        local path, address = self:_findDevice()
-        if path ~= self.Path or address ~= self.PCIAddress then
-            self.Path, self.PCIAddress = path, address
-            self.GraphLine = nil
-            local graph = Config.LineGraph and Config.LineGraph.Graph
-            if path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-                self.GraphLine = LineGraph:new(Config.LineGraph, nil, 60)
-            end
+        local path, address, driver = self:_findDevice()
+        if path ~= self.Path or address ~= self.PCIAddress or driver ~= self.Driver then
+            self.Path, self.PCIAddress, self.Driver = path, address, driver
+            self.HwmonPath = nil
+            self.CardName = nil
+            self.DriverVersion = nil
+            self:_configureGraph()
         end
         self:_runOncePerMin()
     end
@@ -106,20 +116,35 @@ function GPU_AMD:VRAM()
     return (used ~= nil and FormatBytes(used) or Locale.NA) .. " / " .. (maximum ~= nil and FormatBytes(maximum) or Locale.NA)
 end
 
+local function celsius(value)
+    if value ~= nil then
+        return value / 1000
+    end
+end
+
+function GPU_AMD:GetTemperature()
+    return {
+        GPU_Temperature = celsius(self.Data.Edge),
+        GPU_Hotspot = celsius(self.Data.Junction),
+        GPU_Max = celsius(self:_readHwmon("temp1_max")),
+        GPU_Critical = celsius(self:_readHwmon("temp1_crit")),
+        GPU_HotspotCritical = celsius(self:_readHwmon("temp2_crit")),
+        VRAM_Temperature = celsius(self.Data.MemoryTemperature),
+        VRAM_MaxTemperature = celsius(self:_readHwmon("temp3_max")),
+        VRAM_Critical = celsius(self:_readHwmon("temp3_crit"))
+    }
+end
+
+local function temperatureText(value)
+    return value ~= nil and string.format("%.0f°C", value) or Locale.NA
+end
+
 function GPU_AMD:Temp()
-    local parts = {}
-    if self.Data.Edge ~= nil then
-        parts[#parts + 1] = string.format("%.0f °C", self.Data.Edge / 1000)
-    end
-    if self.Data.Junction ~= nil then
-        parts[#parts + 1] = string.format("%.0f °C", self.Data.Junction / 1000)
-    end
-    return table.concat(parts, " / ")
+    return temperatureText(celsius(self.Data.Edge))
 end
 
 function GPU_AMD:MemTemp()
-    local value = self.Data.MemoryTemperature
-    return value ~= nil and string.format("%.0f °C", value / 1000) or ""
+    return temperatureText(celsius(self.Data.MemoryTemperature))
 end
 
 function GPU_AMD:ClockSpeed()
@@ -134,70 +159,85 @@ function GPU_AMD:ClockSpeed()
 end
 
 function GPU_AMD:Fan()
-    local current, maximum = self.Data.Fan, self.Data.FanMaximum
-    if current == nil then
-        return Locale.NA
+    local current = self.Data.Fan
+
+    if current ~= nil and current >= 0 then
+        return string.format("%.0f %s", current, Locale.RPM)
     end
-    local text = string.format("%.0f rpm", current)
-    if maximum and maximum > 0 then
-        text = text .. string.format(" (%.0f%%)", current / maximum * 100)
+
+    -- PWM is a control level, not a measured rotational speed.
+    local pwm, maximum = self.Data.PWM, self.Data.PWMMaximum
+    if pwm and maximum and maximum > 0 then
+        return string.format("%.0f%% PWM", pwm / maximum * 100)
     end
-    return text
+
+    return Locale.NA
 end
 
 function GPU_AMD:Power()
-    local current, maximum = self.Data.Power, self.Data.PowerLimit
+    local current = self.Data.Power
+    local maximum = self.Data.PowerLimit
+
     if current == nil then
         return Locale.NA
     end
-    local text = string.format("%.1f W", current / 1000000)
+
     if maximum and maximum > 0 then
-        text = text .. string.format(" (%.0f%%)", current / maximum * 100)
+        local percent = current / maximum * 100
+
+        return string.format("%.1f %s / %.1f %s (%.1f%%)", current / 1000000, Locale.Watt, maximum / 1000000, Locale.Watt, percent)
     end
-    return text
+
+    return string.format("%.1f %s", current / 1000000, Locale.Watt)
 end
 
 function GPU_AMD:Display(cr, y)
     if not self.Path then
         return y
     end
-    y = Draw:Header(cr, Locale.VideoCard, y)
 
-    if self.CardName then
-        Draw:Font(cr, Config.Text.Special)
-        local _, nextY = Draw:LeftText(cr, self.CardName, y)
-        y = nextY + 5
+    y = Draw:Header(cr, Locale.GrapicsCard, y)
+    local yStart = y
+
+    -- Card name and kernel driver version share one row.
+    Draw:Font(cr, Config.Text.Special)
+    local _, nameY = Draw:LeftText(cr, self.CardName or Locale.NA, y)
+
+    Draw:Font(cr, Config.Text.Info)
+    local _, driverY = Draw:RightText(cr, self.DriverVersion or Locale.NA, yStart)
+    y = math.max(nameY, driverY or nameY) + 5
+
+    -- GPU utilization history (same height as NVIDIA).
+    local utilization = self.Data.Utilization
+    if self.GraphLine and utilization ~= nil then
+        y = self.GraphLine:Draw(cr, Config.MarginX, y, utilization) or y
     end
 
-    if self.DriverVersion then
+    local centerOffset = conky_window.width * -0.1
+
+    local function drawMeasurementRow(label, temperature, measurement)
+        Draw:Font(cr, Config.Text.Label)
+        local _, y2 = Draw:LeftText(cr, label, y)
+
         Draw:Font(cr, Config.Text.Info)
-        local _, nextY = Draw:LeftText(cr, self.DriverVersion, y)
-        y = nextY
+        local _, y3 = Draw:CenterText(cr, temperature, y, centerOffset)
+        local _, y4 = Draw:RightText(cr, measurement, y)
+
+        y = math.max(y2, y3, y4)
     end
 
-    if self.GraphLine and self.Data.Utilization ~= nil then
-        y = self.GraphLine:Draw(cr, Config.MarginX, y, self.Data.Utilization) or y
-    end
+    -- GPU: temperature in the center, utilization on the right.
+    local utilizationText = utilization ~= nil
+        and string.format("%.0f%%", utilization) or Locale.NA
+    drawMeasurementRow(Locale.GPU, self:Temp(), utilizationText)
 
-    local temp, clock = self:Temp(), self:ClockSpeed()
-    if temp ~= "" or clock ~= Locale.NA then
-        y = Draw:Row(cr, y, Locale.GPU, Config.Text.Label, temp, Config.Text.Info, clock, nil)
-    end
+    -- VRAM: temperature in the center, used / total on the right.
+    drawMeasurementRow(Locale.Memory, self:MemTemp(), self:VRAM())
 
-    local memory, memoryTemperature = self:VRAM(), self:MemTemp()
-    if memory ~= Locale.NA or memoryTemperature ~= "" then
-        y = Draw:Row(cr, y, Locale.Memory, Config.Text.Label, memoryTemperature, Config.Text.Info, memory, nil)
-    end
-
-    local fan = self:Fan()
-    if fan ~= Locale.NA then
-        y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, fan, Config.Text.Info)
-    end
-
-    local power = self:Power()
-    if power ~= Locale.NA then
-        y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, power, Config.Text.Info)
-    end
+    y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label,
+        nil, nil, self:Fan(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.Power, Config.Text.Label,
+        nil, nil, self:Power(), Config.Text.Info)
 
     return y
 end
@@ -242,8 +282,8 @@ function GPU_AMD:_findDevice()
             local uevent = self:_readFile(path .. "uevent") or ""
             local driver = ("\n" .. uevent .. "\n"):match("\nDRIVER=([^\n]+)")
             local address = ("\n" .. uevent .. "\n"):match("\nPCI_SLOT_NAME=([^\n]+)")
-            if self:_readFile(path .. "vendor") == "0x1002" and driver == "amdgpu" and (not requested or requested == address) then
-                return path, address
+            if self:_readFile(path .. "vendor") == "0x1002" and (driver == "amdgpu" or driver == "radeon") and (not requested or requested == address) then
+                return path, address, driver
             end
         end
     end
@@ -259,7 +299,7 @@ function GPU_AMD:_findHwmon()
     for directory in directories:gmatch("%S+") do
         if directory:match("^hwmon%d+$") then
             local path = self.Path .. "hwmon/" .. directory .. "/"
-            if self:_readFile(path .. "name") == "amdgpu" then
+            if self:_readFile(path .. "name") == self.Driver then
                 return path
             end
         end
@@ -267,4 +307,4 @@ function GPU_AMD:_findHwmon()
     return nil
 end
 
-GPU_AMD:new()
+GPU_AMD = GPU_AMD:new()

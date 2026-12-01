@@ -1,11 +1,13 @@
-PieGraph = {}
+---@class PieGraph
+PieGraph = { Width = 100, Height = 100 }
 PieGraph.__index = PieGraph
 
+---@return PieGraph
 function PieGraph:new(config, width, height)
     local o = setmetatable({ Data = {} }, self)
     o:setConfig(config or Config.PieGraph)
-    o.Width = width or o.Config.DefaultSize or 100
-    o.Height = height or o.Width
+    o.Width = width or o.Config.DefaultSize or o.Width
+    o.Height = height or o.Height
     return o
 end
 

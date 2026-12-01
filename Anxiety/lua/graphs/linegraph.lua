@@ -1,4 +1,5 @@
-LineGraph = {}
+---@class LineGraph
+LineGraph = { Data = {}, Lines = {}, Width = Config.LineGraph.Width, Height = Config.LineGraph.Height, Config = Config.LineGraph }
 LineGraph.__index = LineGraph
 
 function LineGraph:new(config, width, height)

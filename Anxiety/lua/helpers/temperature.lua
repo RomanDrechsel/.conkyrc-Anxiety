@@ -24,6 +24,7 @@ function Temperature:GetColor()
     local min = tonumber(self.Min)
     local max = tonumber(self.Max)
 
+
     -- Validate temperature value.
     if not value or value ~= value or math.abs(value) == math.huge then
         return self.Colors.InvalidColor
@@ -38,15 +39,23 @@ function Temperature:GetColor()
     local ratio = math.max(0, math.min(1, (value - min) / (max - min)))
 
     -- Find the matching color range.
+    -- Find the matching color range.
     for _, entry in ipairs(self.Colors.Colors or {}) do
-        if type(entry) == "table"
-            and type(entry.Min) == "number"
-            and type(entry.Max) == "number"
-            and entry.Min >= 0
-            and entry.Max <= 1
-            and entry.Min < entry.Max
-            and IsHexColor(entry.Color) then
-            if ratio >= entry.Min and (ratio < entry.Max or (ratio == 1 and entry.Max == 1)) then
+        if type(entry) == "table" and IsHexColor(entry.Color) then
+            local lower = entry.Min
+            local upper = entry.Max
+
+            -- Handle unlimited ranges.
+            if lower == nil then
+                lower = -math.huge
+            end
+
+            if upper == nil then
+                upper = math.huge
+            end
+
+            -- Validate range and check temperature ratio.
+            if type(lower) == "number" and type(upper) == "number" and lower < upper and ratio >= lower and ratio < upper then
                 return entry.Color
             end
         end

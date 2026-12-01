@@ -127,20 +127,53 @@ def read_references(lua_executable):
 def theme_schema(fields, path=()):
     if isinstance(fields, dict):
         if "$array" in fields:
-            items = [theme_schema(item, path + ("[]",)) for item in fields["$array"]]
-            if not items or any(item != items[0] for item in items[1:]):
-                raise ValueError(f"Array items must have a common schema at {'.'.join(path)}")
+            items = [
+                theme_schema(item, path + ("[]",))
+                for item in fields["$array"]
+            ]
+
+            if not items:
+                raise ValueError(
+                    f"Empty reference array at {'.'.join(path)}"
+                )
+
+            # Allow optional boundaries for temperature color ranges.
+            if len(path) == 3 and path[0] == "Temperature" and path[-1] == "Colors":
+                return {
+                    "$array": {
+                        "Min": "number",
+                        "Max": "number",
+                        "Color": "color"
+                    }
+                }
+
+            # Validate the common schema for regular arrays.
+            if any(item != items[0] for item in items[1:]):
+                raise ValueError(
+                    f"Array items must have a common schema at {'.'.join(path)}"
+                )
+
             return {"$array": items[0]}
-        return {key: theme_schema(value, path + (key,)) for key, value in fields.items()}
+
+        # Recursively process regular dictionaries.
+        return {
+            key: theme_schema(value, path + (key,))
+            for key, value in fields.items()
+        }
+
     # The JSON helper may serialize an empty Lua table as [].
     if fields == []:
         return {}
+
     if fields == "string" and (path[-1:] and (path[-1] in COLOR_FIELDS or path[:-1] == ("Colors",))):
         return "color"
+
     if isinstance(fields, str) and fields in {"string", "number", "boolean"}:
         return fields
-    raise ValueError(f"Unsupported theme field type at {'.'.join(path)}: {fields}")
 
+    raise ValueError(
+        f"Unsupported theme field type at {'.'.join(path)}: {fields}"
+    )
 
 def lua_table(fields, depth=0):
     indent = "    " * depth

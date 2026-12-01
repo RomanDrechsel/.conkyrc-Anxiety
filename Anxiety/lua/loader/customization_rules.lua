@@ -14,7 +14,10 @@ end
 local optional = {
     ["Theme.WindowBackgroundImage"] = true,
     ["Theme.WindowBackgroundColor"] = true,
-    ["Theme.WindowBorder"] = true
+    ["Theme.WindowBorder"] = true,
+    ["Theme.Temperature.*.Colors[].Min"] = true,
+    ["Theme.Temperature.*.Colors[].Max"] = true,
+
 }
 
 -- Expand the optional paths for the existing schema validator.
@@ -29,47 +32,91 @@ local function validateTemperatureProfile(temperature, path)
     if type(temperature) ~= "table" then
         return false, path .. " must be a table"
     end
+
     for _, key in ipairs({ "DefaultColor", "InvalidColor" }) do
         if not isHexColor(temperature[key]) then
             return false, path .. "." .. key .. " must be a valid hex color"
         end
     end
+
     local colors = temperature.Colors
+
     if type(colors) ~= "table" then
         return false, path .. ".Colors must be an array"
     end
+
+    -- Validate array indices.
     local count, highest = 0, 0
+
     for key in pairs(colors) do
         if type(key) ~= "number" or key < 1 or key % 1 ~= 0 then
             return false, path .. ".Colors must be an array"
         end
+
         count = count + 1
         highest = math.max(highest, key)
     end
+
     if count == 0 or count ~= highest then
         return false, path .. ".Colors must be a non-empty array without holes"
     end
+
+    local ranges = {}
+
     for index, entry in ipairs(colors) do
         local entryPath = path .. ".Colors[" .. index .. "]"
+
         if type(entry) ~= "table" then
             return false, entryPath .. " must be a table"
         end
-        local min, max = entry.Min, entry.Max
-        if type(min) ~= "number" or type(max) ~= "number"
-            or not (min >= 0 and max <= 1 and min < max) then
-            return false, entryPath .. ": expected 0 <= Min < Max <= 1"
+
+        local min = entry.Min
+        local max = entry.Max
+
+        -- Only the first range may have no lower bound.
+        if min == nil then
+            if index ~= 1 then
+                return false, entryPath .. ".Min is required"
+            end
+
+            min = -math.huge
+        elseif type(min) ~= "number" or not (min >= 0 and min <= 1) then
+            return false, entryPath .. ".Min must be between 0 and 1"
         end
+
+        -- Only the last range may have no upper bound.
+        if max == nil then
+            if index ~= count then
+                return false, entryPath .. ".Max is required"
+            end
+            max = math.huge
+        elseif type(max) ~= "number" or not (max >= 0 and max <= 1) then
+            return false, entryPath .. ".Max must be between 0 and 1"
+        end
+
+        -- Validate range.
+        if min >= max then
+            return false, entryPath .. ": Min must be less than Max"
+        end
+
+        -- Validate color.
         if not isHexColor(entry.Color) then
             return false, entryPath .. ".Color must be a valid hex color"
         end
+
         -- Gaps are allowed; overlapping ranges are not.
-        for previous = 1, index - 1 do
-            local other = colors[previous]
-            if min < other.Max and max > other.Min then
+        for previous, range in ipairs(ranges) do
+            if min < range.Max and max > range.Min then
                 return false, entryPath .. " overlaps with Colors[" .. previous .. "]"
             end
         end
+
+        ranges[index] = {
+            Min = min,
+            Max = max
+        }
     end
+
     return true
 end
 

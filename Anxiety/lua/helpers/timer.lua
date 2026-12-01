@@ -1,4 +1,5 @@
-Timer = {}
+--- @class Timer
+Timer = { Interval = nil, LastRun = nil }
 Timer.__index = Timer
 
 function Timer:new(interval, immediate)
