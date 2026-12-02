@@ -5,7 +5,8 @@ dir="$(pwd;)";
 echo "$dir"
 
 mkdir -p ~/.fonts
-cp "$dir/fonts"/*.*tf ~/.fonts
+cp "$dir/fonts"/SpaceMono-Bold.ttf ~/.fonts
+cp "$dir/fonts"/ep-boxi.bold.otf ~/.fonts
 fc-cache -f ~/.fonts
 
 #background image location

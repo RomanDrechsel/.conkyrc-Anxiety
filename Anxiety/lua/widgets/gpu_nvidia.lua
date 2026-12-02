@@ -42,8 +42,8 @@ function GPU_Nvidia:Display(cr, y)
     Draw:RightText(cr, fields[1] or Locale.NA, yStart)
 
     -- graph
-    if self.GraphLine and utilization ~= Locale.NA then
-        y = self.GraphLine:Draw(cr, Config.MarginX, y, utilization)
+    if self.GraphLine and utilization.value then
+        y = self.GraphLine:Draw(cr, Config.MarginX, y, utilization.value)
     end
 
     local center_x_offset = conky_window.width * -0.1 -- 10% of windows width to the left
@@ -53,13 +53,13 @@ function GPU_Nvidia:Display(cr, y)
     local _, y2 = Draw:LeftText(cr, Locale.GPU, y);
 
     -- GPU Temperature
-    local temp_text = temp.GPU_Temperature and (temp.GPU_Temperature .. "°C") or Locale.NA
+    local temp_text = temp.GPU_Temperature and (temp.GPU_Temperature .. " °C") or Locale.NA
     Draw:Font(cr, Config.Text.Info)
     local _, y3 = Draw:CenterText(cr, temp_text, y, center_x_offset)
 
     -- GPU Utilization
     Draw:Font(cr, Config.Text.Info)
-    local _, y4 = Draw:RightText(cr, utilization, y, nil)
+    local _, y4 = Draw:RightText(cr, utilization.string, y, nil)
 
     y = math.max(y2, y3, y4)
 
@@ -69,7 +69,7 @@ function GPU_Nvidia:Display(cr, y)
 
     -- Memory Temperature
     Draw:Font(cr, Config.Text.Info)
-    temp_text = temp.VRAM_Temperature and (temp.VRAM_Temperature .. "°C") or Locale.NA
+    temp_text = temp.VRAM_Temperature and (temp.VRAM_Temperature .. " °C") or Locale.NA
     _, y3 = Draw:CenterText(cr, temp_text, y, center_x_offset)
 
     -- Memory Utilization
@@ -95,8 +95,11 @@ function GPU_Nvidia:Fan(fields)
 end
 
 function GPU_Nvidia:Utilization(fields)
-    local utilization = tonumber(fields[3])
-    return utilization and string.format("%.0f%%", utilization) or Locale.NA
+    local utilization = (fields[3] and tonumber(fields[3])) or nil
+    return {
+        value = utilization,
+        string = utilization and string.format("%.0f%%", utilization) or Locale.NA
+    }
 end
 
 function GPU_Nvidia:VRAM(fields)

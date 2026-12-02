@@ -227,8 +227,7 @@ function GPU_AMD:Display(cr, y)
     end
 
     -- GPU: temperature in the center, utilization on the right.
-    local utilizationText = utilization ~= nil
-        and string.format("%.0f%%", utilization) or Locale.NA
+    local utilizationText = utilization ~= nil and string.format("%.0f%%", utilization) or Locale.NA
     drawMeasurementRow(Locale.GPU, self:Temp(), utilizationText)
 
     -- VRAM: temperature in the center, used / total on the right.

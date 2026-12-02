@@ -51,13 +51,13 @@ function FormatBytes(bytes)
     if bytes then
         bytes = tonumber(Trim(bytes))
         if bytes > 1073741824 then
-            return string.format("%.2f", bytes / 1073741824) .. Locale.GiB
+            return string.format("%.2f", bytes / 1073741824) .. " " .. Locale.GiB
         elseif bytes > 1048576 then
-            return string.format("%.2f", bytes / 1048576) .. Locale.MiB
+            return string.format("%.2f", bytes / 1048576) .. " " .. Locale.MiB
         elseif bytes > 1024 then
-            return string.format("%.2f", bytes / 1024) .. Locale.KiB
+            return string.format("%.2f", bytes / 1024) .. " " .. Locale.KiB
         else
-            return string.format("%.0f", bytes) .. Locale.Byte
+            return string.format("%.0f", bytes) .. " " .. Locale.Byte
         end
     end
     return Locale.NA

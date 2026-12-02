@@ -1,5 +1,3 @@
-Anomalie/
-
 # Visual Studio Code files
 *.code-workspace
 .vscode/*
@@ -11,8 +9,4 @@ Anomalie/
 # Built Visual Studio Code Extensions
 *.vsix
 
-# only for me :)
-todo.txt
-
-Anxiety/tmp
-Anxiety/run.sh
+Anxiety/customizable/config.lua

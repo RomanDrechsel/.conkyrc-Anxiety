@@ -21,8 +21,8 @@ Theme = {
     MarginY = 10,
     Padding = 3,
 
-    Clock = _ENV.font("EP Boxi", 40, colors.Cyan, false),
-    Date = _ENV.font(headerFont, 16, colors.Muted, false),
+    Clock = _ENV.font("EP Boxi", 40, "#F5D6A0", false),
+    Date = _ENV.font("Space Mono", 20, "#D8A8B8", true),
     Header = {
         Text = _ENV.font(headerFont, 20, colors.Cyan, true),
         Line = {
