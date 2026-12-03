@@ -136,7 +136,7 @@ function GPU_AMD:GetTemperature()
 end
 
 local function temperatureText(value)
-    return value ~= nil and string.format("%.0f°C", value) or Locale.NA
+    return value ~= nil and FormatTemperature(value) or Locale.NA
 end
 
 function GPU_AMD:Temp()

@@ -53,9 +53,8 @@ function GPU_Nvidia:Display(cr, y)
     local _, y2 = Draw:LeftText(cr, Locale.GPU, y);
 
     -- GPU Temperature
-    local temp_text = temp.GPU_Temperature and (temp.GPU_Temperature .. " °C") or Locale.NA
     Draw:Font(cr, Config.Text.Info)
-    local _, y3 = Draw:CenterText(cr, temp_text, y, center_x_offset)
+    local _, y3 = Draw:CenterText(cr, temp.GPU_Temperature_Str, y, center_x_offset)
 
     -- GPU Utilization
     Draw:Font(cr, Config.Text.Info)
@@ -69,8 +68,7 @@ function GPU_Nvidia:Display(cr, y)
 
     -- Memory Temperature
     Draw:Font(cr, Config.Text.Info)
-    temp_text = temp.VRAM_Temperature and (temp.VRAM_Temperature .. " °C") or Locale.NA
-    _, y3 = Draw:CenterText(cr, temp_text, y, center_x_offset)
+    _, y3 = Draw:CenterText(cr, temp.VRAM_Temperature_Str, y, center_x_offset)
 
     -- Memory Utilization
     Draw:Font(cr, Config.Text.Info)
@@ -157,6 +155,7 @@ function GPU_Nvidia:GetTemperature()
 
     -- Current GPU temperatures.
     result.GPU_Temperature = readTemperature("GPU Current Temp")
+    result.GPU_Temperature_Str = FormatTemperature(result.GPU_Temperature) or Locale.NA
     result.GPU_Hotspot = readTemperature("GPU Current Max Temp")
 
     -- Absolute GPU temperature thresholds.
@@ -195,6 +194,7 @@ function GPU_Nvidia:GetTemperature()
 
     -- Current VRAM temperature.
     result.VRAM_Temperature = readTemperature("Memory Current Temp")
+    result.VRAM_Temperature_Str = FormatTemperature(result.VRAM_Temperature) or Locale.NA
 
     -- Absolute VRAM temperature threshold.
     result.VRAM_MaxTemperature = readTemperature("Memory Max Operating Temp")

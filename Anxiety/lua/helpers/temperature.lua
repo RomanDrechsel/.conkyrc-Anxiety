@@ -1,8 +1,10 @@
 Temperature = {
+    Value = nil,
     Max = 100,
     Min = 0,
     Font = Config.Text.Info,
     Colors = Config.Temperature.CPU
+
 }
 
 Temperature.__index = Temperature
@@ -66,10 +68,10 @@ end
 
 function Temperature:Draw(cr, x, y)
     local value = tonumber(self.Value)
-    local text = Locale.NA or "-"
+    local text = Locale.NA
 
-    if value and value == value and math.abs(value) < math.huge then
-        text = string.format("%.0f °C", value)
+    if value and math.abs(value) < math.huge then
+        text = FormatTemperature(value, nil, 2)
     end
 
     local font = TableMerge(self.Font, {

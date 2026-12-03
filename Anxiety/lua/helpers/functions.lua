@@ -172,7 +172,7 @@ function Split(str, delimiter)
 end
 
 function TrimTextToWidth(cr, text, maxWidth, suffix)
-    if not cr or not text or type(text) ~= 'stribg' or text == '' or not maxWidth or maxWidth <= 0 or not font then
+    if not cr or not text or type(text) ~= 'string' or text == '' or not maxWidth or maxWidth <= 0 then
         return ""
     end
 
@@ -185,6 +185,7 @@ function TrimTextToWidth(cr, text, maxWidth, suffix)
     end
 
     local width = getWidth(text)
+
     -- check if original text fits
     if width <= maxWidth then
         return text
@@ -198,9 +199,9 @@ function TrimTextToWidth(cr, text, maxWidth, suffix)
             return suffix
         end
 
-        text = text:sub(1, offset - 1)
+        text = text:sub(1, -2)
         if getWidth(text .. suffix) <= maxWidth then
-            return text..suffix
+            return text .. suffix
         end
     end
 
@@ -248,4 +249,30 @@ function TableMerge(defaults, overrides)
     end
 
     return result
+end
+
+function FormatTemperature(value, unit, precision)
+    local text = tostring(value):gsub(",", ".")
+    local number = tonumber(text)
+
+    if number == nil then
+        return nil
+    end
+
+    local decimals = text:match("[.,](%d+)$")
+    local valuePrecision = decimals and #decimals or 0
+
+    precision = precision and precision >= 0 and precision or Config.TemperatureDecimals
+    precision = precision and precision >= 0 and math.min(precision, valuePrecision) or valuePrecision
+
+    unit = unit or Config.TemperatureUnit
+    if (unit ~= "F") then
+        unit = "C"
+    end
+
+    if unit == "C" then
+        return string.format("%." .. precision .. "f °C", number)
+    else
+        return string.format("%." .. precision .. "f °F", ((number * 9 / 5) + 32))
+    end
 end

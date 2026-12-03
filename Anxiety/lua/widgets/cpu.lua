@@ -59,6 +59,9 @@ function CPU:Display(cr, y)
         -- Draw total CPU utilization
         local util = self:Utilization(0)
         local temp = self:GetTemperature()
+        self.MinTemp = temp.Min or self.MinTemp
+        self.MaxTemp = temp.Max or temp.Critical or self.MaxTemp
+
         self.GraphMain:Draw(cr, Config.MarginX, y, util, { util .. "%", Temperature:new(temp.Current, Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU) })
         self.GraphsSmall = self.GraphsSmall or {}
 

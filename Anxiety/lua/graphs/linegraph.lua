@@ -7,10 +7,9 @@ function LineGraph:new(config, width, height)
         Data = {},
         Lines = {},
         Width = width,
-        Height = height
+        Height = height,
+        Config = TableMerge(Config.LineGraph, config)
     }, self)
-
-    o.Config = TableMerge(Config.LineGraph, config)
 
     return o
 end

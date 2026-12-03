@@ -38,7 +38,6 @@ function NET:Display(cr, y)
 
         -- Download speed and total.
         y               = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown) or "-", downFont)
-
         -- Upload speed and total.
         y               = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp) or "-", upFont)
 

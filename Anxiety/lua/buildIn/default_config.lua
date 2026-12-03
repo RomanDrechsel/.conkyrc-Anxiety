@@ -10,4 +10,6 @@ return {
     },
     VideoCard = nil,
     AMDGPUAddress = nil,
+    TemperatureUnit = "C",
+    TemperatureDecimals = 2,
 }

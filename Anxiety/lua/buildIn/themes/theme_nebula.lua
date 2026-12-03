@@ -1,9 +1,10 @@
 local colors = {
-    Cyan   = "#55E6FF",
-    Blue   = "#559CF5",
-    Violet = "#C1ABFF",
-    Text   = "#F0F6FF",
-    Muted  = "#8FA6BC",
+    Cyan     = "#55E6FF",
+    Blue     = "#559CF5",
+    Violet   = "#C1ABFF",
+    Text     = "#F0F6FF",
+    Muted    = "#8FA6BC",
+    GridLine = "#3D5874",
 }
 local headerFont = "DejaVu Sans"
 local dataFont = "DejaVu Sans Mono"
@@ -51,11 +52,11 @@ Theme = {
             ShowLine = false
         },
         Border = {
-            Color = "#34516B90",
+            Color = colors.GridLine,
             LineWidth = 0.7
         },
         Grid = {
-            Color = "#92AEC425",
+            Color = colors.GridLine,
             LineWidth = 0.5,
             PartsX = 6,
             PartsY = 3
@@ -76,8 +77,8 @@ Theme = {
             PaddingPercent = 5,
             StartAngle = -90,
             ShowValue = false,
-            Label = _ENV.font(dataFont, 14, colors.Muted, false),
-            ValueFont = _ENV.font(dataFont, 16, colors.Text, true)
+            ValueFont = _ENV.font(dataFont, 12, colors.Text, false),
+            Label = _ENV.font(dataFont, 14, colors.Text, false),
         },
         Border = {
             Color = "#007000",
@@ -133,7 +134,7 @@ Theme = {
             Colors = {
                 {
                     Max = 0.70,
-                    Color = colors.Muted
+                    Color = colors.Text
                 },
                 {
                     Min = 0.70,
@@ -156,8 +157,8 @@ Theme = {
             InvalidColor = "FFFF3957",
             Colors = {
                 {
-
-                    Max = 0.70, Color = colors.Muted
+                    Max = 0.70,
+                    Color = colors.Text
                 },
                 {
                     Min = 0.70,
