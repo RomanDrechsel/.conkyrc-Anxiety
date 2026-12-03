@@ -171,6 +171,46 @@ function Split(str, delimiter)
     return result
 end
 
+function TrimTextToWidth(cr, text, maxWidth, suffix)
+    if not cr or not text or type(text) ~= 'stribg' or text == '' or not maxWidth or maxWidth <= 0 or not font then
+        return ""
+    end
+
+    suffix = suffix or "…"
+
+    local extents = cairo_text_extents_t:create()
+    local function getWidth(value)
+        cairo_text_extents(cr, value, extents)
+        return extents.x_advance
+    end
+
+    local width = getWidth(text)
+    -- check if original text fits
+    if width <= maxWidth then
+        return text
+    end
+
+    -- reduce text char by char until it fits
+    while #text > 0 do
+        local offset = utf8.offset(text, -1)
+
+        if not offset then
+            return suffix
+        end
+
+        text = text:sub(1, offset - 1)
+        if getWidth(text .. suffix) <= maxWidth then
+            return text..suffix
+        end
+    end
+
+    if getWidth(suffix) <= maxWidth then
+        return suffix
+    end
+
+    return ""
+end
+
 function VarDump(o)
     if type(o) == 'table' then
         local s = '{ '

@@ -45,6 +45,7 @@ conky.config = {
     border_inner_margin = 0,
     border_outer_margin = 0,
     border_width = 0,
+    top_name_width = 128,
 }
 
 conky.text = [[

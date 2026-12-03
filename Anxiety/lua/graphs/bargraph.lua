@@ -1,3 +1,4 @@
+---@class BarGraph
 BarGraph = {}
 BarGraph.__index = BarGraph
 
@@ -8,6 +9,7 @@ function BarGraph:new(config, height)
     return graph
 end
 
+---@private
 function BarGraph:_setConfig(config)
     self.Config = TableCopy(config or {})
 end

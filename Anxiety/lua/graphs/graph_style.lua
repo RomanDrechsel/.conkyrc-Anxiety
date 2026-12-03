@@ -1,3 +1,4 @@
+---@class GraphStyle
 GraphStyle = {}
 
 function GraphStyle.number(value, fallback)

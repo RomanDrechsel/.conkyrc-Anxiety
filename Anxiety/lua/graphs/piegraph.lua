@@ -5,13 +5,14 @@ PieGraph.__index = PieGraph
 ---@return PieGraph
 function PieGraph:new(config, width, height)
     local o = setmetatable({ Data = {} }, self)
-    o:setConfig(config or Config.PieGraph)
+    o:_setConfig(config or Config.PieGraph)
     o.Width = width or o.Config.DefaultSize or o.Width
     o.Height = height or o.Height
     return o
 end
 
-function PieGraph:setConfig(config)
+---@private
+function PieGraph:_setConfig(config)
     self.Config = TableCopy(config or Config.PieGraph or {})
     self.Config.Graph = self.Config.Graph or {}
 end
