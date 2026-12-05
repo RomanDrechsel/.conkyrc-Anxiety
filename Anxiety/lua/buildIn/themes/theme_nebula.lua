@@ -37,6 +37,8 @@ Theme = {
         Special = _ENV.font(dataFont, 15, colors.Violet, true),
         Large = _ENV.font(dataFont, 17, colors.Text, true)
     },
+    Colors = colors,
+
     LineGraph = {
         HistoryCount = 90,
         DefaultHeight = 100,
@@ -49,7 +51,6 @@ Theme = {
             LineColor = colors.Cyan,
             LineWidth = 2,
             Background = "#55E6FF30",
-            ShowLine = false
         },
         Border = {
             Color = colors.GridLine,
@@ -112,7 +113,26 @@ Theme = {
         }
     },
 
-    NetworkGraph = {
+    GPU = {
+        LineGraph = {
+            Utilization = {
+                Scale = 100,
+                LineColor = colors.Cyan,
+                LineWidth = 2,
+                Background = "#55E6FF30",
+            },
+            Memory = {
+                Scale = 100,
+                LineColor = colors.Violet,
+                LineWidth = 2,
+                Background = "#B49AFF48",
+            }
+        },
+        UtilizationFont = _ENV.font(dataFont, 14, colors.Cyan, false),
+        MemoryFont = _ENV.font(dataFont, 14, colors.Violet, false),
+    },
+
+    NetworkLineGraph = {
         Download = {
             LineColor = colors.Cyan,
             LineWidth = 2,

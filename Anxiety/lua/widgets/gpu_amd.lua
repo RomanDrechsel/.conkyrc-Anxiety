@@ -1,5 +1,5 @@
 ---@class GPU_AMD
----@field GraphLine LineGraph|nil
+---@field LineGraph LineGraph|nil
 ---@field _timerEveryMin Timer|nil
 GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil, _timerEveryMin = nil }
 GPU_AMD.__index = GPU_AMD
@@ -22,11 +22,15 @@ function GPU_AMD:new()
 end
 
 function GPU_AMD:_configureGraph()
-    self.GraphLine = nil
+    self.LineGraph = nil
     local graph = Config.LineGraph and Config.LineGraph.Graph
 
     if self.Path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        self.GraphLine = LineGraph:new(Config.LineGraph, nil, 60)
+        self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+        self.LineGraph.Lines = {
+            ["utilization"] = TableMerge(Config.LineGraph.Graph, Config.GPU.LineGraph.Utilization),
+            ["memory"] = TableMerge(Config.LineGraph.Graph, Config.GPU.LineGraph.Memory),
+        }
     end
 end
 
@@ -38,7 +42,7 @@ function GPU_AMD:_runOncePerMin()
     self.HwmonPath = self:_findHwmon()
 
     -- Identify the selected PCI device, not the active OpenGL renderer.
-    local name = Config.GPU
+    local name = Config.GPU.VideoCardName
     if type(name) ~= "string" or name == "" then
         name = nil
         if self.PCIAddress and self.PCIAddress:match("^%x+:%x+:%x+%.%x+$") then
@@ -69,27 +73,10 @@ function GPU_AMD:_readMeasurements()
         data.MemoryTemperature = self:_readHwmon("temp3_input")
     end
     data.Fan = self:_readHwmon("fan1_input")
-    data.FanMaximum = self:_readHwmon("fan1_max")
     data.PWM = self:_readHwmon("pwm1")
     data.PWMMaximum = self:_readHwmon("pwm1_max")
     data.Power = self:_readHwmon("power1_average") or self:_readHwmon("power1_input")
     data.PowerLimit = self:_readHwmon("power1_cap")
-    local frequency = self:_readHwmon("freq1_input")
-    if frequency then
-        data.Clock = frequency / 1000000
-    end
-
-    -- DPM states provide the highest currently exposed clock, not a guaranteed boost limit.
-    local states = self:_readFile(self.Path .. "pp_dpm_sclk") or ""
-    for line in states:gmatch("[^\r\n]+") do
-        local mhz = tonumber(line:match(":%s*(%d+%.?%d*)%s*[Mm][Hh][Zz]"))
-        if mhz then
-            data.ClockMaximum = math.max(data.ClockMaximum or 0, mhz)
-            if not frequency and line:find("*", 1, true) then
-                data.Clock = mhz
-            end
-        end
-    end
     self.Data = data
 end
 
@@ -109,11 +96,26 @@ function GPU_AMD:Update()
 end
 
 function GPU_AMD:VRAM()
-    local used, maximum = self.Data.VRAMUsed, self.Data.VRAMTotal
-    if used == nil and maximum == nil then
-        return Locale.NA
+    local used = self.Data.VRAMUsed
+    local maximum = self.Data.VRAMTotal
+
+    local result = {
+        Used = used,
+        Maximum = maximum,
+        String = Locale.NA
+    }
+
+    if used ~= nil or maximum ~= nil then
+        local usedText = used and FormatBytes(used) or Locale.NA
+        local maximumText = maximum and FormatBytes(maximum) or Locale.NA
+        result.String = usedText .. " / " .. maximumText
     end
-    return (used ~= nil and FormatBytes(used) or Locale.NA) .. " / " .. (maximum ~= nil and FormatBytes(maximum) or Locale.NA)
+
+    if used and maximum and maximum > 0 then
+        result.Percent = used / maximum * 100
+    end
+
+    return result
 end
 
 local function celsius(value)
@@ -123,39 +125,30 @@ local function celsius(value)
 end
 
 function GPU_AMD:GetTemperature()
-    return {
+    local result = {
         GPU_Temperature = celsius(self.Data.Edge),
         GPU_Hotspot = celsius(self.Data.Junction),
+
         GPU_Max = celsius(self:_readHwmon("temp1_max")),
         GPU_Critical = celsius(self:_readHwmon("temp1_crit")),
         GPU_HotspotCritical = celsius(self:_readHwmon("temp2_crit")),
+
         VRAM_Temperature = celsius(self.Data.MemoryTemperature),
         VRAM_MaxTemperature = celsius(self:_readHwmon("temp3_max")),
         VRAM_Critical = celsius(self:_readHwmon("temp3_crit"))
     }
+
+    result.GPU_Temperature_Str = FormatTemperature(result.GPU_Temperature) or Locale.NA
+    result.VRAM_Temperature_Str = FormatTemperature(result.VRAM_Temperature) or Locale.NA
+
+    return result
 end
 
-local function temperatureText(value)
-    return value ~= nil and FormatTemperature(value) or Locale.NA
-end
-
-function GPU_AMD:Temp()
-    return temperatureText(celsius(self.Data.Edge))
-end
-
-function GPU_AMD:MemTemp()
-    return temperatureText(celsius(self.Data.MemoryTemperature))
-end
-
-function GPU_AMD:ClockSpeed()
-    local current, maximum = self.Data.Clock, self.Data.ClockMaximum
-    if current == nil and maximum == nil then
-        return Locale.NA
-    end
-    if maximum == nil then
-        return string.format("%.0f MHz", current)
-    end
-    return (current ~= nil and string.format("%.0f MHz", current) or Locale.NA) .. " / " .. string.format("%.0f MHz", maximum)
+function GPU_AMD:Utilization()
+    return {
+        Value = self.Data.Utilization,
+        String = self.Data.Utilization ~= nil and string.format("%.0f%%", self.Data.Utilization) or Locale.NA
+    }
 end
 
 function GPU_AMD:Fan()
@@ -196,7 +189,7 @@ function GPU_AMD:Display(cr, y)
         return y
     end
 
-    y = Draw:Header(cr, Locale.GrapicsCard, y)
+    y = Draw:Header(cr, Locale.GraphicsCard, y)
     local yStart = y
 
     -- Card name and kernel driver version share one row.
@@ -207,36 +200,48 @@ function GPU_AMD:Display(cr, y)
     local _, driverY = Draw:RightText(cr, self.DriverVersion or Locale.NA, yStart)
     y = math.max(nameY, driverY or nameY) + 5
 
-    -- GPU utilization history (same height as NVIDIA).
-    local utilization = self.Data.Utilization
-    if self.GraphLine and utilization ~= nil then
-        y = self.GraphLine:Draw(cr, Config.MarginX, y, utilization) or y
+    -- GPU and VRAM utilization history.
+    local temp = self:GetTemperature()
+    local utilization = self:Utilization()
+    local memory = self:VRAM()
+    if self.Data.Utilization ~= nil or memory.Percent ~= nil then
+        if not self.LineGraph then
+            self:_configureGraph()
+        end
+
+        if self.LineGraph then
+            local data = {
+                ["utilization"] = utilization.Value,
+                ["memory"] = memory.Percent,
+            }
+
+            y = self.LineGraph:Draw(cr, Config.MarginX, y, data)
+        end
     end
 
     local centerOffset = conky_window.width * -0.1
 
-    local function drawMeasurementRow(label, temperature, measurement)
+    local function drawMeasurementRow(label, temperature, measurement, measurementFont)
         Draw:Font(cr, Config.Text.Label)
         local _, y2 = Draw:LeftText(cr, label, y)
 
         Draw:Font(cr, Config.Text.Info)
-        local _, y3 = Draw:CenterText(cr, temperature, y, centerOffset)
+        local _, y3 = Draw:CenterText(
+            cr, temperature, y, centerOffset
+        )
+
+        Draw:Font(cr, measurementFont or Config.Text.Info)
         local _, y4 = Draw:RightText(cr, measurement, y)
 
         y = math.max(y2, y3, y4)
     end
 
-    -- GPU: temperature in the center, utilization on the right.
-    local utilizationText = utilization ~= nil and string.format("%.0f%%", utilization) or Locale.NA
-    drawMeasurementRow(Locale.GPU, self:Temp(), utilizationText)
+    -- GPU temperature and utilization.
+    drawMeasurementRow(Locale.GPU, temp.GPU_Temperature_Str, utilization.String, Config.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.Memory, temp.VRAM_Temperature_Str, memory.String, Config.GPU.MemoryFont)
 
-    -- VRAM: temperature in the center, used / total on the right.
-    drawMeasurementRow(Locale.Memory, self:MemTemp(), self:VRAM())
-
-    y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label,
-        nil, nil, self:Fan(), Config.Text.Info)
-    y = Draw:Row(cr, y, Locale.Power, Config.Text.Label,
-        nil, nil, self:Power(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:Fan(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, self:Power(), Config.Text.Info)
 
     return y
 end

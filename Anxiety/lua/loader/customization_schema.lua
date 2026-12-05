@@ -8,7 +8,7 @@ return {
         ["ExternIP"] = "string",
         ["Fan"] = "string",
         ["GPU"] = "string",
-        ["GrapicsCard"] = "string",
+        ["GraphicsCard"] = "string",
         ["Host"] = "string",
         ["Locale"] = "string",
         ["MEM"] = "string",
@@ -55,11 +55,47 @@ return {
             ["FontFamily"] = "string",
             ["FontSize"] = "number",
         },
+        ["Colors"] = {
+            ["Blue"] = "color",
+            ["Cyan"] = "color",
+            ["GridLine"] = "color",
+            ["Muted"] = "color",
+            ["Text"] = "color",
+            ["Violet"] = "color",
+        },
         ["Date"] = {
             ["Bold"] = "boolean",
             ["FontColor"] = "color",
             ["FontFamily"] = "string",
             ["FontSize"] = "number",
+        },
+        ["GPU"] = {
+            ["LineGraph"] = {
+                ["Memory"] = {
+                    ["Background"] = "color",
+                    ["LineColor"] = "color",
+                    ["LineWidth"] = "number",
+                    ["Scale"] = "number",
+                },
+                ["Utilization"] = {
+                    ["Background"] = "color",
+                    ["LineColor"] = "color",
+                    ["LineWidth"] = "number",
+                    ["Scale"] = "number",
+                },
+            },
+            ["MemoryFont"] = {
+                ["Bold"] = "boolean",
+                ["FontColor"] = "color",
+                ["FontFamily"] = "string",
+                ["FontSize"] = "number",
+            },
+            ["UtilizationFont"] = {
+                ["Bold"] = "boolean",
+                ["FontColor"] = "color",
+                ["FontFamily"] = "string",
+                ["FontSize"] = "number",
+            },
         },
         ["Header"] = {
             ["Line"] = {
@@ -86,7 +122,6 @@ return {
                 ["LineColor"] = "color",
                 ["LineWidth"] = "number",
                 ["Scale"] = "number",
-                ["ShowLine"] = "boolean",
             },
             ["Grid"] = {
                 ["Color"] = "color",
@@ -100,7 +135,7 @@ return {
         },
         ["MarginX"] = "number",
         ["MarginY"] = "number",
-        ["NetworkGraph"] = {
+        ["NetworkLineGraph"] = {
             ["Download"] = {
                 ["Background"] = "color",
                 ["LineColor"] = "color",

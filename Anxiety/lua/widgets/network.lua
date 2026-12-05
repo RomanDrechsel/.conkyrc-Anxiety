@@ -1,23 +1,34 @@
 NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil }
+NET.__index = NET
 
 function NET:new()
-    self._timerIP = Timer:new(60)
-    self._timerPing = Timer:new(5)
-    self:_getIP()
-    self:_getPing()
+    local net = setmetatable({
+        CurrentIP = Locale.NA,
+        CurrentPing = -1,
+        _lastInet = nil,
+        _timerIP = nil,
+        _timerPing = nil,
+        _json = nil,
+        Graph = nil
+    }, self)
 
-    self._json = nil
-    self.Graph = LineGraph:new(nil, nil, 70)
+    net._timerIP = Timer:new(60)
+    net._timerPing = Timer:new(5)
+    net:_getIP()
+    net:_getPing()
 
-    self.Graph.Lines = {
-        ["down"] = TableMerge(Config.NetworkGraph.Download, {
+    net._json = nil
+    net.Graph = LineGraph:new(nil, nil, 70)
+
+    net.Graph.Lines = {
+        ["down"] = TableMerge(Config.NetworkLineGraph.Download, {
             Scale = Config.Network.DownloadMaxBytesPerSecond
         }),
-        ["up"] = TableMerge(Config.NetworkGraph.Upload, {
+        ["up"] = TableMerge(Config.NetworkLineGraph.Upload, {
             Scale = Config.Network.UploadMaxBytesPerSecond
         })
     }
-    return self
+    return net
 end
 
 function NET:Display(cr, y)
@@ -33,8 +44,8 @@ function NET:Display(cr, y)
         local totalDown = self._json["total_down"]
         local totalUp   = self._json["total_up"]
 
-        local downFont  = Config.NetworkGraph.Download.Text
-        local upFont    = Config.NetworkGraph.Upload.Text
+        local downFont  = Config.NetworkLineGraph.Download.Text
+        local upFont    = Config.NetworkLineGraph.Upload.Text
 
         -- Download speed and total.
         y               = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown) or "-", downFont)
@@ -205,4 +216,4 @@ function NET:_getTraffic()
     }
 end
 
-NET:new()
+NET = NET:new()

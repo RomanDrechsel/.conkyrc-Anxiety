@@ -16,7 +16,7 @@ end
 
 function LineGraph:Draw(cr, x, y, data)
     if data == nil and next(self.Data) == nil then
-        return
+        return y
     end
 
     local width = GraphStyle.number(self.Width, conky_window.width - x - Config.MarginX)
@@ -28,7 +28,9 @@ function LineGraph:Draw(cr, x, y, data)
     if height <= 0 then
         height = GraphStyle.number(self.Config.DefaultHeight, 100)
     end
-    if width <= 0 or height <= 0 then return end
+    if width <= 0 or height <= 0 then
+        return y
+    end
 
     local count = math.max(2, math.min(120, math.floor(width), math.floor(GraphStyle.number(self.Config.HistoryCount, 10))))
     if data == nil then

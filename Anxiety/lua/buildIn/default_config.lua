@@ -8,8 +8,11 @@ return {
         DownloadMaxBytesPerSecond = 39321600,
         UploadMaxBytesPerSecond = 19660800
     },
-    VideoCard = nil,
+
     AMDGPUAddress = nil,
     TemperatureUnit = "C",
     TemperatureDecimals = 2,
+    GPU = {
+        VideoCardName = nil,
+    },
 }

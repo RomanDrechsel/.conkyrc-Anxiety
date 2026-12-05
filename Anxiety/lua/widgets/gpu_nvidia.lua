@@ -1,23 +1,21 @@
 ---@class GPU_Nvidia
----@field GraphLine LineGraph|nil
+---@field LineGraph LineGraph|nil
 ---@
-GPU_Nvidia = { GraphLine = nil, }
+GPU_Nvidia = { LineGraph = nil }
 GPU_Nvidia.__index = GPU_Nvidia
 
 function GPU_Nvidia:new()
     local gpu = setmetatable({
-        GraphLine = nil,
+        LineGraph = nil,
     }, self)
 
-    if Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
-        gpu.GraphLine = LineGraph:new(Config.LineGraph, nil, 60)
-    end
+    gpu:_configureGraph()
 
     return gpu
 end
 
 function GPU_Nvidia:Display(cr, y)
-    y = Draw:Header(cr, Locale.GrapicsCard, y)
+    y = Draw:Header(cr, Locale.GraphicsCard, y)
 
     local yStart = y
     local values = ReadCli("LC_ALL=C nvidia-smi -i 0 --query-gpu=driver_version,name,utilization.gpu,memory.used,memory.total,fan.speed,power.draw,power.limit --format=csv,noheader,nounits")
@@ -31,19 +29,38 @@ function GPU_Nvidia:Display(cr, y)
 
     local temp = self:GetTemperature()
     local utilization = self:Utilization(fields)
+    local memory = self:VRAM(fields)
+
+    local cardName = Config.GPU.VideoCardName
+    if type(cardName) ~= "string" or cardName == "" then
+        cardName = fields[2]
+    end
+    if not cardName or cardName == "" then
+        cardName = "Nvidia GPU"
+    end
 
     -- card name
     Draw:Font(cr, Config.Text.Special)
-    _, y = Draw:LeftText(cr, fields[2] or Locale.NA, y)
-    y = y + 5
+    local _, nameY = Draw:LeftText(cr, cardName, y)
 
     -- driver version
     Draw:Font(cr, Config.Text.Info)
-    Draw:RightText(cr, fields[1] or Locale.NA, yStart)
+    local _, driverY = Draw:RightText(cr, fields[1] or Locale.NA, yStart)
+    y = math.max(nameY, driverY or nameY) + 5
 
-    -- graph
-    if self.GraphLine and utilization.value then
-        y = self.GraphLine:Draw(cr, Config.MarginX, y, utilization.value)
+    -- line graph
+    if utilization.Value ~= nil or memory.Percent ~= nil then
+        if not self.LineGraph then
+            self:_configureGraph()
+        end
+
+        if self.LineGraph then
+            local data = {
+                ["utilization"] = utilization.Value,
+                ["memory"] = memory.Percent,
+            }
+            y = self.LineGraph:Draw(cr, Config.MarginX, y, data)
+        end
     end
 
     local center_x_offset = conky_window.width * -0.1 -- 10% of windows width to the left
@@ -57,8 +74,8 @@ function GPU_Nvidia:Display(cr, y)
     local _, y3 = Draw:CenterText(cr, temp.GPU_Temperature_Str, y, center_x_offset)
 
     -- GPU Utilization
-    Draw:Font(cr, Config.Text.Info)
-    local _, y4 = Draw:RightText(cr, utilization.string, y, nil)
+    Draw:Font(cr, Config.GPU.UtilizationFont)
+    local _, y4 = Draw:RightText(cr, utilization.String, y, nil)
 
     y = math.max(y2, y3, y4)
 
@@ -71,8 +88,8 @@ function GPU_Nvidia:Display(cr, y)
     _, y3 = Draw:CenterText(cr, temp.VRAM_Temperature_Str, y, center_x_offset)
 
     -- Memory Utilization
-    Draw:Font(cr, Config.Text.Info)
-    _, y4 = Draw:RightText(cr, self:VRAM(fields), y, nil)
+    Draw:Font(cr, Config.GPU.MemoryFont)
+    _, y4 = Draw:RightText(cr, memory.String, y, nil)
 
     y = math.max(y2, y3, y4)
 
@@ -95,8 +112,8 @@ end
 function GPU_Nvidia:Utilization(fields)
     local utilization = (fields[3] and tonumber(fields[3])) or nil
     return {
-        value = utilization,
-        string = utilization and string.format("%.0f%%", utilization) or Locale.NA
+        Value = utilization,
+        String = utilization and string.format("%.0f%%", utilization) or Locale.NA
     }
 end
 
@@ -104,13 +121,27 @@ function GPU_Nvidia:VRAM(fields)
     local used = tonumber(fields[4])
     local maximum = tonumber(fields[5])
 
-    if used == nil and maximum == nil then
-        return Locale.NA
+    -- Convert MiB to bytes.
+    used = used and used * 1048576 or nil
+    maximum = maximum and maximum * 1048576 or nil
+
+    local result = {
+        Used = used,
+        Maximum = maximum,
+        String = Locale.NA
+    }
+
+    if used ~= nil or maximum ~= nil then
+        local usedText = used and FormatBytes(used) or Locale.NA
+        local maximumText = maximum and FormatBytes(maximum) or Locale.NA
+        result.String = usedText .. " / " .. maximumText
     end
 
-    local usedText = used and FormatBytes(used * 1048576) or Locale.NA
-    local maximumText = maximum and FormatBytes(maximum * 1048576) or Locale.NA
-    return usedText .. " / " .. maximumText
+    if used and maximum and maximum > 0 then
+        result.Percent = used / maximum * 100
+    end
+
+    return result
 end
 
 function GPU_Nvidia:Power(fields)
@@ -132,8 +163,10 @@ end
 function GPU_Nvidia:GetTemperature()
     local output = ReadCli("LC_ALL=C nvidia-smi -i 0 -q -d TEMPERATURE")
 
-    local result = {}
-
+    local result = {
+        GPU_Temperature_Str = Locale.NA,
+        VRAM_Temperature_Str = Locale.NA,
+    }
     if type(output) ~= "string" or IsEmpty(output) then
         return result
     end
@@ -203,6 +236,20 @@ function GPU_Nvidia:GetTemperature()
     result.VRAM_MemoryMaxTLimit = readTemperature("Memory Max Operating T.Limit Temp Specification", "Memory Max Operating T.Limit Temp")
 
     return result
+end
+
+---@private
+function GPU_Nvidia:_configureGraph()
+    self.LineGraph = nil
+
+    local graph = Config.LineGraph and Config.LineGraph.Graph
+    if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
+        self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+        self.LineGraph.Lines = {
+            ["utilization"] = TableMerge(graph, Config.GPU.LineGraph.Utilization),
+            ["memory"] = TableMerge(graph, Config.GPU.LineGraph.Memory),
+        }
+    end
 end
 
 GPU_Nvidia = GPU_Nvidia:new()

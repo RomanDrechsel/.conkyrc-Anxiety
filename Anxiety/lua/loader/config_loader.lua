@@ -48,8 +48,8 @@ function ConfigLoader:load(filename)
 end
 
 function ConfigLoader:finalize(config)
-    config.NetworkGraph.Download.Scale = config.Network.DownloadMaxBytesPerSecond
-    config.NetworkGraph.Upload.Scale = config.Network.UploadMaxBytesPerSecond
+    config.NetworkLineGraph.Download.Scale = config.Network.DownloadMaxBytesPerSecond
+    config.NetworkLineGraph.Upload.Scale = config.Network.UploadMaxBytesPerSecond
     return config
 end
 

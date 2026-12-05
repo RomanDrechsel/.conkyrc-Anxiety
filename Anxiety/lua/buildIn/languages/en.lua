@@ -15,7 +15,7 @@ return {
     RAM = "RAM",
     Swap = "SWAP",
 
-    GrapicsCard = "Graphics card",
+    GraphicsCard = "Graphics card",
     GPU = "Usage",
     Utilization = "Load",
     Memory = "Memory",
