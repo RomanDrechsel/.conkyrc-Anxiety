@@ -1,4 +1,8 @@
-NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil }
+---@class NET
+---@field Graph LineGraph|nil
+---@field _timerIP Timer|nil
+---@field _timerPing Timer|nil
+NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil, _timerIP = nil, _timerPing = nil, _json = nil, Graph = nil }
 NET.__index = NET
 
 function NET:new()

@@ -2,6 +2,7 @@
 LineGraph = { Data = {}, Lines = {}, Width = Config.LineGraph.Width, Height = Config.LineGraph.Height, Config = Config.LineGraph }
 LineGraph.__index = LineGraph
 
+---@return LineGraph
 function LineGraph:new(config, width, height)
     local o = setmetatable({
         Data = {},

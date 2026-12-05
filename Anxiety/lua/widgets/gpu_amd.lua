@@ -6,7 +6,7 @@ GPU_AMD.__index = GPU_AMD
 
 ---@return GPU_AMD
 function GPU_AMD:new()
-    local gpu = setmetatable({ Data = {} }, self)
+    local gpu = setmetatable({ _data = {} }, self)
     gpu.Path, gpu.PCIAddress, gpu.Driver = gpu:_findDevice()
     gpu._timerEveryMin = Timer:new(60)
     gpu:_configureGraph()
@@ -62,7 +62,8 @@ end
 function GPU_AMD:_readMeasurements()
     local data = {}
     if not self.Path then
-        self.Data = data; return
+        self._data = data
+        return
     end
     data.Utilization = self:_readNumber(self.Path .. "gpu_busy_percent")
     data.VRAMUsed = self:_readNumber(self.Path .. "mem_info_vram_used")
@@ -77,7 +78,7 @@ function GPU_AMD:_readMeasurements()
     data.PWMMaximum = self:_readHwmon("pwm1_max")
     data.Power = self:_readHwmon("power1_average") or self:_readHwmon("power1_input")
     data.PowerLimit = self:_readHwmon("power1_cap")
-    self.Data = data
+    self._data = data
 end
 
 function GPU_AMD:Update()
@@ -93,95 +94,6 @@ function GPU_AMD:Update()
         self:_runOncePerMin()
     end
     self:_readMeasurements()
-end
-
-function GPU_AMD:VRAM()
-    local used = self.Data.VRAMUsed
-    local maximum = self.Data.VRAMTotal
-
-    local result = {
-        Used = used,
-        Maximum = maximum,
-        String = Locale.NA
-    }
-
-    if used ~= nil or maximum ~= nil then
-        local usedText = used and FormatBytes(used) or Locale.NA
-        local maximumText = maximum and FormatBytes(maximum) or Locale.NA
-        result.String = usedText .. " / " .. maximumText
-    end
-
-    if used and maximum and maximum > 0 then
-        result.Percent = used / maximum * 100
-    end
-
-    return result
-end
-
-local function celsius(value)
-    if value ~= nil then
-        return value / 1000
-    end
-end
-
-function GPU_AMD:GetTemperature()
-    local result = {
-        GPU_Temperature = celsius(self.Data.Edge),
-        GPU_Hotspot = celsius(self.Data.Junction),
-
-        GPU_Max = celsius(self:_readHwmon("temp1_max")),
-        GPU_Critical = celsius(self:_readHwmon("temp1_crit")),
-        GPU_HotspotCritical = celsius(self:_readHwmon("temp2_crit")),
-
-        VRAM_Temperature = celsius(self.Data.MemoryTemperature),
-        VRAM_MaxTemperature = celsius(self:_readHwmon("temp3_max")),
-        VRAM_Critical = celsius(self:_readHwmon("temp3_crit"))
-    }
-
-    result.GPU_Temperature_Str = FormatTemperature(result.GPU_Temperature) or Locale.NA
-    result.VRAM_Temperature_Str = FormatTemperature(result.VRAM_Temperature) or Locale.NA
-
-    return result
-end
-
-function GPU_AMD:Utilization()
-    return {
-        Value = self.Data.Utilization,
-        String = self.Data.Utilization ~= nil and string.format("%.0f%%", self.Data.Utilization) or Locale.NA
-    }
-end
-
-function GPU_AMD:Fan()
-    local current = self.Data.Fan
-
-    if current ~= nil and current >= 0 then
-        return string.format("%.0f %s", current, Locale.RPM)
-    end
-
-    -- PWM is a control level, not a measured rotational speed.
-    local pwm, maximum = self.Data.PWM, self.Data.PWMMaximum
-    if pwm and maximum and maximum > 0 then
-        return string.format("%.0f%% PWM", pwm / maximum * 100)
-    end
-
-    return Locale.NA
-end
-
-function GPU_AMD:Power()
-    local current = self.Data.Power
-    local maximum = self.Data.PowerLimit
-
-    if current == nil then
-        return Locale.NA
-    end
-
-    if maximum and maximum > 0 then
-        local percent = current / maximum * 100
-
-        return string.format("%.1f %s / %.1f %s (%.1f%%)", current / 1000000, Locale.Watt, maximum / 1000000, Locale.Watt, percent)
-    end
-
-    return string.format("%.1f %s", current / 1000000, Locale.Watt)
 end
 
 function GPU_AMD:Display(cr, y)
@@ -201,10 +113,10 @@ function GPU_AMD:Display(cr, y)
     y = math.max(nameY, driverY or nameY) + 5
 
     -- GPU and VRAM utilization history.
-    local temp = self:GetTemperature()
-    local utilization = self:Utilization()
-    local memory = self:VRAM()
-    if self.Data.Utilization ~= nil or memory.Percent ~= nil then
+    local temp = self:_formatTemperature()
+    local utilization = self:_formatUtilization()
+    local memory = self:_formatVRAM()
+    if utilization.Value ~= nil or memory.Percent ~= nil then
         if not self.LineGraph then
             self:_configureGraph()
         end
@@ -230,7 +142,7 @@ function GPU_AMD:Display(cr, y)
             cr, temperature, y, centerOffset
         )
 
-        Draw:Font(cr, measurementFont or Config.Text.Info)
+        Draw:Font(cr, measurementFont)
         local _, y4 = Draw:RightText(cr, measurement, y)
 
         y = math.max(y2, y3, y4)
@@ -240,10 +152,99 @@ function GPU_AMD:Display(cr, y)
     drawMeasurementRow(Locale.GPU, temp.GPU_Temperature_Str, utilization.String, Config.GPU.UtilizationFont)
     drawMeasurementRow(Locale.Memory, temp.VRAM_Temperature_Str, memory.String, Config.GPU.MemoryFont)
 
-    y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:Fan(), Config.Text.Info)
-    y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, self:Power(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
 
     return y
+end
+
+function GPU_AMD:_formatVRAM()
+    local used = self._data.VRAMUsed
+    local maximum = self._data.VRAMTotal
+
+    local result = {
+        Used = used,
+        Maximum = maximum,
+        String = Locale.NA
+    }
+
+    if used ~= nil or maximum ~= nil then
+        local usedText = used and FormatBytes(used) or Locale.NA
+        local maximumText = maximum and FormatBytes(maximum) or Locale.NA
+        result.String = usedText .. " / " .. maximumText
+    end
+
+    if used and maximum and maximum > 0 then
+        result.Percent = used / maximum * 100
+    end
+
+    return result
+end
+
+function GPU_AMD:_formatTemperature()
+    local function celsius(value)
+        if value ~= nil then
+            return value / 1000
+        end
+    end
+
+    local result = {
+        GPU_Temperature = celsius(self._data.Edge),
+        GPU_Hotspot = celsius(self._data.Junction),
+
+        GPU_Max = celsius(self:_readHwmon("temp1_max")),
+        GPU_Critical = celsius(self:_readHwmon("temp1_crit")),
+        GPU_HotspotCritical = celsius(self:_readHwmon("temp2_crit")),
+
+        VRAM_Temperature = celsius(self._data.MemoryTemperature),
+        VRAM_MaxTemperature = celsius(self:_readHwmon("temp3_max")),
+        VRAM_Critical = celsius(self:_readHwmon("temp3_crit"))
+    }
+
+    result.GPU_Temperature_Str = FormatTemperature(result.GPU_Temperature) or Locale.NA
+    result.VRAM_Temperature_Str = FormatTemperature(result.VRAM_Temperature) or Locale.NA
+
+    return result
+end
+
+function GPU_AMD:_formatUtilization()
+    return {
+        Value = self._data.Utilization,
+        String = self._data.Utilization ~= nil and string.format("%.0f%%", self._data.Utilization) or Locale.NA
+    }
+end
+
+function GPU_AMD:_formatFan()
+    local current = self._data.Fan
+
+    if current ~= nil and current >= 0 then
+        return string.format("%.0f %s", current, Locale.RPM)
+    end
+
+    -- PWM is a control level, not a measured rotational speed.
+    local pwm, maximum = self._data.PWM, self._data.PWMMaximum
+    if pwm and maximum and maximum > 0 then
+        return string.format("%.0f%% PWM", pwm / maximum * 100)
+    end
+
+    return Locale.NA
+end
+
+function GPU_AMD:_formatPower()
+    local current = self._data.Power
+    local maximum = self._data.PowerLimit
+
+    if current == nil then
+        return Locale.NA
+    end
+
+    if maximum and maximum > 0 then
+        local percent = current / maximum * 100
+
+        return string.format("%.1f %s / %.1f %s (%.1f%%)", current / 1000000, Locale.Watt, maximum / 1000000, Locale.Watt, percent)
+    end
+
+    return string.format("%.1f %s", current / 1000000, Locale.Watt)
 end
 
 function GPU_AMD:_readFile(path)

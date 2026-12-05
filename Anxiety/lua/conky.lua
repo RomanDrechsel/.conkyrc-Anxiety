@@ -61,8 +61,9 @@ function conky_pre() -- called before drawing
     end
 
 
-    -- GPU_Nvidia needs no update
-    if GPU_AMD then
+    if GPU_Nvidia then
+        GPU_Nvidia:Update()
+    elseif GPU_AMD then
         GPU_AMD:Update()
     end
 
