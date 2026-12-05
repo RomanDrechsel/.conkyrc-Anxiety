@@ -63,7 +63,6 @@ function conky_pre() -- called before drawing
         Sensors:Update()
     end
 
-
     if GPU_Nvidia then
         GPU_Nvidia:Update()
     elseif GPU_AMD then
