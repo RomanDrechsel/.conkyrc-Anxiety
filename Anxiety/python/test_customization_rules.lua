@@ -1,3 +1,5 @@
+--- Checks semantic theme validation against valid and invalid examples.
+
 package.path = "../lua/?.lua;" .. package.path
 local rules = require("loader.customization_rules").theme
 local cases = {

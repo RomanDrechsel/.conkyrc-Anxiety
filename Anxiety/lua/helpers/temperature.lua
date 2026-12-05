@@ -1,3 +1,22 @@
+--- Defines a normalized temperature color interval.
+---@class TemperatureColorRange
+---@field Min number|nil Inclusive lower bound.
+---@field Max number|nil Exclusive upper bound.
+---@field Color string Hexadecimal color.
+
+--- Defines fallback colors and ordered temperature ranges.
+---@class TemperatureColorProfile
+---@field DefaultColor string Default color.
+---@field InvalidColor string Invalid reading color.
+---@field Colors TemperatureColorRange[] Ordered color intervals.
+
+--- Formats and colors a temperature using configurable thresholds.
+---@class Temperature
+---@field Value number|nil Temperature in degrees Celsius.
+---@field Max number Upper bound in Celsius.
+---@field Min number Lower bound in Celsius.
+---@field Font FontStyle Font style.
+---@field Colors TemperatureColorProfile Temperature color profile.
 Temperature = {
     Value = nil,
     Max = 100,
@@ -9,6 +28,13 @@ Temperature = {
 
 Temperature.__index = Temperature
 
+--- Creates a temperature indicator with a font, range and color profile.
+---@param value number|string|nil Temperature in degrees Celsius.
+---@param font FontStyle|nil Font style; nil leaves the current font unchanged.
+---@param max number|string|nil Upper temperature bound in Celsius.
+---@param min number|string|nil Lower temperature bound in Celsius.
+---@param colors TemperatureColorProfile|nil Temperature color profile.
+---@return Temperature instance
 function Temperature:new(value, font, max, min, colors)
     local o = setmetatable({}, self)
 
@@ -21,6 +47,8 @@ function Temperature:new(value, font, max, min, colors)
     return o
 end
 
+--- Selects the color for the normalized temperature or an invalid-value fallback.
+---@return string color
 function Temperature:GetColor()
     local value = tonumber(self.Value)
     local min = tonumber(self.Min)
@@ -66,6 +94,12 @@ function Temperature:GetColor()
     return self.Colors.DefaultColor
 end
 
+--- Draws the formatted temperature at the specified point.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@return number x
+---@return number y
 function Temperature:Draw(cr, x, y)
     local value = tonumber(self.Value)
     local text = Locale.NA

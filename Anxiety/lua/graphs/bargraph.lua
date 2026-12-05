@@ -1,7 +1,14 @@
+--- Renders a single value as a horizontal bar.
 ---@class BarGraph
+---@field Config table Graph configuration.
+---@field Height number Graph height in pixels.
 BarGraph = {}
 BarGraph.__index = BarGraph
 
+--- Creates a bar graph with independent configuration.
+---@param config table|nil Optional graph configuration.
+---@param height number|nil Optional graph height in pixels.
+---@return BarGraph instance
 function BarGraph:new(config, height)
     local graph = setmetatable({}, self)
     graph:_setConfig(config or Config.BarGraph)
@@ -9,11 +16,19 @@ function BarGraph:new(config, height)
     return graph
 end
 
+--- Copies the configuration for this graph.
 ---@private
+---@param config table|nil Graph configuration to copy.
 function BarGraph:_setConfig(config)
     self.Config = TableCopy(config or {})
 end
 
+--- Draws a filled bar for the supplied value.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param data number|string|nil Measurement value.
+---@return number|nil y
 function BarGraph:Draw(cr, x, y, data)
     local graph = self.Config.Graph or {}
     local width = conky_window.width - x - Config.MarginX

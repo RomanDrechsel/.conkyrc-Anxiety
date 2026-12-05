@@ -34,11 +34,17 @@ avoiding null values in your data to begin with.
 --]]
 
 
+--- Encodes and parses JSON values.
+---@class json
+---@field null table Unique sentinel representing JSON null.
 local json = {}
 
 
 -- Internal functions.
 
+--- Classifies a Lua value and distinguishes dense arrays from other tables.
+---@param obj any Value to process.
+---@return string kind
 local function kind_of(obj)
     if type(obj) ~= 'table' then
         return type(obj)
@@ -58,6 +64,9 @@ local function kind_of(obj)
     end
 end
 
+--- Escapes special characters in a JSON string.
+---@param s string Input text.
+---@return string escaped
 local function escape_str(s)
     local in_char  = { '\\', '"', '/', '\b', '\f', '\n', '\r', '\t' }
     local out_char = { '\\', '"', '/', 'b', 'f', 'n', 'r', 't' }
@@ -71,6 +80,13 @@ end
 -- 1. Delimiter found: pos = pos after leading space + delim; did_find = true.
 -- 2. Delimiter not found: pos = pos after leading space;     did_find = false.
 -- This throws an error if err_if_missing is true and the delim is not found.
+--- Skips whitespace and consumes an expected delimiter if present.
+---@param str string Input text.
+---@param pos integer Current position in the input string.
+---@param delim string Expected delimiter character.
+---@param err_if_missing boolean|nil Whether a missing delimiter raises an error.
+---@return integer position
+---@return boolean found
 local function skip_delim(str, pos, delim, err_if_missing)
     pos = pos + #str:match('^%s*', pos)
     if str:sub(pos, pos) ~= delim then
@@ -84,6 +100,12 @@ end
 
 -- Expects the given pos to be the first character after the opening quote.
 -- Returns val, pos; the returned pos is after the closing quote character.
+--- Parses JSON string contents recursively until the closing quote.
+---@param str string Input text.
+---@param pos integer Current position in the input string.
+---@param val string|nil Accumulated decoded string contents.
+---@return string value
+---@return integer position
 local function parse_str_val(str, pos, val)
     val = val or ''
     local early_end_error = 'End of input found while parsing string.'
@@ -107,6 +129,11 @@ local function parse_str_val(str, pos, val)
 end
 
 -- Returns val, pos; the returned pos is after the number's final character.
+--- Parses a JSON numeric literal at the current position.
+---@param str string Input text.
+---@param pos integer Current position in the input string.
+---@return number value
+---@return integer position
 local function parse_num_val(str, pos)
     local num_str = str:match('^-?%d+%.?%d*[eE]?[+-]?%d*', pos)
     local val = tonumber(num_str)
@@ -119,6 +146,10 @@ end
 
 -- Public values and functions.
 
+--- Serializes a supported Lua value into JSON.
+---@param obj string|number|boolean|table|nil Value to serialize.
+---@param as_key boolean|nil Whether the value is being encoded as an object key.
+---@return string encoded
 function json.stringify(obj, as_key)
     local s = {}              -- We'll build the string as an array of strings to be concatenated.
     local kind = kind_of(obj) -- This is 'array' if it's an array or type(obj) otherwise.
@@ -167,6 +198,12 @@ end
 
 json.null = {} -- This is a one-off table to represent the null value.
 
+--- Parses a JSON value beginning at the specified position.
+---@param str string Input text.
+---@param pos integer|nil Starting byte position; defaults to one.
+---@param end_delim string|nil Closing delimiter of the enclosing JSON container.
+---@return string|number|boolean|table|nil value
+---@return integer position
 function json.parse(str, pos, end_delim)
     pos = pos or 1
     if pos > #str then

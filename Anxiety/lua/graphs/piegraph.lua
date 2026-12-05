@@ -1,8 +1,19 @@
+--- Renders a value as a circular utilization ring.
 ---@class PieGraph
+---@field Config table Graph configuration.
+---@field Data table Instance data table.
+---@field Width number Graph width.
+---@field Height number Graph height.
+---@field Radius number|nil Calculated outer radius.
+---@field BarWidth number|nil Calculated ring thickness.
 PieGraph = { Width = 100, Height = 100 }
 PieGraph.__index = PieGraph
 
----@return PieGraph
+--- Creates a ring graph with independent configuration.
+---@param config table|nil Optional graph configuration.
+---@param width number|nil Optional graph width in pixels.
+---@param height number|nil Optional graph height in pixels.
+---@return PieGraph instance
 function PieGraph:new(config, width, height)
     local o = setmetatable({ Data = {} }, self)
     o:_setConfig(config or Config.PieGraph)
@@ -11,12 +22,21 @@ function PieGraph:new(config, width, height)
     return o
 end
 
+--- Copies the configuration for this graph.
 ---@private
+---@param config table|nil Graph configuration to copy.
 function PieGraph:_setConfig(config)
     self.Config = TableCopy(config or Config.PieGraph or {})
     self.Config.Graph = self.Config.Graph or {}
 end
 
+--- Draws a ring graph with optional value and labels.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param data number|string|nil Measurement value.
+---@param label string|number|Temperature|table|nil Optional label or list of labels below the ring.
+---@return number|nil y
 function PieGraph:Draw(cr, x, y, data, label)
     local graph = self.Config.Graph or {}
     local width, height = GraphStyle.number(self.Width, 0), GraphStyle.number(self.Height, 0)

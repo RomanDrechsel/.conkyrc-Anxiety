@@ -1,3 +1,5 @@
+--- Built-in Nebula theme styles and temperature color profiles.
+
 local colors = {
     Cyan     = "#55E6FF",
     Blue     = "#559CF5",

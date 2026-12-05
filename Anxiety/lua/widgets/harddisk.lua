@@ -1,9 +1,29 @@
+--- Contains filesystem capacity and percentage.
+---@class DiskUsage
+---@field size number Total bytes.
+---@field used number Used bytes.
+---@field percent number Usage percentage.
+
+--- Tracks configured filesystem usage and renders storage bars.
+---@class Disk
+---@field Sensors table|nil Optional sensor data.
+---@field Used number Fallback used bytes.
+---@field Size number Fallback total bytes.
+---@field Percent string Fallback percentage text.
+---@field Graphs BarGraph[]|nil Partition usage graphs.
+---@field private _df table<string, DiskUsage>|nil Usage by mount point.
 Disk = { Sensors = nil, Used = -1, Size = -1, Percent = "" }
 
+--- Initializes the partition usage widget.
+---@return Disk instance
 function Disk:new()
     return self
 end
 
+--- Draws the partition usage widget and returns the next vertical position.
+---@param cr cairo_t Cairo drawing context.
+---@param y number Vertical coordinate in pixels.
+---@return number y
 function Disk:Display(cr, y)
     y = Draw:Header(cr, Locale.Disk, y)
 
@@ -37,6 +57,8 @@ function Disk:Display(cr, y)
     return y
 end
 
+--- Returns the formatted NVMe temperature or an empty string.
+---@return string text
 function Disk:Temp()
     if Sensors and Sensors.Json then
         local curr = Sensors.FindNumber(nil, "nvme-pci-", "Composite", "temp1_input");
@@ -47,6 +69,10 @@ function Disk:Temp()
     return "";
 end
 
+--- Formats used and total storage capacity.
+---@param used number|nil Used capacity in bytes.
+---@param size number|nil Total capacity in bytes.
+---@return string text
 function Disk:Usage(used, size)
     if used == nil then
         used = self.Used
@@ -66,6 +92,7 @@ function Disk:Usage(used, size)
     return ""
 end
 
+--- Refreshes usage statistics for the configured mount points.
 function Disk:Update()
     if Config.Partitions then
         if type(Config.Partitions) ~= "table" then

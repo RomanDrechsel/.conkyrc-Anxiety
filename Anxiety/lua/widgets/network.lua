@@ -1,10 +1,32 @@
+--- Contains current transfer rates and cumulative interface counters.
+---@class NetworkTraffic
+---@field speed_down number Download bytes per second.
+---@field speed_up number Upload bytes per second.
+---@field total_down number Received bytes.
+---@field total_up number Transmitted bytes.
+
+--- Represents a previous interface counter sample.
+---@class NetworkCounterSample
+---@field interface string Network interface.
+---@field timestamp number System uptime in seconds.
+---@field received number Received bytes.
+---@field transmitted number Transmitted bytes.
+
+--- Tracks interface counters, public IP and network latency.
 ---@class NET
----@field Graph LineGraph|nil
----@field _timerIP Timer|nil
----@field _timerPing Timer|nil
+---@field CurrentIP string Current public IP text.
+---@field CurrentPing number|nil Latency in milliseconds or a negative sentinel.
+---@field Graph LineGraph|nil Network transfer history.
+---@field private _lastInet number|nil Last successful connection timestamp.
+---@field private _timerIP Timer IP refresh timer.
+---@field private _timerPing Timer Latency refresh timer.
+---@field private _json NetworkTraffic|nil Latest traffic statistics.
+---@field private _lastTraffic NetworkCounterSample|nil Previous counter sample.
 NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil, _timerIP = nil, _timerPing = nil, _json = nil, Graph = nil }
 NET.__index = NET
 
+--- Initializes the network traffic and connectivity widget.
+---@return NET instance
 function NET:new()
     local net = setmetatable({
         CurrentIP = Locale.NA,
@@ -35,6 +57,10 @@ function NET:new()
     return net
 end
 
+--- Draws the network traffic and connectivity widget and returns the next vertical position.
+---@param cr cairo_t Cairo drawing context.
+---@param y number Vertical coordinate in pixels.
+---@return number y
 function NET:Display(cr, y)
     y = Draw:Header(cr, Locale.Network, y)
 
@@ -68,6 +94,7 @@ function NET:Display(cr, y)
     return y
 end
 
+--- Refreshes traffic counters and runs scheduled IP and latency checks.
 function NET:Update()
     self:_getTraffic()
 
@@ -80,6 +107,8 @@ function NET:Update()
     end
 end
 
+--- Formats latency or the duration since the last successful connection.
+---@return string text
 function NET:Ping()
     if self.CurrentPing and self.CurrentPing >= 0 then
         return string.format("%.1f ms", self.CurrentPing)
@@ -103,6 +132,8 @@ function NET:Ping()
     return ret
 end
 
+--- Refreshes the public IP address using the configured external service.
+---@private
 function NET:_getIP()
     local ip = ReadCli("curl -s https://ipinfo.io/ip")
     if ip then
@@ -112,6 +143,8 @@ function NET:_getIP()
     end
 end
 
+--- Measures network latency and caches the last successful connection time.
+---@private
 function NET:_getPing()
     local ping = tonumber(ReadCli(
         "LC_ALL=C ping -c 1 -q -w 1 google.com"
@@ -128,6 +161,11 @@ function NET:_getPing()
     end
 end
 
+--- Reads received and transmitted byte counters from procfs.
+---@private
+---@param interface string Linux network interface name.
+---@return number|nil received
+---@return number|nil transmitted
 function NET:_getCounters(interface)
     local file = io.open("/proc/net/dev", "r")
 
@@ -155,6 +193,9 @@ function NET:_getCounters(interface)
     return nil, nil
 end
 
+--- Reads system uptime for traffic-rate calculation.
+---@private
+---@return number|nil seconds
 function NET:_getTimestamp()
     local file = io.open("/proc/uptime", "r")
 
@@ -168,6 +209,8 @@ function NET:_getTimestamp()
     return uptime
 end
 
+--- Calculates transfer rates from consecutive interface counters.
+---@private
 function NET:_getTraffic()
     local interface = Config.Network and Config.Network.Interface
 

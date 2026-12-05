@@ -1,3 +1,5 @@
+--- English localization strings and date formats.
+
 return {
 
     Locale = "en_US",

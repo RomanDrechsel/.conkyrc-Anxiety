@@ -1,5 +1,15 @@
+--- Displays operating system, hostname, kernel and user details.
+---@class System
+---@field System string|nil Operating system name.
+---@field Host string|nil Hostname.
+---@field Kernel string|nil Kernel release.
+---@field User string|nil Current user.
+---@field Processes string|nil Reserved process information.
+---@field Uptime string|nil Reserved uptime information.
 System = { System = nil, Host = nil, Kernel = nil, User = nil, Processes = nil, Uptime = nil }
 
+--- Initializes the host and system information widget.
+---@return System instance
 function System:new()
     local sys = ReadCli("hostnamectl | grep \"Operating System:\"")
     if sys then
@@ -31,6 +41,10 @@ function System:new()
     return self
 end
 
+--- Draws the host and system information widget and returns the next vertical position.
+---@param cr cairo_t Cairo drawing context.
+---@param y number Vertical coordinate in pixels.
+---@return number y
 function System:Display(cr, y)
     y = Draw:Header(cr, Locale.System, y)
 
@@ -49,6 +63,9 @@ function System:Display(cr, y)
     return y
 end
 
+--- Formats the elapsed time since system startup.
+---@private
+---@return string text
 function System:_uptime()
     local uptimeCommandOutput = ReadCli("uptime -s")
     if uptimeCommandOutput then
@@ -84,6 +101,9 @@ function System:_uptime()
     return Locale.NA
 end
 
+--- Returns the total and optionally per-user process count.
+---@private
+---@return string text
 function System:_processes()
     local pse = ReadCli("ps -e | wc -l")
     local psu = ReadCli("ps -U \"" .. System.User .. "\" | wc -l")

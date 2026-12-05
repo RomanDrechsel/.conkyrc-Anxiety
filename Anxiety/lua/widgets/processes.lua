@@ -1,9 +1,17 @@
+--- Displays the highest-ranked processes reported by Conky.
+---@class Processes
 Processes = {}
 
+--- Initializes the top processes widget.
+---@return Processes instance
 function Processes:new()
     return self
 end
 
+--- Draws the top processes widget and returns the next vertical position.
+---@param cr cairo_t Cairo drawing context.
+---@param y number Vertical coordinate in pixels.
+---@return number y
 function Processes:Display(cr, y)
     y = Draw:Header(cr, Locale.Processes, y)
 

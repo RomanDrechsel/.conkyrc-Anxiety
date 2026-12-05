@@ -1,5 +1,7 @@
 local customization = require("loader.customization")
 
+--- Loads themes and applies their styles to the active configuration.
+---@class ThemeLoader: CustomizationLoader
 local ThemeLoader = {
     setting = "Config.Theme",
     objectName = "Theme",
@@ -13,6 +15,10 @@ local ThemeLoader = {
 ThemeLoader.load = customization.load
 
 -- Create an independent copy of a value.
+--- Recursively copies tables while preserving scalar values.
+---@generic T
+---@param value T Value to copy.
+---@return T copy
 local function deepCopy(value)
     if type(value) ~= "table" then
         return value
@@ -29,6 +35,11 @@ end
 
 -- Keep graph data settings while applying only fields
 -- declared by the theme schema.
+--- Applies schema-defined theme fields while optionally preserving existing values.
+---@param target table Customization data table.
+---@param style table Customization data table.
+---@param schema table|string Expected type or nested customization schema.
+---@param keepExisting boolean Whether existing target fields are preserved.
 local function applyFields(target, style, schema, keepExisting)
     if type(style) ~= "table" then
         return
@@ -65,6 +76,9 @@ local function applyFields(target, style, schema, keepExisting)
     end
 end
 
+--- Applies schema-defined theme styles to the active configuration.
+---@param config table Configuration table.
+---@param theme table Customization data table.
 function ThemeLoader:apply(config, theme)
     -- Older configurations without Config.Theme
     -- can still supply their own styles.

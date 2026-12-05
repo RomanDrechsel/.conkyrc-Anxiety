@@ -1,5 +1,29 @@
+--- Defines optional paths and semantic validation.
+---@class CustomizationRules
+---@field optional table<string, boolean>|nil Optional paths.
+---@field validate fun(object: table): boolean, string|nil Semantic validator.
+
+--- Describes the settings shared by theme and language loaders.
+---@class CustomizationLoader
+---@field setting string Configuration key.
+---@field objectName string Name of the customization object.
+---@field schema table Schema definition.
+---@field rules CustomizationRules|nil Semantic rules.
+---@field optional table<string, boolean>|nil Legacy optional paths.
+---@field dateFormats table<string, boolean>|nil Date format paths.
+---@field customDirectory string Custom file directory.
+---@field builtInDirectory string Built-in file directory.
+---@field fallback string Built-in fallback name.
+---@field load fun(self: CustomizationLoader, root: string, load_file: string|nil): table Load a customization.
+
+--- Loads and validates schema-based customizations.
+---@class Customization
 local Customization = {}
 
+--- Checks whether a schema path is optional, including normalized array and profile paths.
+---@param path string File path or schema property path.
+---@param optional table<string, boolean> Map of property paths.
+---@return boolean optional
 local function isOptional(path, optional)
     if optional[path] then
         return true
@@ -21,6 +45,14 @@ local function isOptional(path, optional)
     return optional[normalized] == true
 end
 
+--- Recursively validates schema values.
+---@param value any Value to process.
+---@param schema table|string Expected type or nested customization schema.
+---@param path string File path or schema property path.
+---@param optional table<string, boolean> Optional schema paths.
+---@param dateFormats table<string, boolean>|nil Optional date format paths.
+---@return boolean|nil valid
+---@return string|nil error
 local function validate(value, schema, path, optional, dateFormats)
     if value == nil and isOptional(path, optional) then
         return true
@@ -78,6 +110,12 @@ local function validate(value, schema, path, optional, dateFormats)
     return true
 end
 
+--- Loads a customization file with its restricted environment.
+---@param path string File path or schema property path.
+---@param objectName string Name of the customization object.
+---@return any object
+---@return string|nil error
+---@return integer|nil code
 function Customization.read(path, objectName)
     local environment = {}
     if objectName == "Theme" then
@@ -105,6 +143,10 @@ function Customization.read(path, objectName)
     return result
 end
 
+--- Recursively copies tables while preserving scalar values.
+---@generic T
+---@param value T Value to copy.
+---@return T copy
 local function deepCopy(value)
     if type(value) ~= "table" then
         return value
@@ -119,6 +161,11 @@ local function deepCopy(value)
     return result
 end
 
+--- Merges customization overrides, replacing schema-defined arrays.
+---@param defaults table Default values.
+---@param overrides table|nil Values overriding defaults.
+---@param schema table|string|nil Schema used to identify replaceable arrays.
+---@return table result
 local function deepMerge(defaults, overrides, schema)
     -- Arrays are replaced as a whole, including explicitly empty arrays.
     if type(schema) == "table" and schema["$array"] ~= nil then
@@ -138,9 +185,18 @@ local function deepMerge(defaults, overrides, schema)
     return result
 end
 
+--- Selects, merges and validates a custom or built-in customization.
+---@param loader CustomizationLoader Customization loader settings.
+---@param root string Directory path.
+---@param load_file string|nil Requested customization file name.
+---@return table object
 function Customization.load(loader, root, load_file)
     local fallbackObject = nil
 
+    --- Checks schema validity and applies semantic customization rules.
+    ---@param object table Customization data table.
+    ---@return boolean|nil valid
+    ---@return string|nil error
     local function validateObject(object)
         local rules = loader.rules or {}
         local optional = rules.optional or loader.optional or {}
@@ -164,6 +220,9 @@ function Customization.load(loader, root, load_file)
         return true
     end
 
+    --- Loads and validates the built-in fallback, then returns an independent copy.
+    ---@param reason string|nil Optional fallback reason to log.
+    ---@return table object
     local function useFallback(reason)
         if reason then
             Log(("%s: %s. Using %s."):format(loader.objectName, reason, loader.fallback))
@@ -191,6 +250,11 @@ function Customization.load(loader, root, load_file)
         return deepCopy(fallbackObject)
     end
 
+    --- Loads a customization, merges fallback properties and validates the result.
+    ---@param path string File path or schema property path.
+    ---@return table|nil object
+    ---@return string|nil error
+    ---@return integer|nil code
     local function readValid(path)
         local object, err, code = Customization.read(path, loader.objectName)
 

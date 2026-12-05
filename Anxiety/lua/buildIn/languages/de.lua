@@ -1,3 +1,5 @@
+--- German localization strings and date formats.
+
 return {
     Locale = "de_DE",
 

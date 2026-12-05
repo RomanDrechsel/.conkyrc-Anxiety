@@ -1,5 +1,7 @@
 local customization = require("loader.customization")
 
+--- Loads localized strings and validates date formats.
+---@class LanguageLoader: CustomizationLoader
 local LanguageLoader = {
     setting = "Config.Language",
     objectName = "Locale",

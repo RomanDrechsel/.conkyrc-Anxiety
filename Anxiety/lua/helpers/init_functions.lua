@@ -1,3 +1,13 @@
+--- Represents the available monitor rectangle.
+---@class ScreenGeometry
+---@field X number Left position.
+---@field Y number Top position.
+---@field Width number Available width.
+---@field Height number Available height.
+
+--- Queries the usable KDE screen rectangle for a monitor.
+---@param monitor string|nil KDE output name.
+---@return ScreenGeometry|nil geometry
 function GetAvailableScreenGeometry(monitor)
     if type(monitor) ~= "string"
         or not monitor:match("^[%w_%-%.]+$") then
@@ -38,6 +48,8 @@ function GetAvailableScreenGeometry(monitor)
     }
 end
 
+--- Finds the connected enabled monitor with the greatest horizontal position.
+---@return string|nil name
 function GetRightmostMonitor()
     local handle = io.popen([[
         kscreen-doctor -j 2>/dev/null | jq -r '

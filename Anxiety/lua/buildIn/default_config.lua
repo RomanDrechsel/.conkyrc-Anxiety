@@ -1,3 +1,5 @@
+--- Built-in default user configuration.
+
 return {
     LogPrefix = "[Anxiety] ",
     Language = "en",

@@ -1,12 +1,27 @@
+--- Contains available CPU temperature readings in Celsius.
+---@class CPU_Temperature
+---@field Current number|nil Current temperature.
+---@field Min number|nil Lower limit.
+---@field Max number|nil Upper limit.
+---@field Critical number|nil Critical limit.
+
 require("helpers.temperature")
 
+--- Displays processor utilization and temperature.
 ---@class CPU
----@field GraphMain PieGraph|nil
----@field _configSmallGraph table|nil
----@field GraphLine LineGraph|nil
+---@field CPUName string Processor name.
+---@field CPUCount integer Number of logical CPUs.
+---@field MinTemp number Lower temperature bound.
+---@field MaxTemp number Upper temperature bound.
+---@field GraphMain PieGraph|nil Aggregate CPU ring.
+---@field GraphLine LineGraph|nil CPU utilization history.
+---@field GraphsSmall PieGraph[]|nil Per-core rings.
+---@field private _configSmallGraph table|nil Per-core graph configuration.
 CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, MinTemp = 30, MaxTemp = 95, _configSmallGraph = nil }
 CPU.__index = CPU
 
+--- Initializes the CPU name, utilization and temperature widget.
+---@return CPU instance
 function CPU:new()
     local cpu = setmetatable({}, self)
     cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or cpu.CPUName
@@ -33,6 +48,10 @@ function CPU:new()
     return cpu
 end
 
+--- Draws the CPU name, utilization and temperature widget and returns the next vertical position.
+---@param cr cairo_t Cairo drawing context.
+---@param y number Vertical coordinate in pixels.
+---@return number y
 function CPU:Display(cr, y)
     y = Draw:Header(cr, Locale.CPU, y)
     Draw:Font(cr, Config.Text.Special)
@@ -93,10 +112,15 @@ function CPU:Display(cr, y)
     return y
 end
 
+--- Reads the utilization of a CPU index through Conky.
+---@param cpu integer CPU index; zero denotes aggregate utilization.
+---@return number|nil utilization
 function CPU:Utilization(cpu)
     return tonumber(conky_parse("${cpu cpu" .. cpu .. "}"))
 end
 
+--- Finds the first available AMD or Intel CPU temperature sensor.
+---@return CPU_Temperature temperature
 function CPU:GetTemperature()
     local profiles = {
         { Chip = "k10temp-",  Label = "Tdie",         Sensor = "temp2" },

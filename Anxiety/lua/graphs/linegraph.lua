@@ -1,8 +1,18 @@
+--- Stores and renders scrolling histories for one or more data series.
 ---@class LineGraph
+---@field Data table<string|number, number[]> Sample histories by series key.
+---@field Lines table<string|number, table|number> Per-series style overrides or numeric scales.
+---@field Width number|nil Explicit graph width.
+---@field Height number|nil Explicit graph height.
+---@field Config table Merged graph configuration.
 LineGraph = { Data = {}, Lines = {}, Width = Config.LineGraph.Width, Height = Config.LineGraph.Height, Config = Config.LineGraph }
 LineGraph.__index = LineGraph
 
----@return LineGraph
+--- Creates a history graph with independent configuration.
+---@param config table|nil Optional graph overrides.
+---@param width number|nil Graph width; nil uses available width.
+---@param height number|nil Graph height; nil uses the configured default.
+---@return LineGraph instance
 function LineGraph:new(config, width, height)
     local o = setmetatable({
         Data = {},
@@ -15,6 +25,12 @@ function LineGraph:new(config, width, height)
     return o
 end
 
+--- Appends samples to the history and renders all configured series.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param data number|string|table<string|number, number|string>|nil Single sample or named series samples.
+---@return number y
 function LineGraph:Draw(cr, x, y, data)
     if data == nil and next(self.Data) == nil then
         return y
@@ -51,6 +67,7 @@ function LineGraph:Draw(cr, x, y, data)
         keys[#keys + 1] = key
     end
 
+    -- Sort series keys by their string representations for deterministic drawing order.
     table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
     cairo_save(cr)
 

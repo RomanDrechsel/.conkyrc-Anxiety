@@ -1,7 +1,13 @@
+--- Contains semantic validation rules for customizations.
+---@class Rules
+---@field theme CustomizationRules Theme-specific validation rules.
 local Rules = {}
 
 local edges = { "Top", "Right", "Bottom", "Left" }
 
+--- Checks the supported hexadecimal color syntax.
+---@param value any Candidate color value.
+---@return boolean valid
 local function isHexColor(value)
     if type(value) ~= "string" then
         return false
@@ -28,6 +34,11 @@ for _, edge in ipairs(edges) do
     optional[path .. ".Color"] = true
 end
 
+--- Validates temperature profile colors and ranges.
+---@param temperature table Temperature profile to validate.
+---@param path string File path or schema property path.
+---@return boolean valid
+---@return string|nil error
 local function validateTemperatureProfile(temperature, path)
     if type(temperature) ~= "table" then
         return false, path .. " must be a table"
@@ -120,6 +131,10 @@ local function validateTemperatureProfile(temperature, path)
     return true
 end
 
+--- Checks semantic theme rules for backgrounds, borders and temperature profiles.
+---@param theme table Customization data table.
+---@return boolean valid
+---@return string|nil error
 local function validateTheme(theme)
     if type(theme) ~= "table" then
         return false, "Theme must be a table"

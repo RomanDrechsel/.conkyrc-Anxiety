@@ -1,3 +1,5 @@
+--- Initializes Anxiety and coordinates data updates and widget rendering.
+
 --[[
 
 Conky:
@@ -50,6 +52,7 @@ require("widgets.ram")
 require("widgets.network")
 require("widgets.processes")
 
+--- Refreshes system data and renders the widgets into the Conky surface.
 function conky_pre() -- called before drawing
     if conky_window == nil or conky_window.width <= 0 or conky_window.height <= 0 then
         return

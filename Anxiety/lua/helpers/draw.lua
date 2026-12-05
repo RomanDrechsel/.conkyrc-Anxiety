@@ -1,8 +1,14 @@
 -- https://www.cairographics.org/manual/
 -- https://github.com/lutherush/conky/blob/master/conky/pie-ring-text/text.lua
 
+--- Provides shared Cairo drawing and text layout operations.
+---@class Draw
+---@field BackgroundImage cairo_surface_t|nil Cached PNG surface.
 Draw = { BackgroundImage = nil }
 
+--- Draws the configured window image or background color.
+---@param cr cairo_t Cairo drawing context.
+---@param conky_window table Conky window geometry and drawing information.
 function Draw:WindowBackground(cr, conky_window)
     if not cr or not conky_window or (not Config.WindowBackgroundImage and not Config.WindowBackgroundColor) then
         return
@@ -31,11 +37,17 @@ function Draw:WindowBackground(cr, conky_window)
     cairo_restore(cr)
 end
 
+--- Draws the enabled edges of the window border.
+---@param cr cairo_t Cairo drawing context.
+---@param conky_window table Conky window geometry and drawing information.
 function Draw:WindowBorder(cr, conky_window)
     if not cr or not conky_window or not Config.WindowBorder then
         return
     end
 
+    --- Checks whether a configured border edge has a positive width and valid color.
+    ---@param edge string Window border edge name.
+    ---@return boolean valid
     local function isValidBorder(edge)
         if (Config.WindowBorder and Config.WindowBorder[edge]) then
             local border = Config.WindowBorder[edge]
@@ -77,6 +89,13 @@ function Draw:WindowBorder(cr, conky_window)
     end
 end
 
+--- Draws text at the supplied position and advances the coordinates.
+---@param cr cairo_t Cairo drawing context.
+---@param text string|number|nil Text or value converted to text.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@return number x
+---@return number y
 function Draw:Text(cr, text, x, y)
     text = tostring(text or '')
     local extents = cairo_text_extents_t:create()
@@ -89,10 +108,23 @@ function Draw:Text(cr, text, x, y)
     return x + extents.x_advance, y
 end
 
+--- Draws text at the configured left margin.
+---@param cr cairo_t Cairo drawing context.
+---@param text string|number|nil Text or value converted to text.
+---@param y number Vertical coordinate in pixels.
+---@return number x
+---@return number y
 function Draw:LeftText(cr, text, y)
     return self:Text(cr, text, Config.MarginX, y)
 end
 
+--- Centers text horizontally with an optional offset.
+---@param cr cairo_t Cairo drawing context.
+---@param text string|nil Text to display.
+---@param y number Vertical coordinate in pixels.
+---@param offset_x number|nil Optional horizontal positioning coordinate in pixels.
+---@return number x
+---@return number y
 function Draw:CenterText(cr, text, y, offset_x)
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
@@ -105,6 +137,13 @@ function Draw:CenterText(cr, text, y, offset_x)
     return self:Text(cr, text, x, y)
 end
 
+--- Aligns text to the given right edge or window margin.
+---@param cr cairo_t Cairo drawing context.
+---@param text string|nil Text to display.
+---@param y number Vertical coordinate in pixels.
+---@param right_x number|nil Optional horizontal positioning coordinate in pixels.
+---@return number x
+---@return number y
 function Draw:RightText(cr, text, y, right_x)
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
@@ -117,6 +156,13 @@ function Draw:RightText(cr, text, y, right_x)
     return self:Text(cr, text, x, y)
 end
 
+--- Centers text around a given point.
+---@param cr cairo_t Cairo drawing context.
+---@param text string|number|nil Text or value converted to text.
+---@param cx number Horizontal coordinate in pixels.
+---@param cy number Vertical coordinate in pixels.
+---@return number x
+---@return number y
 function Draw:PointText(cr, text, cx, cy)
     text = tostring(text or '')
     local extents = cairo_text_extents_t:create()
@@ -126,6 +172,16 @@ function Draw:PointText(cr, text, cx, cy)
     return self:Text(cr, text, x, y)
 end
 
+--- Draws up to three aligned text columns and returns the next row position.
+---@param cr cairo_t Cairo drawing context.
+---@param y number Vertical coordinate in pixels.
+---@param text_left string|nil Text to display.
+---@param font_left FontStyle|nil Font style; nil leaves the current font unchanged.
+---@param text_center string|nil Text to display.
+---@param font_center FontStyle|nil Font style; nil leaves the current font unchanged.
+---@param text_right string|nil Text to display.
+---@param font_right FontStyle|nil Font style; nil leaves the current font unchanged.
+---@return number y
 function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_right, font_right)
     local bottom = y
     if text_left then
@@ -158,6 +214,9 @@ function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_ri
     return bottom + Config.Padding
 end
 
+--- Applies the configured Cairo font family, size, weight and color.
+---@param cr cairo_t Cairo drawing context.
+---@param font FontStyle|nil Font style; nil leaves the current font unchanged.
 function Draw:Font(cr, font)
     if font then
         if font.FontFamily then
@@ -175,12 +234,20 @@ function Draw:Font(cr, font)
     end
 end
 
+--- Applies a valid hexadecimal color to the Cairo source.
+---@param cr cairo_t Cairo drawing context.
+---@param color string|nil Hexadecimal color.
 function Draw:Color(cr, color)
     if IsHexColor(color) then
         cairo_set_source_rgba(cr, SplitHexColor(color))
     end
 end
 
+--- Draws a section title with decorative accent and gradient.
+---@param cr cairo_t Cairo drawing context.
+---@param text string|nil Text to display.
+---@param y number Vertical coordinate in pixels.
+---@return number y
 function Draw:Header(cr, text, y)
     y = y + 3 * Config.Padding
     local left = Config.MarginX
@@ -207,6 +274,14 @@ function Draw:Header(cr, text, y)
     return bottom + Config.Padding
 end
 
+--- Draws a line between two points using the configured stroke.
+---@param cr cairo_t Cairo drawing context.
+---@param x1 number Horizontal coordinate in pixels.
+---@param y1 number Vertical coordinate in pixels.
+---@param x2 number Horizontal coordinate in pixels.
+---@param y2 number Vertical coordinate in pixels.
+---@param linewidth number|nil Stroke width in pixels.
+---@param color string|nil Hexadecimal color.
 function Draw:Line(cr, x1, y1, x2, y2, linewidth, color)
     if linewidth == nil or linewidth <= 0 then
         linewidth = 1
@@ -224,6 +299,14 @@ function Draw:Line(cr, x1, y1, x2, y2, linewidth, color)
     cairo_stroke(cr)
 end
 
+--- Draws a rectangle outline.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param width number Dimension in pixels.
+---@param height number Dimension in pixels.
+---@param lineheight number|nil Stroke width in pixels.
+---@param bordercolor string|nil Hexadecimal color.
 function Draw:Rect(cr, x, y, width, height, lineheight, bordercolor)
     if width < 0 then
         width = conky_window.width - x - Config.MarginX
@@ -240,6 +323,13 @@ function Draw:Rect(cr, x, y, width, height, lineheight, bordercolor)
     cairo_stroke(cr)
 end
 
+--- Draws a filled rectangle.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param width number Dimension in pixels.
+---@param height number Dimension in pixels.
+---@param color string|nil Hexadecimal color.
 function Draw:FillRect(cr, x, y, width, height, color)
     if width < 0 then
         width = conky_window.width - x - Config.MarginX
@@ -250,6 +340,11 @@ function Draw:FillRect(cr, x, y, width, height, color)
     cairo_fill(cr)
 end
 
+--- Draws a connected sequence of coordinate pairs.
+---@param cr cairo_t Cairo drawing context.
+---@param points number[] Flat sequence of x/y coordinate pairs.
+---@param color string|nil Hexadecimal color.
+---@param linewidth number|nil Stroke width in pixels.
 function Draw:Polygon(cr, points, color, linewidth)
     if #points < 4 or linewidth == nil or linewidth <= 0 then
         return
@@ -271,6 +366,10 @@ function Draw:Polygon(cr, points, color, linewidth)
     cairo_stroke(cr)
 end
 
+--- Fills a polygon defined by coordinate pairs.
+---@param cr cairo_t Cairo drawing context.
+---@param points number[] Flat sequence of x/y coordinate pairs.
+---@param color string|nil Hexadecimal color.
 function Draw:FillPolygon(cr, points, color)
     if #points < 4 or color == nil then
         return
@@ -292,6 +391,13 @@ function Draw:FillPolygon(cr, points, color)
     cairo_fill(cr)
 end
 
+--- Draws the outline of a circle.
+---@param cr cairo_t Cairo drawing context.
+---@param cx number Horizontal coordinate in pixels.
+---@param cy number Vertical coordinate in pixels.
+---@param radius number Radius in pixels.
+---@param color string|nil Hexadecimal color.
+---@param linewidth number|nil Stroke width in pixels.
 function Draw:Circle(cr, cx, cy, radius, color, linewidth)
     if linewidth == nil or linewidth <= 0 or radius == nil or radius <= 0 then
         return
@@ -303,6 +409,15 @@ function Draw:Circle(cr, cx, cy, radius, color, linewidth)
     cairo_stroke(cr)
 end
 
+--- Draws a counterclockwise circular arc.
+---@param cr cairo_t Cairo drawing context.
+---@param cx number Horizontal coordinate in pixels.
+---@param cy number Vertical coordinate in pixels.
+---@param r number Radius in pixels.
+---@param color string|nil Hexadecimal color.
+---@param linewidth number|nil Stroke width in pixels.
+---@param a_start number Arc angle in radians.
+---@param a_end number Arc angle in radians.
 function Draw:Arc(cr, cx, cy, r, color, linewidth, a_start, a_end)
     if linewidth == nil or linewidth <= 0 or r == nil or r <= 0 then
         return
@@ -314,6 +429,10 @@ function Draw:Arc(cr, cx, cy, r, color, linewidth, a_start, a_end)
     cairo_stroke(cr)
 end
 
+--- Measures the maximum horizontal text advance in a collection.
+---@param cr cairo_t Cairo drawing context.
+---@param texts string|string[] Text or array of text strings to measure.
+---@return number width
 function TextWidth(cr, texts)
     if type(texts) ~= "table" then
         texts = { texts }
@@ -331,6 +450,9 @@ function TextWidth(cr, texts)
     return width
 end
 
+--- Returns the height of the current Cairo font.
+---@param cr cairo_t Cairo drawing context.
+---@return number height
 function GetFontHeight(cr)
     local font_extents = cairo_font_extents_t.create()
     cairo_font_extents(cr, font_extents)

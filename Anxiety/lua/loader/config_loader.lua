@@ -1,6 +1,19 @@
+--- Loads and merges user configuration with built-in defaults.
+---@class ConfigLoader
+---@field BuiltInDirectory string Built-in configuration directory.
+---@field CustomDirectory string User configuration directory.
+---@field DefaultFile string Default file name.
+---@field CustomFile string Custom file name.
+---@field Debug boolean Enables diagnostic logging.
+---@field ReplaceTables table<string, boolean> Paths replaced instead of merged.
+---@field OptionalTypes table<string, string> Types of optional configuration values.
 local ConfigLoader = {}
 ConfigLoader.__index = ConfigLoader
 
+--- Creates a configuration loader for the built-in and custom directories.
+---@param builtInDirectory string Directory path.
+---@param customDirectory string Directory path.
+---@return ConfigLoader instance
 function ConfigLoader:new(builtInDirectory, customDirectory)
     return setmetatable({
         BuiltInDirectory = builtInDirectory,
@@ -22,6 +35,9 @@ function ConfigLoader:new(builtInDirectory, customDirectory)
     }, self)
 end
 
+--- Loads defaults and merges valid user configuration overrides.
+---@param filename string|nil Optional custom configuration filename.
+---@return table config
 function ConfigLoader:load(filename)
     filename = filename or self.CustomFile
 
@@ -47,22 +63,38 @@ function ConfigLoader:load(filename)
     return self:_merge(defaults, custom, "Config")
 end
 
+--- Applies the configured network speed limits to graph scales.
+---@param config table Configuration table.
+---@return table config
 function ConfigLoader:finalize(config)
     config.NetworkLineGraph.Download.Scale = config.Network.DownloadMaxBytesPerSecond
     config.NetworkLineGraph.Upload.Scale = config.Network.UploadMaxBytesPerSecond
     return config
 end
 
+--- Writes a loader message when debugging is enabled.
+---@private
+---@param message string Diagnostic message.
 function ConfigLoader:_log(message)
     if self.Debug then
         Log("[ConfigLoader] " .. message)
     end
 end
 
+--- Joins a directory and filename using one separator.
+---@private
+---@param directory string Directory path.
+---@param filename string File name.
+---@return string path
 function ConfigLoader:_joinPath(directory, filename)
     return directory:gsub("/+$", "") .. "/" .. filename
 end
 
+--- Recursively copies configuration values.
+---@private
+---@generic T
+---@param value T Value to copy.
+---@return T copy
 function ConfigLoader:_copy(value)
     if type(value) ~= "table" then
         return value
@@ -77,6 +109,11 @@ function ConfigLoader:_copy(value)
     return result
 end
 
+--- Executes a configuration file in an isolated environment and checks its result.
+---@private
+---@param path string File path or schema property path.
+---@return table|nil result
+---@return string|nil error
 function ConfigLoader:_loadFile(path)
     -- Execute the configuration in an isolated environment
     local environment = {}
@@ -99,6 +136,12 @@ function ConfigLoader:_loadFile(path)
     return result
 end
 
+--- Merges valid overrides while respecting replacement and optional-type rules.
+---@private
+---@param defaults table Default values.
+---@param overrides table|nil Values overriding defaults.
+---@param path string File path or schema property path.
+---@return table result
 function ConfigLoader:_merge(defaults, overrides, path)
     local result = self:_copy(defaults)
 

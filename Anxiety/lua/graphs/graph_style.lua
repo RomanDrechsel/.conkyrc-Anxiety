@@ -1,6 +1,11 @@
+--- Provides shared Cairo graph styling utilities.
 ---@class GraphStyle
 GraphStyle = {}
 
+--- Converts a finite numeric value or returns the supplied fallback.
+---@param value number|string|nil Value to convert.
+---@param fallback number|nil Fallback for an invalid numeric value.
+---@return number|nil result
 function GraphStyle.number(value, fallback)
     if type(value) ~= "number" and type(value) ~= "string" then
         return fallback
@@ -14,10 +19,22 @@ function GraphStyle.number(value, fallback)
     return n
 end
 
+--- Restricts a number to the supplied inclusive bounds.
+---@param value any Value to process.
+---@param low number Numeric bound.
+---@param high number Numeric bound.
+---@return number result
 function GraphStyle.clamp(value, low, high)
     return math.max(low, math.min(high, value))
 end
 
+--- Creates a rounded rectangle path in the Cairo context.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param width number Dimension in pixels.
+---@param height number Dimension in pixels.
+---@param radius number|nil Radius in pixels; nil uses square corners.
 function GraphStyle.rounded(cr, x, y, width, height, radius)
     local r = GraphStyle.clamp(radius or 0, 0, math.min(width, height) / 2)
     cairo_new_path(cr)
@@ -34,6 +51,15 @@ function GraphStyle.rounded(cr, x, y, width, height, radius)
     cairo_close_path(cr)
 end
 
+--- Sets a linear color gradient or a fade to transparency.
+---@param cr cairo_t Cairo drawing context.
+---@param x1 number Horizontal coordinate in pixels.
+---@param y1 number Vertical coordinate in pixels.
+---@param x2 number Horizontal coordinate in pixels.
+---@param y2 number Vertical coordinate in pixels.
+---@param color1 string|nil Hexadecimal color.
+---@param color2 string|nil Hexadecimal color.
+---@param fade boolean|nil Whether the gradient fades to transparency.
 function GraphStyle.gradient(cr, x1, y1, x2, y2, color1, color2, fade)
     local r, g, b, a = SplitHexColor(color1)
     if not r or not g or not b or not a then
@@ -58,6 +84,13 @@ function GraphStyle.gradient(cr, x1, y1, x2, y2, color1, color2, fade)
     cairo_pattern_destroy(p)
 end
 
+--- Draws the graph background and clips to the graph outline.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param width number Dimension in pixels.
+---@param hheight number Dimension in pixels.
+---@param graph_config table Configuration table.
 function GraphStyle.frame(cr, x, y, width, hheight, graph_config)
     GraphStyle.rounded(cr, x, y, width, hheight, GraphStyle.number(graph_config.Radius, 5))
     if graph_config.Background then
@@ -66,6 +99,13 @@ function GraphStyle.frame(cr, x, y, width, hheight, graph_config)
     cairo_clip(cr)
 end
 
+--- Draws the configured graph border inside its bounds.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param width number Dimension in pixels.
+---@param height number Dimension in pixels.
+---@param graph_config table Configuration table.
 function GraphStyle.border(cr, x, y, width, height, graph_config)
     local border = graph_config.Border or {}
     local lw = GraphStyle.clamp(GraphStyle.number(border.LineWidth, 0), 0, math.min(width, height))
@@ -76,6 +116,13 @@ function GraphStyle.border(cr, x, y, width, height, graph_config)
     Draw:Color(cr, border.Color); cairo_set_line_width(cr, lw); cairo_stroke(cr)
 end
 
+--- Draws the configured horizontal and vertical grid lines.
+---@param cr cairo_t Cairo drawing context.
+---@param x number Horizontal coordinate in pixels.
+---@param y number Vertical coordinate in pixels.
+---@param width number Dimension in pixels.
+---@param height number Dimension in pixels.
+---@param graph_config table Configuration table.
 function GraphStyle.grid(cr, x, y, width, height, graph_config)
     local g = graph_config.Grid or {}
     local lw = GraphStyle.number(g.LineWidth, 0)
