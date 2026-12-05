@@ -231,7 +231,7 @@ function GPU_Nvidia:_readMeasurements(refreshStatic)
         return false
     end
 
-    if self._data.UUID and self._data.UUID ~= fields[10] then
+    if refreshStatic and self._data.UUID and self._data.UUID ~= fields[10] then
         self:_configureGraph()
     end
 
