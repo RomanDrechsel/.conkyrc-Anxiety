@@ -1,0 +1,34 @@
+{
+    "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+    "workspace.library": [
+        "./definitions"
+    ],
+    "runtime.path": [
+        "?.lua",
+        "?/init.lua",
+        "lua/?.lua",
+        "lua/?/init.lua"
+    ],
+    "diagnostics.enable": true,
+    "diagnostics.workspaceDelay": 1000,
+    "diagnostics.workspaceEvent": "OnSave",
+    "diagnostics.workspaceRate": 100,
+    "workspace.maxPreload": 10000,
+    "workspace.preloadFileSize": 100000,
+    "diagnostics.libraryFiles": "Disable",
+    "diagnostics.ignoredFiles": "Disable",
+    "window.statusBar": true,
+    "diagnostics.groupFileStatus": {
+        "ambiguity": "Any",
+        "duplicate": "Any",
+        "global": "Any",
+        "luadoc": "Any",
+        "redefined": "Any",
+        "strict": "Any",
+        "type-check": "Any",
+        "unbalanced": "Any",
+        "unused": "Any",
+        "codestyle": "Any",
+        "conventions": "Any"
+    }
+}
