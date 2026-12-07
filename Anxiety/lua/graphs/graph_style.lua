@@ -4,8 +4,8 @@ GraphStyle = {}
 
 --- Converts a finite numeric value or returns the supplied fallback.
 ---@param value number|string|nil Value to convert.
----@param fallback number|nil Fallback for an invalid numeric value.
----@return number|nil result
+---@param fallback number Fallback for an invalid numeric value.
+---@return number result
 function GraphStyle.number(value, fallback)
     if type(value) ~= "number" and type(value) ~= "string" then
         return fallback

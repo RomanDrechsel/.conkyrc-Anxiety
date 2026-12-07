@@ -24,7 +24,7 @@
 ---@class GPU_Nvidia
 ---@field LineGraph LineGraph|nil Utilization history.
 ---@field private _data GPU_Nvidia_Data Cached hardware readings.
----@field private _timerStatic Timer Static information refresh timer.
+---@field private _timerStatic Timer|nil Static information refresh timer.
 GPU_Nvidia = { LineGraph = nil, _data = {}, _timerStatic = nil }
 GPU_Nvidia.__index = GPU_Nvidia
 

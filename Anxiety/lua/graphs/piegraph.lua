@@ -35,13 +35,13 @@ end
 ---@param x number Horizontal coordinate in pixels.
 ---@param y number Vertical coordinate in pixels.
 ---@param data number|string|nil Measurement value.
----@param label string|number|Temperature|table|nil Optional label or list of labels below the ring.
+---@param label GraphLabel|GraphLabels|nil Optional label or list of labels below the ring.
 ---@return number|nil y
 function PieGraph:Draw(cr, x, y, data, label)
     local graph = self.Config.Graph or {}
     local width, height = GraphStyle.number(self.Width, 0), GraphStyle.number(self.Height, 0)
 
-    if width <= 0 or height <= 0 or not graph.Color then
+    if not width or width <= 0 or not height or height <= 0 or not graph.Color then
         return
     end
 
@@ -59,7 +59,7 @@ function PieGraph:Draw(cr, x, y, data, label)
 
     local value = GraphStyle.number(data, 0)
     local fraction = GraphStyle.clamp(value / scale, 0, 1)
-    local start = math.rad(GraphStyle.number(graph.StartAngle, -90))
+    local start = math.rad(GraphStyle.number(graph.StartAngle, -90) or -90)
     cairo_save(cr)
     cairo_set_line_width(cr, thickness)
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND)
@@ -96,8 +96,10 @@ function PieGraph:Draw(cr, x, y, data, label)
     end
 
     if label ~= nil then
-        if type(label) ~= "table" or getmetatable(label) == Temperature then
-            label = { label }
+        if label == nil then
+            label = {}
+        elseif type(label) ~= "table" or getmetatable(label) == Temperature then
+            label = { label } --[[@as GraphLabels]]
         end
 
         local fontHeight = GetFontHeight(cr)
@@ -108,6 +110,7 @@ function PieGraph:Draw(cr, x, y, data, label)
             if type(line) == "table" and getmetatable(line) == Temperature then
                 line:Draw(cr, cx, textY)
             else
+                ---@cast line -Temperature
                 Draw:Font(cr, graph.Label)
                 Draw:PointText(cr, line, cx, textY)
             end

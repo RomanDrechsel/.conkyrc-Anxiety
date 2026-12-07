@@ -105,7 +105,7 @@ function Temperature:Draw(cr, x, y)
     local text = Locale.NA
 
     if value and math.abs(value) < math.huge then
-        text = FormatTemperature(value, nil, 2)
+        text = FormatTemperature(value, nil, 2) or Locale.NA
     end
 
     local font = TableMerge(self.Font, {

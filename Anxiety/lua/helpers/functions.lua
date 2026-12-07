@@ -56,7 +56,7 @@ end
 ---@return number|nil blue
 ---@return number|nil alpha
 function SplitHexColor(color)
-    if not IsHexColor(color) then
+    if not color or not IsHexColor(color) then
         return nil, nil, nil, nil
     end
 

@@ -27,7 +27,16 @@ LUA_TOKENS = re.compile(
     re.DOTALL,
 )
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
-COLOR_FIELDS = {"Background", "Color", "EmptyColor", "EndColor", "FontColor", "LineColor", "DefaultColor", "InvalidColor"}
+COLOR_FIELDS = {
+    "Background",
+    "Color",
+    "EmptyColor",
+    "EndColor",
+    "FontColor",
+    "LineColor",
+    "DefaultColor",
+    "InvalidColor",
+}
 
 READ_REFERENCES = r"""
 local root = arg[1]
@@ -86,21 +95,33 @@ def locale_keys():
         if path == SCHEMA:
             continue
         source = path.read_text(encoding="utf-8")
-        tokens = [match for match in LUA_TOKENS.finditer(source) if not match[0].startswith("--")]
+        tokens = [
+            match
+            for match in LUA_TOKENS.finditer(source)
+            if not match[0].startswith("--")
+        ]
         for index, token in enumerate(tokens):
             if token[0] != "Locale" or (index and tokens[index - 1][0] in (".", ":")):
                 continue
-            following = [match[0] for match in tokens[index + 1:index + 4]]
-            if len(following) >= 2 and following[0] == "." and IDENTIFIER.fullmatch(following[1]):
+            following = [match[0] for match in tokens[index + 1 : index + 4]]
+            if (
+                len(following) >= 2
+                and following[0] == "."
+                and IDENTIFIER.fullmatch(following[1])
+            ):
                 keys.add(following[1])
             elif following[:1] == ["["]:
                 if len(following) == 3 and following[2] == "]":
-                    key = re.fullmatch(r"""(["'])([A-Za-z_][A-Za-z_0-9]*)\1""", following[1])
+                    key = re.fullmatch(
+                        r"""(["'])([A-Za-z_][A-Za-z_0-9]*)\1""", following[1]
+                    )
                     if key:
                         keys.add(key[2])
                         continue
                 line = source.count("\n", 0, token.start()) + 1
-                raise ValueError(f"{path}:{line}: use a literal Locale key so it can be validated")
+                raise ValueError(
+                    f"{path}:{line}: use a literal Locale key so it can be validated"
+                )
     if not keys:
         raise ValueError("No Locale fields found in lua/")
     return {key: "string" for key in sorted(keys)}
@@ -127,25 +148,14 @@ def read_references(lua_executable):
 def theme_schema(fields, path=()):
     if isinstance(fields, dict):
         if "$array" in fields:
-            items = [
-                theme_schema(item, path + ("[]",))
-                for item in fields["$array"]
-            ]
+            items = [theme_schema(item, path + ("[]",)) for item in fields["$array"]]
 
             if not items:
-                raise ValueError(
-                    f"Empty reference array at {'.'.join(path)}"
-                )
+                raise ValueError(f"Empty reference array at {'.'.join(path)}")
 
             # Allow optional boundaries for temperature color ranges.
             if len(path) == 3 and path[0] == "Temperature" and path[-1] == "Colors":
-                return {
-                    "$array": {
-                        "Min": "number",
-                        "Max": "number",
-                        "Color": "color"
-                    }
-                }
+                return {"$array": {"Min": "number", "Max": "number", "Color": "color"}}
 
             # Validate the common schema for regular arrays.
             if any(item != items[0] for item in items[1:]):
@@ -157,30 +167,34 @@ def theme_schema(fields, path=()):
 
         # Recursively process regular dictionaries.
         return {
-            key: theme_schema(value, path + (key,))
-            for key, value in fields.items()
+            key: theme_schema(value, path + (key,)) for key, value in fields.items()
         }
 
     # The JSON helper may serialize an empty Lua table as [].
     if fields == []:
         return {}
 
-    if fields == "string" and (path[-1:] and (path[-1] in COLOR_FIELDS or path[:-1] == ("Colors",))):
+    if fields == "string" and (
+        path[-1:] and (path[-1] in COLOR_FIELDS or path[:-1] == ("Colors",))
+    ):
         return "color"
 
     if isinstance(fields, str) and fields in {"string", "number", "boolean"}:
         return fields
 
-    raise ValueError(
-        f"Unsupported theme field type at {'.'.join(path)}: {fields}"
-    )
+    raise ValueError(f"Unsupported theme field type at {'.'.join(path)}: {fields}")
+
 
 def lua_table(fields, depth=0):
     indent = "    " * depth
     lines = ["{"]
     for key, value in sorted(fields.items()):
         name = f"[{json.dumps(key, ensure_ascii=False)}]"
-        rendered = lua_table(value, depth + 1) if isinstance(value, dict) else json.dumps(value)
+        rendered = (
+            lua_table(value, depth + 1)
+            if isinstance(value, dict)
+            else json.dumps(value)
+        )
         lines.append(f"{indent}    {name} = {rendered},")
     lines.append(indent + "}")
     return "\n".join(lines)
@@ -189,27 +203,47 @@ def lua_table(fields, depth=0):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lua", help="Lua 5.3+ executable used at generation time")
-    parser.add_argument("--check", action="store_true", help="Check whether the tracked schema is current")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check whether the tracked schema is current",
+    )
     args = parser.parse_args()
     executable = args.lua or next(
-        (path for name in ("lua", "lua5.4", "lua5.3", "texlua") if (path := shutil.which(name))),
+        (
+            path
+            for name in ("lua", "lua5.4", "lua5.3", "texlua")
+            if (path := shutil.which(name))
+        ),
         None,
     )
     if not executable:
-        parser.error("Lua 5.3+ is required to evaluate the reference files (or pass --lua)")
+        parser.error(
+            "Lua 5.3+ is required to evaluate the reference files (or pass --lua)"
+        )
 
     try:
         language = locale_keys()
         references = read_references(executable)
         for locale in ("en", "de"):
-            missing = [key for key in language if references[locale].get(key) != "string"]
+            missing = [
+                key for key in language if references[locale].get(key) != "string"
+            ]
             if missing:
-                raise ValueError(f"language/{locale}.lua: missing string fields: {', '.join(missing)}")
+                raise ValueError(
+                    f"language/{locale}.lua: missing string fields: {', '.join(missing)}"
+                )
         schema = {"language": language, "theme": theme_schema(references["theme"])}
-        output = "-- Generated by python/generate_customization_schema.py.\nreturn " + lua_table(schema) + "\n"
+        output = (
+            "-- Generated by python/generate_customization_schema.py.\nreturn "
+            + lua_table(schema)
+            + "\n"
+        )
         if args.check:
             if not SCHEMA.is_file() or SCHEMA.read_text(encoding="utf-8") != output:
-                raise ValueError(f"{SCHEMA.name} is outdated. Run this script without --check.")
+                raise ValueError(
+                    f"{SCHEMA.name} is outdated. Run this script without --check."
+                )
         else:
             SCHEMA.write_text(output, encoding="utf-8")
     except subprocess.CalledProcessError as error:

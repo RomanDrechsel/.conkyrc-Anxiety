@@ -82,6 +82,11 @@ Theme = {
             ShowValue = false,
             ValueFont = _ENV.font(dataFont, 12, colors.Text, false),
             Label = _ENV.font(dataFont, 14, colors.Text, false),
+            Dot = {
+                Enabled = true,
+                Radius = 0,
+                Color = nil
+            }
         },
         Border = {
             Color = "#007000",
@@ -102,7 +107,12 @@ Theme = {
             Scale = 100,
             Color = colors.Blue,
             FillColor = "#4788F540",
-            EndColor = colors.Cyan
+            EndColor = colors.Cyan,
+            Dot = {
+                Enabled = true,
+                Radius = 0,
+                Color = nil
+            }
         },
         Border = {
             Color = "#34516B",

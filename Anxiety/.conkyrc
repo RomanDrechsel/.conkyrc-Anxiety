@@ -1,10 +1,22 @@
 local configPath = debug.getinfo(1, "S").source:sub(2)
-local handle = assert(io.popen("dirname \"$(readlink -f " .. string.format("%q", configPath) .. ")\""))
-local root = handle:read("*l")
+
+local handle = assert(io.popen(
+    "readlink -f -- " .. string.format("%q", configPath)
+))
+
+local resolvedPath = handle:read("*l")
 handle:close()
 
-assert(root and root ~= "", "Unable to resolve configuration directory")
+assert(resolvedPath and resolvedPath ~= "",
+    "Unable to resolve configuration path")
+
+local root = assert(
+    resolvedPath:match("^(.*)/[^/]*$"),
+    "Unable to resolve configuration directory"
+)
+
 dofile(root .. "/lua/helpers/init_functions.lua")
+
 local monitor = GetRightmostMonitor()
 local geometry = GetAvailableScreenGeometry(monitor)
 local height = geometry and geometry.Height or 1440

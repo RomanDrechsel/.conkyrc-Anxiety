@@ -120,7 +120,7 @@ end
 
 --- Centers text horizontally with an optional offset.
 ---@param cr cairo_t Cairo drawing context.
----@param text string|nil Text to display.
+---@param text string Text to display.
 ---@param y number Vertical coordinate in pixels.
 ---@param offset_x number|nil Optional horizontal positioning coordinate in pixels.
 ---@return number x
@@ -139,7 +139,7 @@ end
 
 --- Aligns text to the given right edge or window margin.
 ---@param cr cairo_t Cairo drawing context.
----@param text string|nil Text to display.
+---@param text string Text to display.
 ---@param y number Vertical coordinate in pixels.
 ---@param right_x number|nil Optional horizontal positioning coordinate in pixels.
 ---@return number x
@@ -158,7 +158,7 @@ end
 
 --- Centers text around a given point.
 ---@param cr cairo_t Cairo drawing context.
----@param text string|number|nil Text or value converted to text.
+---@param text string|number Text or value converted to text.
 ---@param cx number Horizontal coordinate in pixels.
 ---@param cy number Vertical coordinate in pixels.
 ---@return number x
@@ -239,7 +239,10 @@ end
 ---@param color string|nil Hexadecimal color.
 function Draw:Color(cr, color)
     if IsHexColor(color) then
-        cairo_set_source_rgba(cr, SplitHexColor(color))
+        local r, g, b, a = SplitHexColor(color)
+        if r and g and b and a then
+            cairo_set_source_rgba(cr, r, g, b, a)
+        end
     end
 end
 
@@ -454,7 +457,40 @@ end
 ---@param cr cairo_t Cairo drawing context.
 ---@return number height
 function GetFontHeight(cr)
-    local font_extents = cairo_font_extents_t.create()
+    local font_extents = cairo_font_extents_t:create()
     cairo_font_extents(cr, font_extents)
     return font_extents.height
+end
+
+--- Draws a dot at the end of a graph line
+---@param cr cairo_t Cairo drawing context.
+---@param x number X coordinate.
+---@param y number Y coordinate.
+---@param thickness number Thickness of the graph line.
+---@param color string|nil Hexadecimal color
+---@param config table|nil Configuration of the dot
+function Draw:GraphDot(cr, x, y, thickness, color, config)
+    if not config or config.Enabled ~= true then
+        return
+    end
+
+    local radius = tonumber(config.Radius) or 0
+
+    if radius <= 0 then
+        radius = thickness * 0.75
+    end
+
+    if radius <= 0 then
+        return
+    end
+
+    cairo_save(cr)
+    cairo_new_path(cr)
+
+    self:Color(cr, config.Color or color)
+
+    cairo_arc(cr, x, y, radius, 0, math.pi * 2)
+    cairo_fill(cr)
+
+    cairo_restore(cr)
 end

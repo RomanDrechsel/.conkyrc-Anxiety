@@ -72,7 +72,7 @@ local function validate(value, schema, path, optional, dateFormats)
         end
     elseif expected == "number" and (value ~= value or math.abs(value) == math.huge) then
         return nil, path .. ": expected a finite number"
-    elseif expected == "table" and schema["$array"] ~= nil then
+    elseif type(schema) == "table" and schema["$array"] ~= nil then
         local count, highest = 0, 0
         for key in pairs(value) do
             if type(key) ~= "number" or key < 1 or key % 1 ~= 0 then
@@ -91,7 +91,7 @@ local function validate(value, schema, path, optional, dateFormats)
                 return nil, err
             end
         end
-    elseif expected == "table" then
+    elseif type(schema) == "table" then
         for key, field in pairs(schema) do
             local ok, err = validate(rawget(value, key), field, path .. "." .. key, optional, dateFormats)
             if not ok then
@@ -167,16 +167,21 @@ end
 ---@param schema table|string|nil Schema used to identify replaceable arrays.
 ---@return table result
 local function deepMerge(defaults, overrides, schema)
+    -- Preserve defaults when no overrides are provided.
+    if overrides == nil then
+        return deepCopy(defaults)
+    end
+
     -- Arrays are replaced as a whole, including explicitly empty arrays.
     if type(schema) == "table" and schema["$array"] ~= nil then
         return deepCopy(overrides)
     end
+
     local result = deepCopy(defaults)
 
     for key, value in pairs(overrides) do
         if type(value) == "table" and type(result[key]) == "table" then
-            result[key] = deepMerge(result[key], value,
-                type(schema) == "table" and schema[key] or nil)
+            result[key] = deepMerge(result[key], value, type(schema) == "table" and schema[key] or nil)
         else
             result[key] = deepCopy(value)
         end

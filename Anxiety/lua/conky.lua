@@ -8,7 +8,25 @@ https://conky.cc/
 ]] --
 
 local pwd = debug.getinfo(1, "S").source:sub(2):match("^.*/") or "./"
-package.path = pwd .. "?.lua;" .. package.path
+
+--- Adds a directory to the Lua module search path.
+---@param directory string Relative directory.
+local function addModulePath(directory)
+    local path = pwd .. directory
+
+    if path:sub(-1) ~= "/" then
+        path = path .. "/"
+    end
+
+    package.path = table.concat({
+        path .. "?.lua",
+        path .. "?/init.lua",
+        package.path
+    }, ";")
+end
+
+addModulePath("")                    -- my stuff
+addModulePath("vendor/lunajson/src") -- json implementation - https://github.com/grafi-tt/lunajson //WTODO
 
 JSON = require("helpers.json")
 require("helpers.functions")
@@ -53,7 +71,8 @@ require("widgets.network")
 require("widgets.processes")
 
 --- Refreshes system data and renders the widgets into the Conky surface.
-function conky_pre() -- called before drawing
+---@diagnostic disable-next-line: lowercase-global
+function conky_pre()
     if conky_window == nil or conky_window.width <= 0 or conky_window.height <= 0 then
         return
     end

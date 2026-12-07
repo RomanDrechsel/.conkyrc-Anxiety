@@ -33,7 +33,7 @@ function BarGraph:Draw(cr, x, y, data)
     local graph = self.Config.Graph or {}
     local width = conky_window.width - x - Config.MarginX
     local height = GraphStyle.number(self.Height, 0)
-    if width <= 0 or height <= 0 then
+    if width <= 0 or height == nil or height <= 0 then
         return
     end
 
@@ -55,6 +55,10 @@ function BarGraph:Draw(cr, x, y, data)
             Draw:Color(cr, graph.Color)
         end
         cairo_fill(cr)
+    end
+
+    if fill > 0 and graph.Dot and graph.Dot.Enabled then
+        Draw:GraphDot(cr, x + fill, y + height / 2, height, graph.Color, graph.Dot)
     end
 
     GraphStyle.grid(cr, x, y, width, height, self.Config)
