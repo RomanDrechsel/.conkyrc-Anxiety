@@ -32,9 +32,9 @@ function Sensors:Update()
         return
     end
 
-    local success, json = pcall(JSON.parse, sensors)
+    local success, json = pcall(LunaJson.decode, sensors)
 
-    if success and type(json) == "table" and json ~= JSON.null then
+    if success and type(json) == "table" then
         self.Json = json
     end
 end

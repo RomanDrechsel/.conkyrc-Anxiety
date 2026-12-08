@@ -25,10 +25,10 @@ local function addModulePath(directory)
     }, ";")
 end
 
-addModulePath("")                    -- my stuff
-addModulePath("vendor/lunajson/src") -- json implementation - https://github.com/grafi-tt/lunajson //WTODO
+addModulePath("") -- my stuff
+addModulePath("vendor/lunajson/src") -- json implementation - https://github.com/grafi-tt/lunajson
 
-JSON = require("helpers.json")
+LunaJson = require("lunajson")
 require("helpers.functions")
 
 -- Load config
