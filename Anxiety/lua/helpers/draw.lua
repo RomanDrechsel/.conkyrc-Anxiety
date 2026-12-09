@@ -195,7 +195,7 @@ function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_ri
         if font_center then
             Draw:Font(cr, font_center)
         end
-        local _, b = Draw:CenterText(cr, text_center, y, -30);
+        local _, b = Draw:CenterText(cr, text_center, y, -30)
         if b > bottom then
             bottom = b
         end
@@ -205,7 +205,7 @@ function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_ri
         if font_right then
             Draw:Font(cr, font_right)
         end
-        local _, b = Draw:RightText(cr, text_right, y);
+        local _, b = Draw:RightText(cr, text_right, y)
         if b > bottom then
             bottom = b
         end
@@ -460,37 +460,4 @@ function GetFontHeight(cr)
     local font_extents = cairo_font_extents_t:create()
     cairo_font_extents(cr, font_extents)
     return font_extents.height
-end
-
---- Draws a dot at the end of a graph line
----@param cr cairo_t Cairo drawing context.
----@param x number X coordinate.
----@param y number Y coordinate.
----@param thickness number Thickness of the graph line.
----@param color string|nil Hexadecimal color
----@param config table|nil Configuration of the dot
-function Draw:GraphDot(cr, x, y, thickness, color, config)
-    if not config or config.Enabled ~= true then
-        return
-    end
-
-    local radius = tonumber(config.Radius) or 0
-
-    if radius <= 0 then
-        radius = thickness * 0.75
-    end
-
-    if radius <= 0 then
-        return
-    end
-
-    cairo_save(cr)
-    cairo_new_path(cr)
-
-    self:Color(cr, config.Color or color)
-
-    cairo_arc(cr, x, y, radius, 0, math.pi * 2)
-    cairo_fill(cr)
-
-    cairo_restore(cr)
 end

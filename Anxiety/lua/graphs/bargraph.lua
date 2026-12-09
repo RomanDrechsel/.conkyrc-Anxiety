@@ -11,16 +11,9 @@ BarGraph.__index = BarGraph
 ---@return BarGraph instance
 function BarGraph:new(config, height)
     local graph = setmetatable({}, self)
-    graph:_setConfig(config or Config.BarGraph)
+    graph.Config = TableMerge(Config.BarGraph, config)
     graph.Height = height or graph.Config.DefaultHeight
     return graph
-end
-
---- Copies the configuration for this graph.
----@private
----@param config table|nil Graph configuration to copy.
-function BarGraph:_setConfig(config)
-    self.Config = TableCopy(config or {})
 end
 
 --- Draws a filled bar for the supplied value.
@@ -42,7 +35,7 @@ function BarGraph:Draw(cr, x, y, data)
         scale = 100
     end
 
-    local fill = width * GraphStyle.clamp(GraphStyle.number(data, 0) / scale, 0, 1)
+    local fill = width * Clamp(GraphStyle.number(data, 0) / scale, 0, 1)
     cairo_save(cr)
 
     GraphStyle.frame(cr, x, y, width, height, self.Config)
@@ -57,13 +50,16 @@ function BarGraph:Draw(cr, x, y, data)
         cairo_fill(cr)
     end
 
-    if fill > 0 and graph.Dot and graph.Dot.Enabled then
-        Draw:GraphDot(cr, x + fill, y + height / 2, height, graph.Color, graph.Dot)
-    end
+    --WIP: add dot
+    --[[if graph.Dot and graph.Dot.Enabled then
+        GraphStyle.dot(cr, x + fill, y + height / 2, height, graph.Color, graph.Dot)
+    end]]
 
     GraphStyle.grid(cr, x, y, width, height, self.Config)
     cairo_restore(cr)
-    cairo_save(cr); GraphStyle.border(cr, x, y, width, height, self.Config); cairo_restore(cr)
+    cairo_save(cr)
+    GraphStyle.border(cr, x, y, width, height, self.Config)
+    cairo_restore(cr)
 
     return y + height
 end

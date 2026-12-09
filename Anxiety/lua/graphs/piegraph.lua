@@ -45,9 +45,9 @@ function PieGraph:Draw(cr, x, y, data, label)
         return
     end
 
-    local size = math.min(width, height) * (1 - GraphStyle.clamp(GraphStyle.number(self.Config.PaddingPercent, 5), 0, 95) / 100)
+    local size = math.min(width, height) * (1 - Clamp(GraphStyle.number(self.Config.PaddingPercent, 5), 0, 95) / 100)
     local radius = size / 2
-    local thickness = radius * GraphStyle.clamp(GraphStyle.number(graph.BarWidthPercent, 22), 1, 100) / 100
+    local thickness = radius * Clamp(GraphStyle.number(graph.BarWidthPercent, 22), 1, 100) / 100
     local r = radius - thickness / 2
     self.Radius, self.BarWidth = radius, thickness
     local cx, cy = x + width / 2, y + height / 2
@@ -58,7 +58,7 @@ function PieGraph:Draw(cr, x, y, data, label)
     end
 
     local value = GraphStyle.number(data, 0)
-    local fraction = GraphStyle.clamp(value / scale, 0, 1)
+    local fraction = Clamp(value / scale, 0, 1)
     local start = math.rad(GraphStyle.number(graph.StartAngle, -90) or -90)
     cairo_save(cr)
     cairo_set_line_width(cr, thickness)
@@ -78,7 +78,7 @@ function PieGraph:Draw(cr, x, y, data, label)
         cairo_stroke(cr)
     end
     local border = self.Config.Border or {}
-    local borderWidth = GraphStyle.clamp(GraphStyle.number(border.LineWidth, 0), 0, thickness)
+    local borderWidth = Clamp(GraphStyle.number(border.LineWidth, 0), 0, thickness)
     if borderWidth > 0 and border.Color then
         Draw:Color(cr, border.Color); cairo_set_line_width(cr, borderWidth)
         cairo_new_path(cr); cairo_arc(cr, cx, cy, radius - borderWidth / 2, 0, 2 * math.pi); cairo_stroke(cr)

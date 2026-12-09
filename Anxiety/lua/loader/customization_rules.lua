@@ -1,6 +1,7 @@
---- Contains semantic validation rules for customizations.
+--- Contains schema generation and semantic validation rules for customizations.
 ---@class Rules
----@field theme CustomizationRules Theme-specific validation rules.
+---@field theme CustomizationRules Theme-specific runtime validation rules.
+---@field schema table Schema generation rules (serializable data only).
 local Rules = {}
 
 local edges = { "Top", "Right", "Bottom", "Left" }
@@ -15,23 +16,6 @@ local function isHexColor(value)
 
     value = value:gsub("^#", "")
     return (#value == 6 or #value == 8) and value:match("^%x+$") ~= nil
-end
-
-local optional = {
-    ["Theme.WindowBackgroundImage"] = true,
-    ["Theme.WindowBackgroundColor"] = true,
-    ["Theme.WindowBorder"] = true,
-    ["Theme.Temperature.*.Colors[].Min"] = true,
-    ["Theme.Temperature.*.Colors[].Max"] = true,
-
-}
-
--- Expand the optional paths for the existing schema validator.
-for _, edge in ipairs(edges) do
-    local path = "Theme.WindowBorder." .. edge
-    optional[path] = true
-    optional[path .. ".Width"] = true
-    optional[path .. ".Color"] = true
 end
 
 --- Validates temperature profile colors and ranges.
@@ -204,6 +188,83 @@ local function validateTheme(theme)
     end
 
     return true
+end
+
+-- Schema generation rules. Keep this section serializable as JSON.
+local borderSchema = {}
+for _, edge in ipairs(edges) do
+    borderSchema[edge .. "?"] = {
+        Width = "number?",
+        Color = "color?",
+    }
+end
+
+Rules.schema = {
+    theme = {
+        -- String fields interpreted as hexadecimal colors.
+        colorFields = {
+            Background = true,
+            Color = true,
+            EmptyColor = true,
+            EndColor = true,
+            FontColor = true,
+            LineColor = true,
+            DefaultColor = true,
+            InvalidColor = true,
+        },
+        colorParentPaths = {
+            Colors = true,
+        },
+        -- A '*' matches exactly one path component.
+        arrayItemSchemas = {
+            ["Temperature.*.Colors"] = {
+                Min = "number?",
+                Max = "number?",
+                Color = "color",
+            },
+        },
+        -- A '?' on a type or field name permits nil.
+        overrides = {
+            WindowBackgroundImage = "string?",
+            WindowBackgroundColor = "color?",
+            ["BarGraph.Graph.Dot.Color"] = "color?",
+            ["PieGraph.Graph.Dot.Color"] = "color?",
+            ["WindowBorder?"] = borderSchema,
+        },
+    },
+}
+
+--- Derives legacy optional paths from schema declarations.
+--- Kept for loaders that still use Rules.theme.optional.
+---@param fields table Schema fields or dotted path overrides.
+---@param parent string Parent property path.
+---@param optional table<string, boolean> Resulting optional paths.
+local function collectOptional(fields, parent, optional)
+    for key, field in pairs(fields) do
+        if key == "$array" then
+            if type(field) == "table" then
+                collectOptional(field, parent .. "[]", optional)
+            elseif type(field) == "string" and field:sub(-1) == "?" then
+                optional[parent .. "[]"] = true
+            end
+        else
+            local optionalKey = key:sub(-1) == "?"
+            local name = optionalKey and key:sub(1, -2) or key
+            local path = parent .. "." .. name
+            if optionalKey or (type(field) == "string" and field:sub(-1) == "?") then
+                optional[path] = true
+            end
+            if type(field) == "table" then
+                collectOptional(field, path, optional)
+            end
+        end
+    end
+end
+
+local optional = {}
+collectOptional(Rules.schema.theme.overrides, "Theme", optional)
+for path, fields in pairs(Rules.schema.theme.arrayItemSchemas) do
+    collectOptional(fields, "Theme." .. path .. "[]", optional)
 end
 
 Rules.theme = {

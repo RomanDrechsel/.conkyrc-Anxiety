@@ -19,15 +19,6 @@ function GraphStyle.number(value, fallback)
     return n
 end
 
---- Restricts a number to the supplied inclusive bounds.
----@param value any Value to process.
----@param low number Numeric bound.
----@param high number Numeric bound.
----@return number result
-function GraphStyle.clamp(value, low, high)
-    return math.max(low, math.min(high, value))
-end
-
 --- Creates a rounded rectangle path in the Cairo context.
 ---@param cr cairo_t Cairo drawing context.
 ---@param x number Horizontal coordinate in pixels.
@@ -36,7 +27,7 @@ end
 ---@param height number Dimension in pixels.
 ---@param radius number|nil Radius in pixels; nil uses square corners.
 function GraphStyle.rounded(cr, x, y, width, height, radius)
-    local r = GraphStyle.clamp(radius or 0, 0, math.min(width, height) / 2)
+    local r = Clamp(radius or 0, 0, math.min(width, height) / 2)
     cairo_new_path(cr)
 
     if r == 0 then
@@ -94,7 +85,8 @@ end
 function GraphStyle.frame(cr, x, y, width, hheight, graph_config)
     GraphStyle.rounded(cr, x, y, width, hheight, GraphStyle.number(graph_config.Radius, 5))
     if graph_config.Background then
-        Draw:Color(cr, graph_config.Background); cairo_fill_preserve(cr)
+        Draw:Color(cr, graph_config.Background)
+        cairo_fill_preserve(cr)
     end
     cairo_clip(cr)
 end
@@ -108,12 +100,13 @@ end
 ---@param graph_config table Configuration table.
 function GraphStyle.border(cr, x, y, width, height, graph_config)
     local border = graph_config.Border or {}
-    local lw = GraphStyle.clamp(GraphStyle.number(border.LineWidth, 0), 0, math.min(width, height))
+    local lw = Clamp(GraphStyle.number(border.LineWidth, 0), 0, math.min(width, height))
     if lw <= 0 or not border.Color then
         return
     end
     GraphStyle.rounded(cr, x + lw / 2, y + lw / 2, width - lw, height - lw, math.max(0, GraphStyle.number(graph_config.Radius, 5) - lw / 2))
-    Draw:Color(cr, border.Color); cairo_set_line_width(cr, lw); cairo_stroke(cr)
+    Draw:Color(cr, border.Color); cairo_set_line_width(cr, lw)
+    cairo_stroke(cr)
 end
 
 --- Draws the configured horizontal and vertical grid lines.
@@ -127,8 +120,8 @@ function GraphStyle.grid(cr, x, y, width, height, graph_config)
     local g = graph_config.Grid or {}
     local lw = GraphStyle.number(g.LineWidth, 0)
     if lw <= 0 or not g.Color then return end
-    local nx = GraphStyle.clamp(math.floor(GraphStyle.number(g.PartsX, 0)), 0, 120)
-    local ny = GraphStyle.clamp(math.floor(GraphStyle.number(g.PartsY, 0)), 0, 120)
+    local nx = Clamp(math.floor(GraphStyle.number(g.PartsX, 0)), 0, 120)
+    local ny = Clamp(math.floor(GraphStyle.number(g.PartsY, 0)), 0, 120)
     cairo_new_path(cr)
     for i = 1, nx - 1 do
         local p = x + width * i / nx; cairo_move_to(cr, p, y); cairo_line_to(cr, p, y + height)
@@ -137,4 +130,37 @@ function GraphStyle.grid(cr, x, y, width, height, graph_config)
         local p = y + height * i / ny; cairo_move_to(cr, x, p); cairo_line_to(cr, x + width, p)
     end
     Draw:Color(cr, g.Color); cairo_set_line_width(cr, lw); cairo_stroke(cr)
+end
+
+--- Draws a dot at the end of a graph line
+---@param cr cairo_t Cairo drawing context.
+---@param x number X coordinate.
+---@param y number Y coordinate.
+---@param line_thickness number Thickness of the graph line
+---@param line_color string|nil Hexadecimal color of the graph line
+---@param config table|nil Configuration of the dot
+function GraphStyle.dot(cr, x, y, line_thickness, line_color, config)
+    if not config or config.Enabled ~= true then
+        return
+    end
+
+    local radius = tonumber(config.Radius) or 0
+
+    if radius <= 0 then
+        radius = line_thickness * 0.75
+    end
+
+    if radius <= 0 then
+        return
+    end
+
+    cairo_save(cr)
+    cairo_new_path(cr)
+
+    Draw:Color(cr, config.Color or line_color)
+
+    cairo_arc(cr, x, y, radius, 0, math.pi * 2)
+    cairo_fill(cr)
+
+    cairo_restore(cr)
 end

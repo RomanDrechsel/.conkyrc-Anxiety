@@ -9,7 +9,6 @@
 ---@field objectName string Name of the customization object.
 ---@field schema table Schema definition.
 ---@field rules CustomizationRules|nil Semantic rules.
----@field optional table<string, boolean>|nil Legacy optional paths.
 ---@field dateFormats table<string, boolean>|nil Date format paths.
 ---@field customDirectory string Custom file directory.
 ---@field builtInDirectory string Built-in file directory.
@@ -20,42 +19,21 @@
 ---@class Customization
 local Customization = {}
 
---- Checks whether a schema path is optional, including normalized array and profile paths.
----@param path string File path or schema property path.
----@param optional table<string, boolean> Map of property paths.
----@return boolean optional
-local function isOptional(path, optional)
-    if optional[path] then
-        return true
-    end
-
-    -- Normalize array indices.
-    local normalized = path:gsub("%[%d+%]", "[]")
-
-    if optional[normalized] then
-        return true
-    end
-
-    -- Normalize temperature profile names.
-    normalized = normalized:gsub(
-        "^Theme%.Temperature%.[^%.]+%.",
-        "Theme.Temperature.*."
-    )
-
-    return optional[normalized] == true
-end
-
 --- Recursively validates schema values.
 ---@param value any Value to process.
 ---@param schema table|string Expected type or nested customization schema.
 ---@param path string File path or schema property path.
----@param optional table<string, boolean> Optional schema paths.
 ---@param dateFormats table<string, boolean>|nil Optional date format paths.
 ---@return boolean|nil valid
 ---@return string|nil error
-local function validate(value, schema, path, optional, dateFormats)
-    if value == nil and isOptional(path, optional) then
-        return true
+local function validate(value, schema, path, dateFormats)
+    -- Handle optional schema types.
+    if type(schema) == "string" and schema:sub(-1) == "?" then
+        if value == nil then
+            return true
+        end
+
+        schema = schema:sub(1, -2)
     end
 
     local expected = type(schema) == "table" and "table" or schema
@@ -85,15 +63,14 @@ local function validate(value, schema, path, optional, dateFormats)
             return nil, path .. ": array must not contain holes"
         end
         for index = 1, count do
-            local ok, err = validate(value[index], schema["$array"],
-                path .. "[" .. index .. "]", optional, dateFormats)
+            local ok, err = validate(value[index], schema["$array"], path .. "[" .. index .. "]", dateFormats)
             if not ok then
                 return nil, err
             end
         end
     elseif type(schema) == "table" then
         for key, field in pairs(schema) do
-            local ok, err = validate(rawget(value, key), field, path .. "." .. key, optional, dateFormats)
+            local ok, err = validate(rawget(value, key), field, path .. "." .. key, dateFormats)
             if not ok then
                 return nil, err
             end
@@ -204,14 +181,12 @@ function Customization.load(loader, root, load_file)
     ---@return string|nil error
     local function validateObject(object)
         local rules = loader.rules or {}
-        local optional = rules.optional or loader.optional or {}
 
         -- Validate the schema.
         local ok, err = validate(
             object,
             loader.schema,
             loader.objectName,
-            optional,
             loader.dateFormats
         )
         if not ok then

@@ -6,7 +6,6 @@
 ---@field CustomFile string Custom file name.
 ---@field Debug boolean Enables diagnostic logging.
 ---@field ReplaceTables table<string, boolean> Paths replaced instead of merged.
----@field OptionalTypes table<string, string> Types of optional configuration values.
 local ConfigLoader = {}
 ConfigLoader.__index = ConfigLoader
 
@@ -30,7 +29,7 @@ function ConfigLoader:new(builtInDirectory, customDirectory)
         -- Optional properties without a default value
         OptionalTypes = {
             ["Config.VideoCard"] = "string",
-            ["Config.AMDGPUAddress"] = "string"
+            ["Config.AMDGPUAddress"] = "string",
         }
     }, self)
 end
@@ -152,8 +151,8 @@ function ConfigLoader:_merge(defaults, overrides, path)
     for key, value in pairs(overrides) do
         local currentPath = path .. "." .. tostring(key)
         local defaultValue = defaults[key]
-        local expectedType = self.OptionalTypes[currentPath]
 
+        local expectedType = nil
         if defaultValue ~= nil then
             expectedType = type(defaultValue)
         end

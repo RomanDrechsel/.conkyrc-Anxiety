@@ -96,7 +96,7 @@ function LineGraph:Draw(cr, x, y, data)
         if scale <= 0 or scale ~= scale or scale == math.huge then
             scale = fallbackScale
         end
-        local lw = GraphStyle.clamp(GraphStyle.number(style.LineWidth, 1), 0, math.min(width, height))
+        local lw = Clamp(GraphStyle.number(style.LineWidth, 1), 0, math.min(width, height))
         local dot = style.ShowLastPoint ~= false and self.Config.ShowLastPoint ~= false and lw > 0
         local inset = math.min(math.min(width, height) / 2, math.max(lw / 2, dot and math.max(2, lw * 1.4) or 0))
         local left, right = x + inset, x + width - inset
@@ -104,7 +104,7 @@ function LineGraph:Draw(cr, x, y, data)
         local step = (right - left) / (count - 1)
         local points = {}
         for i, value in ipairs(history) do
-            points[i] = { right - (#history - i) * step, bottom - (bottom - top) * GraphStyle.clamp(value / scale, 0, 1) }
+            points[i] = { right - (#history - i) * step, bottom - (bottom - top) * Clamp(value / scale, 0, 1) }
         end
 
         series[#series + 1] = { points = points, style = style, lw = lw, dot = dot }

@@ -3,20 +3,38 @@
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
-import os
 from pathlib import Path
-
-project_root = Path(__file__).resolve().parent.parent
-lua_directory = project_root / "lua"
-env = os.environ.copy()
-env["LUA_PATH"] = f"{lua_directory}/?.lua;;"
+from copy import deepcopy
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = ROOT / "lua" / "loader" / "customization_schema.lua"
+LUA_DIRECTORY = ROOT / "lua"
+VENDOR_DIRECTORY = LUA_DIRECTORY / "vendor"
+LUNAJSON_DIRECTORY = VENDOR_DIRECTORY / "lunajson" / "src"
+SCHEMA = LUA_DIRECTORY / "loader" / "customization_schema.lua"
+RULES = LUA_DIRECTORY / "loader" / "customization_rules.lua"
+
+
+def lua_environment():
+    """Use project modules and the vendored LunaJson before system modules."""
+    env = os.environ.copy()
+    paths = [
+        str(LUNAJSON_DIRECTORY / "?.lua"),
+        str(LUNAJSON_DIRECTORY / "?" / "init.lua"),
+        str(LUA_DIRECTORY / "?.lua"),
+        str(LUA_DIRECTORY / "?" / "init.lua"),
+    ]
+    env["LUA_PATH"] = ";".join(paths) + ";" + (env.get("LUA_PATH") or ";")
+
+    # Lua 5.x prefers a version-specific LUA_PATH over LUA_PATH, if present.
+    for key in list(env):
+        if re.fullmatch(r"LUA_PATH_\d+_\d+", key):
+            env[key] = ";".join(paths) + ";" + (env[key] or ";")
+    return env
 
 LUA_TOKENS = re.compile(
     r"--\[(?P<comment_level>=*)\[.*?\](?P=comment_level)\]"
@@ -27,21 +45,14 @@ LUA_TOKENS = re.compile(
     re.DOTALL,
 )
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
-COLOR_FIELDS = {
-    "Background",
-    "Color",
-    "EmptyColor",
-    "EndColor",
-    "FontColor",
-    "LineColor",
-    "DefaultColor",
-    "InvalidColor",
-}
-
 READ_REFERENCES = r"""
 local root = arg[1]
-local json = dofile(root .. "/lua/helpers/json.lua")
+local LunaJson = require("lunajson")
 local customization = dofile(root .. "/lua/loader/customization.lua")
+local allRules = dofile(arg[2])
+assert(type(allRules) == "table", "Customization rules must return a table")
+local rules = allRules.schema
+assert(type(rules) == "table", "Customization rules must provide a schema table")
 
 local function read(file, name)
     local value, err = customization.read(root .. "/" .. file, name)
@@ -81,18 +92,19 @@ local function types(value)
     return result
 end
 
-io.write(json.stringify({
-    theme = types(read("/lua/buildIn/themes/theme_nebula.lua", "Theme")),
-    en = types(read("/lua/buildIn/languages/en.lua", "Locale")),
-    de = types(read("/lua/buildIn/languages/de.lua", "Locale"))
+io.write(LunaJson.encode({
+    rules = rules,
+    theme = types(read("lua/buildIn/themes/theme_nebula.lua", "Theme")),
+    en = types(read("lua/buildIn/languages/en.lua", "Locale")),
+    de = types(read("lua/buildIn/languages/de.lua", "Locale"))
 }))
 """
 
 
 def locale_keys():
     keys = set()
-    for path in sorted((ROOT / "lua").rglob("*.lua")):
-        if path == SCHEMA:
+    for path in sorted(LUA_DIRECTORY.rglob("*.lua")):
+        if path == SCHEMA or VENDOR_DIRECTORY in path.parents:
             continue
         source = path.read_text(encoding="utf-8")
         tokens = [
@@ -128,54 +140,121 @@ def locale_keys():
 
 
 def read_references(lua_executable):
+    if not (LUNAJSON_DIRECTORY / "lunajson.lua").is_file():
+        raise ValueError(
+            f"LunaJson not found in {LUNAJSON_DIRECTORY}. "
+            "Run 'git submodule update --init --recursive' from the project root."
+        )
+
+    if not RULES.is_file():
+        raise ValueError(f"Schema rules file not found: {RULES}")
 
     with tempfile.TemporaryDirectory() as directory:
         script = Path(directory) / "read_references.lua"
         script.write_text(READ_REFERENCES, encoding="utf-8")
 
         result = subprocess.run(
-            [lua_executable, str(script), str(ROOT)],
+            [lua_executable, str(script), str(ROOT), str(RULES)],
             check=True,
             capture_output=True,
             text=True,
             encoding="utf-8",
-            env=env,
+            env=lua_environment(),
         )
 
     return json.loads(result.stdout)
 
 
-def theme_schema(fields, path=()):
+def as_mapping(value, path):
+    """Normalize an empty Lua table and reject non-object rule values."""
+    if value == []:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"Expected a schema rules table at {path}")
+    return value
+
+
+def read_theme_rules(references):
+    rules = as_mapping(references["rules"], "rules")
+    theme = as_mapping(rules.get("theme", {}), "rules.theme")
+    supported = {"colorFields", "colorParentPaths", "arrayItemSchemas", "overrides"}
+    unknown = theme.keys() - supported
+    if unknown:
+        raise ValueError(f"Unknown theme rules: {', '.join(sorted(unknown))}")
+    result = {
+        name: as_mapping(theme.get(name, {}), f"rules.theme.{name}")
+        for name in supported
+    }
+    for name in ("colorFields", "colorParentPaths"):
+        if any(not isinstance(value, bool) for value in result[name].values()):
+            raise ValueError(f"rules.theme.{name} must contain boolean values")
+    for name in ("arrayItemSchemas", "overrides"):
+        for path, value in result[name].items():
+            validate_schema_rule(value, f"rules.theme.{name}.{path}")
+    return result
+
+
+def validate_schema_rule(value, path):
+    """Check explicit schema declarations before rendering them as Lua."""
+    if isinstance(value, str) and value.removesuffix("?") in {
+        "string", "number", "boolean", "color", "table"
+    }:
+        return
+    if isinstance(value, dict):
+        for key, field in value.items():
+            if not isinstance(key, str) or not key or key == "?":
+                raise ValueError(f"Invalid schema key at {path}: {key!r}")
+            if key.endswith("?") and key[:-1] in value:
+                raise ValueError(f"Duplicate optional and required schema key at {path}.{key}")
+            validate_schema_rule(field, f"{path}.{key}")
+        return
+    raise ValueError(f"Invalid explicit schema at {path}: {value!r}")
+
+
+def array_item_override(path, rules):
+    """Find an exact array rule, or a single-component wildcard rule."""
+    exact = ".".join(path)
+    if exact in rules:
+        return deepcopy(rules[exact])
+    matches = []
+    for pattern, schema in rules.items():
+        parts = pattern.split(".")
+        if len(parts) == len(path) and all(
+            part == "*" or part == component
+            for part, component in zip(parts, path)
+        ):
+            matches.append((pattern, schema))
+    if len(matches) > 1:
+        raise ValueError(f"Ambiguous array rules at {exact}: {', '.join(p for p, _ in matches)}")
+    return deepcopy(matches[0][1]) if matches else None
+
+
+def theme_schema(fields, rules, path=()):
     if isinstance(fields, dict):
         if "$array" in fields:
-            items = [theme_schema(item, path + ("[]",)) for item in fields["$array"]]
+            override = array_item_override(path, rules["arrayItemSchemas"])
+            if override is not None:
+                return {"$array": override}
 
+            items = [theme_schema(item, rules, path + ("[]",)) for item in fields["$array"]]
             if not items:
                 raise ValueError(f"Empty reference array at {'.'.join(path)}")
-
-            # Allow optional boundaries for temperature color ranges.
-            if len(path) == 3 and path[0] == "Temperature" and path[-1] == "Colors":
-                return {"$array": {"Min": "number", "Max": "number", "Color": "color"}}
-
-            # Validate the common schema for regular arrays.
             if any(item != items[0] for item in items[1:]):
-                raise ValueError(
-                    f"Array items must have a common schema at {'.'.join(path)}"
-                )
-
+                raise ValueError(f"Array items must have a common schema at {'.'.join(path)}")
             return {"$array": items[0]}
 
-        # Recursively process regular dictionaries.
         return {
-            key: theme_schema(value, path + (key,)) for key, value in fields.items()
+            key: theme_schema(value, rules, path + (key,))
+            for key, value in fields.items()
         }
 
-    # The JSON helper may serialize an empty Lua table as [].
+    # Accept empty arrays from reference encoders for compatibility.
     if fields == []:
         return {}
 
-    if fields == "string" and (
-        path[-1:] and (path[-1] in COLOR_FIELDS or path[:-1] == ("Colors",))
+    if fields == "string" and path and (
+        rules["colorFields"].get(path[-1])
+        or rules["colorParentPaths"].get(".".join(path[:-1]))
     ):
         return "color"
 
@@ -183,6 +262,42 @@ def theme_schema(fields, path=()):
         return fields
 
     raise ValueError(f"Unsupported theme field type at {'.'.join(path)}: {fields}")
+
+
+def apply_schema_overrides(schema, fields):
+    """Apply explicit schema overrides using dotted paths or tuples of keys."""
+    for path, field_type in fields.items():
+        if isinstance(path, str):
+            path = tuple(path.split("."))
+
+        if not path or any(not isinstance(key, str) or not key or key == "?" for key in path):
+            raise ValueError(f"Invalid optional schema path: {path!r}")
+
+        current = schema
+        for key in path[:-1]:
+            # Reuse an existing optional parent instead of creating a duplicate.
+            if key.endswith("?"):
+                required_key = key[:-1]
+                if required_key in current:
+                    current.setdefault(key, current.pop(required_key))
+            elif key + "?" in current:
+                key += "?"
+
+            current = current.setdefault(key, {})
+            if not isinstance(current, dict):
+                raise ValueError(f"Optional schema path crosses a non-table field: {'.'.join(path)}")
+
+        key = path[-1]
+        # Replace an inferred required key when an optional key is declared.
+        if key.endswith("?"):
+            current.pop(key[:-1], None)
+        elif key + "?" in current:
+            key += "?"
+
+        # Explicit overrides take precedence over inferred reference types.
+        current[key] = deepcopy(field_type)
+
+    return schema
 
 
 def lua_table(fields, depth=0):
@@ -233,7 +348,13 @@ def main():
                 raise ValueError(
                     f"language/{locale}.lua: missing string fields: {', '.join(missing)}"
                 )
-        schema = {"language": language, "theme": theme_schema(references["theme"])}
+        rules = read_theme_rules(references)
+        schema = {
+            "language": language,
+            "theme": apply_schema_overrides(
+                theme_schema(references["theme"], rules), rules["overrides"]
+            ),
+        }
         output = (
             "-- Generated by python/generate_customization_schema.py.\nreturn "
             + lua_table(schema)

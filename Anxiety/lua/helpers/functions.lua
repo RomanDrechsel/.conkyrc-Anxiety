@@ -356,3 +356,13 @@ function FormatTemperature(value, unit, precision)
         return string.format("%." .. precision .. "f °F", ((number * 9 / 5) + 32))
     end
 end
+
+
+--- Restricts a number to the supplied inclusive bounds.
+---@param value any Value to process.
+---@param low number Numeric bound.
+---@param high number Numeric bound.
+---@return number result
+function Clamp(value, low, high)
+    return math.max(low, math.min(high, value))
+end

@@ -57,7 +57,7 @@ CacheDir = HomePath() .. ".cache/conky-Anxiety/"
 require('helpers.timer')
 require('helpers.draw')
 require("helpers.sensors")
-require('graphs.graph_style')
+require('graphs.graphstyle')
 require('graphs.linegraph')
 require('graphs.piegraph')
 require('graphs.bargraph')
