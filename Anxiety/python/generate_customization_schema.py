@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the Lua schema from Locale usages and the bundled Nebula theme."""
+"""Generate Lua validation schemas and LuaLS types from Lua-defined rules."""
 
 import argparse
 import json
@@ -17,6 +17,7 @@ VENDOR_DIRECTORY = LUA_DIRECTORY / "vendor"
 LUNAJSON_DIRECTORY = VENDOR_DIRECTORY / "lunajson" / "src"
 SCHEMA = LUA_DIRECTORY / "loader" / "customization_schema.lua"
 RULES = LUA_DIRECTORY / "loader" / "customization_rules.lua"
+DEFINITIONS = ROOT / "definitions" / "customization.d.lua"
 
 
 def lua_environment():
@@ -94,6 +95,7 @@ end
 
 io.write(LunaJson.encode({
     rules = rules,
+    config = types(read("lua/buildIn/default_config.lua", "Config")),
     theme = types(read("lua/buildIn/themes/theme_nebula.lua", "Theme")),
     en = types(read("lua/buildIn/languages/en.lua", "Locale")),
     de = types(read("lua/buildIn/languages/de.lua", "Locale"))
@@ -113,7 +115,13 @@ def locale_keys():
             if not match[0].startswith("--")
         ]
         for index, token in enumerate(tokens):
-            if token[0] != "Locale" or (index and tokens[index - 1][0] in (".", ":")):
+            if token[0] != "Locale":
+                continue
+            if index and tokens[index - 1][0] == ":":
+                continue
+            if index and tokens[index - 1][0] == "." and not (
+                index >= 2 and tokens[index - 2][0] == "."
+            ):
                 continue
             following = [match[0] for match in tokens[index + 1 : index + 4]]
             if (
@@ -174,23 +182,23 @@ def as_mapping(value, path):
     return value
 
 
-def read_theme_rules(references):
+def read_schema_rules(references, section):
     rules = as_mapping(references["rules"], "rules")
-    theme = as_mapping(rules.get("theme", {}), "rules.theme")
-    supported = {"colorFields", "colorParentPaths", "arrayItemSchemas", "overrides"}
+    theme = as_mapping(rules.get(section, {}), f"rules.{section}")
+    supported = {"colorFields", "colorParentPaths", "arrayItemSchemas", "overrides", "optionalPaths"}
     unknown = theme.keys() - supported
     if unknown:
-        raise ValueError(f"Unknown theme rules: {', '.join(sorted(unknown))}")
+        raise ValueError(f"Unknown {section} rules: {', '.join(sorted(unknown))}")
     result = {
-        name: as_mapping(theme.get(name, {}), f"rules.theme.{name}")
+        name: as_mapping(theme.get(name, {}), f"rules.{section}.{name}")
         for name in supported
     }
-    for name in ("colorFields", "colorParentPaths"):
+    for name in ("colorFields", "colorParentPaths", "optionalPaths"):
         if any(not isinstance(value, bool) for value in result[name].values()):
-            raise ValueError(f"rules.theme.{name} must contain boolean values")
+            raise ValueError(f"rules.{section}.{name} must contain boolean values")
     for name in ("arrayItemSchemas", "overrides"):
         for path, value in result[name].items():
-            validate_schema_rule(value, f"rules.theme.{name}.{path}")
+            validate_schema_rule(value, f"rules.{section}.{name}.{path}")
     return result
 
 
@@ -229,14 +237,14 @@ def array_item_override(path, rules):
     return deepcopy(matches[0][1]) if matches else None
 
 
-def theme_schema(fields, rules, path=()):
+def infer_schema(fields, rules, path=()):
     if isinstance(fields, dict):
         if "$array" in fields:
             override = array_item_override(path, rules["arrayItemSchemas"])
             if override is not None:
                 return {"$array": override}
 
-            items = [theme_schema(item, rules, path + ("[]",)) for item in fields["$array"]]
+            items = [infer_schema(item, rules, path + ("[]",)) for item in fields["$array"]]
             if not items:
                 raise ValueError(f"Empty reference array at {'.'.join(path)}")
             if any(item != items[0] for item in items[1:]):
@@ -244,7 +252,7 @@ def theme_schema(fields, rules, path=()):
             return {"$array": items[0]}
 
         return {
-            key: theme_schema(value, rules, path + (key,))
+            key: infer_schema(value, rules, path + (key,))
             for key, value in fields.items()
         }
 
@@ -261,7 +269,7 @@ def theme_schema(fields, rules, path=()):
     if isinstance(fields, str) and fields in {"string", "number", "boolean"}:
         return fields
 
-    raise ValueError(f"Unsupported theme field type at {'.'.join(path)}: {fields}")
+    raise ValueError(f"Unsupported reference field type at {'.'.join(path)}: {fields}")
 
 
 def apply_schema_overrides(schema, fields):
@@ -300,6 +308,35 @@ def apply_schema_overrides(schema, fields):
     return schema
 
 
+def mark_optional_paths(schema, paths):
+    """Mark inferred fields optional without replacing their nested schema."""
+    for path, enabled in sorted(paths.items()):
+        if not enabled:
+            continue
+        parts = path.split(".")
+        current = schema
+        for key in parts[:-1]:
+            current = current.get(key, current.get(key + "?"))
+            if not isinstance(current, dict):
+                raise ValueError(f"Unknown optional schema path: {path}")
+        key = parts[-1]
+        if key + "?" in current:
+            continue
+        if key not in current:
+            raise ValueError(f"Unknown optional schema path: {path}")
+        field = current.pop(key)
+        if isinstance(field, dict):
+            current[key + "?"] = field
+        else:
+            current[key] = field if field.endswith("?") else field + "?"
+    return schema
+
+
+def build_schema(reference, rules):
+    schema = apply_schema_overrides(infer_schema(reference, rules), rules["overrides"])
+    return mark_optional_paths(schema, rules["optionalPaths"])
+
+
 def lua_table(fields, depth=0):
     indent = "    " * depth
     lines = ["{"]
@@ -315,13 +352,110 @@ def lua_table(fields, depth=0):
     return "\n".join(lines)
 
 
+def schema_fields(schema):
+    """Return real field names, schemas and optionality without schema markers."""
+    result = {}
+    for key, field in sorted(schema.items()):
+        name = key.removesuffix("?")
+        optional = key.endswith("?") or isinstance(field, str) and field.endswith("?")
+        if name in result:
+            raise ValueError(f"Duplicate schema field: {name}")
+        result[name] = (field, optional)
+    return result
+
+
+def merge_runtime_schema(config, theme, config_may_be_absent=False,
+                         theme_may_be_absent=False):
+    """Describe Config after ThemeLoader:apply overlays theme fields.
+
+    Shared objects can contain only configuration fields when their theme
+    section is removed. Conversely, a theme can create an optional config
+    object. Keep these cases conservative rather than declaring missing
+    fields mandatory.
+    """
+    config_fields = schema_fields(config)
+    theme_fields = schema_fields(theme)
+    fields = {
+        name: (field, optional or config_may_be_absent)
+        for name, (field, optional) in config_fields.items()
+    }
+    for name, (style, optional) in theme_fields.items():
+        optional = optional or theme_may_be_absent
+        if name in config_fields:
+            original, original_optional = config_fields[name]
+            original_optional = original_optional or config_may_be_absent
+            if (isinstance(original, dict) and isinstance(style, dict)
+                    and "$array" not in original and "$array" not in style):
+                original_fields = schema_fields(original)
+                remaining = original_fields.keys() - schema_fields(style).keys()
+                style = merge_runtime_schema(original, style, original_optional, optional)
+                # A required config-only field keeps the shared table alive
+                # even if its entire theme section is explicitly removed.
+                if any(not original_fields[key][1] for key in remaining):
+                    optional = optional and original_optional
+        fields[name] = (style, optional)
+    return {name + ("?" if optional else ""): field
+            for name, (field, optional) in fields.items()}
+
+
+def render_luals(schema):
+    """Render standalone LuaLS classes; never execute generated metadata."""
+    classes = {}
+    names = {}
+
+    def class_name(root, path):
+        # Preserve readable identifiers and encode unusual field names.
+        parts = [part if IDENTIFIER.fullmatch(part) else "Key_" + part.encode("utf-8").hex()
+                 for part in path]
+        return "_".join([root, *parts])
+
+    def type_name(field, root, path):
+        if isinstance(field, str):
+            base = field.removesuffix("?")
+            if base not in {"string", "number", "boolean", "color", "table"}:
+                raise ValueError(f"Unsupported LuaLS type: {field}")
+            return "string" if base == "color" else base
+        if not isinstance(field, dict):
+            raise ValueError(f"Invalid LuaLS schema at {'.'.join(path)}")
+        if "$array" in field:
+            item = field["$array"]
+            item_type = type_name(item, root, path + ("Item",))
+            if isinstance(item, str) and item.endswith("?"):
+                item_type = f"({item_type}|nil)"
+            return item_type + "[]"
+        name = class_name(root, path)
+        if name in names and names[name] != (root, path):
+            raise ValueError(f"Duplicate LuaLS class name: {name}")
+        names[name] = (root, path)
+        rows = [f"---@class {name}"]
+        for key, (child, optional) in schema_fields(field).items():
+            child_type = type_name(child, root, path + (key,))
+            # Quoted index syntax supports keys that are not Lua identifiers.
+            label = key if IDENTIFIER.fullmatch(key) else "[" + json.dumps(key, ensure_ascii=False) + "]"
+            rows.append(f"---@field {label}{'?' if optional else ''} {child_type}")
+        classes[name] = "\n".join(rows)
+        return name
+
+    roots = {
+        "AnxietyUserConfig": schema["config"],
+        "AnxietyTheme": schema["theme"],
+        "AnxietyLocale": schema["language"],
+        "AnxietyConfig": merge_runtime_schema(schema["config"], schema["theme"]),
+    }
+    for root, fields in roots.items():
+        type_name(fields, root, ())
+    return ("---@meta\n-- Generated by python/generate_customization_schema.py.\n"
+            "-- LuaLS only. Do not require this file at runtime.\n\n"
+            + "\n\n".join(classes[name] for name in sorted(classes)) + "\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lua", help="Lua 5.3+ executable used at generation time")
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Check whether the tracked schema is current",
+        help="Check whether the tracked schema and LuaLS definitions are current",
     )
     args = parser.parse_args()
     executable = args.lua or next(
@@ -348,25 +482,24 @@ def main():
                 raise ValueError(
                     f"language/{locale}.lua: missing string fields: {', '.join(missing)}"
                 )
-        rules = read_theme_rules(references)
-        schema = {
-            "language": language,
-            "theme": apply_schema_overrides(
-                theme_schema(references["theme"], rules), rules["overrides"]
-            ),
-        }
+        schema = {"language": language}
+        for section in ("config", "theme"):
+            schema[section] = build_schema(references[section], read_schema_rules(references, section))
         output = (
             "-- Generated by python/generate_customization_schema.py.\nreturn "
             + lua_table(schema)
             + "\n"
         )
+        outputs = {SCHEMA: output, DEFINITIONS: render_luals(schema)}
         if args.check:
-            if not SCHEMA.is_file() or SCHEMA.read_text(encoding="utf-8") != output:
-                raise ValueError(
-                    f"{SCHEMA.name} is outdated. Run this script without --check."
-                )
+            outdated = [str(path.relative_to(ROOT)) for path, content in outputs.items()
+                        if not path.is_file() or path.read_text(encoding="utf-8") != content]
+            if outdated:
+                raise ValueError(f"Outdated generated files: {', '.join(outdated)}. Run without --check.")
         else:
-            SCHEMA.write_text(output, encoding="utf-8")
+            for path, content in outputs.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"{error.stderr.strip() or error.stdout.strip() or error}\n")
     except (OSError, ValueError) as error:

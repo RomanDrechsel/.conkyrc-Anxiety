@@ -25,6 +25,7 @@ end
 ---@param y number Vertical coordinate in pixels.
 ---@return number y
 function Disk:Display(cr, y)
+    if not Config.Partitions or #Config.Partitions == 0 then return y end
     y = Draw:Header(cr, Locale.Disk, y)
 
     if Config.Partitions then
@@ -36,17 +37,18 @@ function Disk:Display(cr, y)
         Draw:Font(cr, Config.Text.Label)
         local bar_x = TextWidth(cr, Config.Partitions) + Config.MarginX + 15
         for _, part in ipairs(Config.Partitions) do
-            if self._df[part] then
+            if self._df and self._df[part] then
                 local usage = self:Usage(self._df[part]["used"], self._df[part]["size"])
                 if usage and usage ~= "" then
-                    if self.Graphs[i] == nil then
-                        table.insert(self.Graphs, BarGraph:new(Config.BarGraph))
+                    if Config.BarGraph and Config.BarGraph.Graph and Config.BarGraph.Graph.Color then
+                        if self.Graphs[i] == nil then
+                            self.Graphs[i] = BarGraph:new(Config.BarGraph)
+                        end
+                        self.Graphs[i]:Draw(cr, bar_x, y + 6, self._df[part]["percentStr"])
                     end
 
-                    self.Graphs[i]:Draw(cr, bar_x, y + 6, self._df[part]["percentStr"])
-
                     Draw:Font(cr, Config.Text.Label)
-                    y = select(2, Draw:LeftText(cr, tostring(part), y)) + Config.Padding
+                    y = select(2, Draw:LeftText(cr, part, y)) + Config.Padding
                     y = Draw:Row(cr, y, usage, Config.Text.Info, nil, nil, self._df[part]["percentStr"], nil)
                     i = i + 1
                 end
@@ -94,7 +96,7 @@ end
 
 --- Refreshes usage statistics for the configured mount points.
 function Disk:Update()
-    if Config.Partitions then
+    if Config.Partitions and #Config.Partitions > 0 then
         if type(Config.Partitions) ~= "table" then
             Config.Partitions = { Config.Partitions }
         end
@@ -106,7 +108,7 @@ function Disk:Update()
             for _, line in ipairs(lines) do
                 local _, size, used, _, _, mount = line:match("(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)")
                 if InArray(Config.Partitions, mount) then
-                    local percent = string.format("%.2f", used / size * 100)
+                    local percent = string.format("%.2f%%", used / size * 100) or Locale.NA
                     self._df[mount] = { size = FloatToNumber(size) * 1024, used = FloatToNumber(used) * 1024, percentStr = percent }
                 end
             end
@@ -115,3 +117,5 @@ function Disk:Update()
 end
 
 Disk:new()
+
+return Disk

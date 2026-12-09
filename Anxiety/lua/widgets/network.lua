@@ -18,8 +18,8 @@
 ---@field CurrentPing number|nil Latency in milliseconds or a negative sentinel.
 ---@field Graph LineGraph|nil Network transfer history.
 ---@field private _lastInet number|nil Last successful connection timestamp.
----@field private _timerIP Timer|nil IP refresh timer.
----@field private _timerPing Timer|nil Latency refresh timer.
+---@field private _timerIP Timer IP refresh timer.
+---@field private _timerPing Timer Latency refresh timer.
 ---@field private _json NetworkTraffic|nil Latest traffic statistics.
 ---@field private _lastTraffic NetworkCounterSample|nil Previous counter sample.
 NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil, _timerIP = nil, _timerPing = nil, _json = nil, Graph = nil }
@@ -44,16 +44,26 @@ function NET:new()
     net:_getPing()
 
     net._json = nil
-    net.Graph = LineGraph:new(nil, nil, 70)
-
-    net.Graph.Lines = {
-        ["down"] = TableMerge(Config.NetworkLineGraph.Download, {
-            Scale = Config.Network.DownloadMaxBytesPerSecond
-        }),
-        ["up"] = TableMerge(Config.NetworkLineGraph.Upload, {
-            Scale = Config.Network.UploadMaxBytesPerSecond
-        })
-    }
+    local styles = Config.NetworkLineGraph or {}
+    if Config.LineGraph and Config.LineGraph.Graph and Config.Network.Interface then
+        local lines = {}
+        for key, style in pairs({ down = styles.Download, up = styles.Upload }) do
+            local scale
+            if key == "down" then
+                scale = Config.Network.DownloadMaxBytesPerSecond
+            else
+                scale = Config.Network.UploadMaxBytesPerSecond
+            end
+            if style.LineColor and (style.LineWidth or 0) > 0 and scale and scale > 0 then
+                lines[key] = TableMerge(style, { Scale = scale })
+            end
+        end
+        if next(lines) then
+            net.Graph = LineGraph:new(nil, nil, 70)
+            net.Graph.Lines = lines
+            net.Graph.CompleteSeriesStyles = true
+        end
+    end
     return net
 end
 
@@ -67,20 +77,21 @@ function NET:Display(cr, y)
     y = Draw:Row(cr, y, Locale.ExternIP, Config.Text.Label, nil, nil, Locale.Ping, nil)
     y = Draw:Row(cr, y, self.CurrentIP, Config.Text.Large, nil, nil, self:Ping(), nil)
 
-    if self._json and self.Graph then
+    if self._json then
         local down      = self._json["speed_down"]
         local up        = self._json["speed_up"]
 
         local totalDown = self._json["total_down"]
         local totalUp   = self._json["total_up"]
 
-        local downFont  = Config.NetworkLineGraph.Download.Text
-        local upFont    = Config.NetworkLineGraph.Upload.Text
+        local styles = Config.NetworkLineGraph or {}
+        local downFont = styles.Download and styles.Download.Text
+        local upFont = styles.Upload and styles.Upload.Text
 
         -- Download speed and total.
-        y               = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown) or "-", downFont)
+        if downFont then y = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown) or "-", downFont) end
         -- Upload speed and total.
-        y               = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp) or "-", upFont)
+        if upFont then y = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp) or "-", upFont) end
 
         -- Draw the network graph.
         local data      = {
@@ -88,7 +99,12 @@ function NET:Display(cr, y)
             ["up"] = up
         }
 
-        y               = self.Graph:Draw(cr, Config.MarginX, y + 5, data)
+        if self.Graph then
+            for key in pairs(data) do
+                if not self.Graph.Lines[key] then data[key] = nil end
+            end
+            y = self.Graph:Draw(cr, Config.MarginX, y + 5, data)
+        end
     end
 
     return y
@@ -264,3 +280,5 @@ function NET:_getTraffic()
 end
 
 NET = NET:new()
+
+return NET

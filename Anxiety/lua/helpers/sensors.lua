@@ -106,3 +106,5 @@ function Sensors:FindNumber(default, chipPrefix, ...)
 end
 
 Sensors = Sensors:new()
+
+return Sensors

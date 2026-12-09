@@ -120,3 +120,5 @@ function System:_processes()
 end
 
 System:new()
+
+return System

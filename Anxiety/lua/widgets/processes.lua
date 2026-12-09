@@ -44,3 +44,5 @@ function Processes:Display(cr, y)
 end
 
 Processes:new()
+
+return Processes

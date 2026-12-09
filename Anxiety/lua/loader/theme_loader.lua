@@ -41,11 +41,12 @@ end
 ---@param schema table|string Expected type or nested customization schema.
 ---@param keepExisting boolean Whether existing target fields are preserved.
 local function applyFields(target, style, schema, keepExisting)
-    if type(style) ~= "table" then
+    if type(style) ~= "table" or type(schema) ~= "table" then
         return
     end
 
-    for key, field in pairs(schema) do
+    for schemaKey, field in pairs(schema) do
+        local key = schemaKey:gsub("%?$", "")
         local value = style[key]
 
         if value ~= nil then
@@ -71,6 +72,14 @@ local function applyFields(target, style, schema, keepExisting)
                 end
             elseif not keepExisting or target[key] == nil then
                 target[key] = value
+            end
+        elseif not keepExisting then
+            -- Explicitly removed styles must not survive as legacy config values.
+            if type(field) == "table" and not field["$array"] and type(target[key]) == "table" then
+                applyFields(target[key], {}, field, false)
+                if next(target[key]) == nil then target[key] = nil end
+            else
+                target[key] = nil
             end
         end
     end

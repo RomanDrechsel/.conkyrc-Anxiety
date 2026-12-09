@@ -1,3 +1,7 @@
+local Customization = require("loader.customization")
+local schema = require("loader.customization_schema").config
+local rules = require("loader.customization_rules").config
+
 --- Loads and merges user configuration with built-in defaults.
 ---@class ConfigLoader
 ---@field BuiltInDirectory string Built-in configuration directory.
@@ -5,7 +9,6 @@
 ---@field DefaultFile string Default file name.
 ---@field CustomFile string Custom file name.
 ---@field Debug boolean Enables diagnostic logging.
----@field ReplaceTables table<string, boolean> Paths replaced instead of merged.
 local ConfigLoader = {}
 ConfigLoader.__index = ConfigLoader
 
@@ -19,18 +22,7 @@ function ConfigLoader:new(builtInDirectory, customDirectory)
         CustomDirectory = customDirectory,
         DefaultFile = "default_config.lua",
         CustomFile = "config.lua",
-        Debug = false,
-
-        -- Tables that must be replaced instead of merged
-        ReplaceTables = {
-            ["Config.Partitions"] = true
-        },
-
-        -- Optional properties without a default value
-        OptionalTypes = {
-            ["Config.VideoCard"] = "string",
-            ["Config.AMDGPUAddress"] = "string",
-        }
+        Debug = false
     }, self)
 end
 
@@ -52,23 +44,31 @@ function ConfigLoader:load(filename)
         error("[ConfigLoader] Unable to load default configuration: " .. tostring(defaultError))
     end
 
+    local valid, defaultValidationError = Customization.validate(defaults, schema, "Config")
+    if valid then valid, defaultValidationError = rules.validate(defaults) end
+    if not valid then error("[ConfigLoader] Invalid defaults: " .. tostring(defaultValidationError), 0) end
+
     local custom, customError = self:_loadFile(customPath)
 
     if not custom then
+        local file = io.open(customPath, "r")
+        if file then
+            file:close()
+            error("[ConfigLoader] Invalid custom configuration: " .. tostring(customError), 0)
+        end
         Log("[ConfigLoader] Using default configuration: " .. tostring(customError))
         return self:_copy(defaults)
     end
 
-    return self:_merge(defaults, custom, "Config")
-end
-
---- Applies the configured network speed limits to graph scales.
----@param config table Configuration table.
----@return table config
-function ConfigLoader:finalize(config)
-    config.NetworkLineGraph.Download.Scale = config.Network.DownloadMaxBytesPerSecond
-    config.NetworkLineGraph.Upload.Scale = config.Network.UploadMaxBytesPerSecond
-    return config
+    local merged = Customization.merge(defaults, custom, schema)
+    local ok, err = Customization.validate(merged, schema, "Config")
+    if ok then ok, err = rules.validate(merged) end
+    if not ok then
+        -- Do not silently re-enable widgets by replacing an invalid custom config with defaults.
+        error("[ConfigLoader] Invalid configuration: " .. tostring(err), 0)
+    end
+    self:_log("Loaded configuration: " .. customPath)
+    return merged
 end
 
 --- Writes a loader message when debugging is enabled.
@@ -115,7 +115,7 @@ end
 ---@return string|nil error
 function ConfigLoader:_loadFile(path)
     -- Execute the configuration in an isolated environment
-    local environment = {}
+    local environment = { UNSET = Customization.UNSET }
     local chunk, loadError = loadfile(path, "t", environment)
 
     if not chunk then
@@ -130,43 +130,6 @@ function ConfigLoader:_loadFile(path)
 
     if type(result) ~= "table" then
         return nil, "Configuration must return a table."
-    end
-
-    return result
-end
-
---- Merges valid overrides while respecting replacement and optional-type rules.
----@private
----@param defaults table Default values.
----@param overrides table|nil Values overriding defaults.
----@param path string File path or schema property path.
----@return table result
-function ConfigLoader:_merge(defaults, overrides, path)
-    local result = self:_copy(defaults)
-
-    if type(overrides) ~= "table" then
-        return result
-    end
-
-    for key, value in pairs(overrides) do
-        local currentPath = path .. "." .. tostring(key)
-        local defaultValue = defaults[key]
-
-        local expectedType = nil
-        if defaultValue ~= nil then
-            expectedType = type(defaultValue)
-        end
-
-        if expectedType and type(value) ~= expectedType then
-            self:_log("Invalid type: " .. currentPath .. " (expected " .. expectedType .. ", got " .. type(value) .. ")")
-        elseif type(value) == "number" and (value ~= value or math.abs(value) == math.huge) then
-            self:_log("Invalid number: " .. currentPath)
-        elseif type(value) == "table" and type(defaultValue) == "table" and not self.ReplaceTables[currentPath] then
-            result[key] = self:_merge(defaultValue, value, currentPath)
-        else
-            result[key] = self:_copy(value)
-            self:_log("Override: " .. currentPath)
-        end
     end
 
     return result

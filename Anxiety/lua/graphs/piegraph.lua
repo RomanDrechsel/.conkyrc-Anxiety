@@ -87,7 +87,7 @@ function PieGraph:Draw(cr, x, y, data, label)
         end
     end
 
-    if graph.ShowValue then
+    if graph.ShowValue and (graph.ValueFont or graph.Label) then
         Draw:Font(cr, graph.ValueFont or graph.Label)
         local text = string.format('%.0f%%', fraction * 100)
         local ext = cairo_text_extents_t:create()
@@ -95,7 +95,7 @@ function PieGraph:Draw(cr, x, y, data, label)
         cairo_new_path(cr); cairo_move_to(cr, cx - ext.width / 2 - ext.x_bearing, cy - ext.height / 2 - ext.y_bearing); cairo_show_text(cr, text); cairo_new_path(cr)
     end
 
-    if label ~= nil then
+    if label ~= nil and graph.Label then
         if label == nil then
             label = {}
         elseif type(label) ~= "table" or getmetatable(label) == Temperature then

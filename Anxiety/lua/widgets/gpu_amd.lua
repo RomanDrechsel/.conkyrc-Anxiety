@@ -76,11 +76,16 @@ function GPU_AMD:_configureGraph()
     local graph = Config.LineGraph and Config.LineGraph.Graph
 
     if self.Path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
-        self.LineGraph.Lines = {
-            ["utilization"] = TableMerge(Config.LineGraph.Graph, Config.GPU.LineGraph.Utilization),
-            ["memory"] = TableMerge(Config.LineGraph.Graph, Config.GPU.LineGraph.Memory),
-        }
+        local styles = Config.GPU.LineGraph or {}
+        local lines = {}
+        for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
+            if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
+        end
+        if next(lines) then
+            self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+            self.LineGraph.Lines = lines
+            self.LineGraph.CompleteSeriesStyles = true
+        end
     end
 end
 
@@ -186,6 +191,9 @@ function GPU_AMD:Display(cr, y)
                 ["memory"] = memory.Percent,
             }
 
+            for key in pairs(data) do
+                if not self.LineGraph.Lines[key] then data[key] = nil end
+            end
             y = self.LineGraph:Draw(cr, Config.MarginX, y, data)
         end
     end
@@ -202,9 +210,7 @@ function GPU_AMD:Display(cr, y)
         local _, y2 = Draw:LeftText(cr, label, y)
 
         Draw:Font(cr, Config.Text.Info)
-        local _, y3 = Draw:CenterText(
-            cr, temperature, y, centerOffset
-        )
+        local _, y3 = Draw:CenterText(cr, temperature, y, centerOffset)
 
         Draw:Font(cr, measurementFont)
         local _, y4 = Draw:RightText(cr, measurement, y)
@@ -415,3 +421,5 @@ function GPU_AMD:_findHwmon()
 end
 
 GPU_AMD = GPU_AMD:new()
+
+return GPU_AMD

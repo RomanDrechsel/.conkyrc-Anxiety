@@ -2,6 +2,7 @@
 ---@class Rules
 ---@field theme CustomizationRules Theme-specific runtime validation rules.
 ---@field schema table Schema generation rules (serializable data only).
+---@field config CustomizationRules Configuration semantic rules.
 local Rules = {}
 
 local edges = { "Top", "Right", "Bottom", "Left" }
@@ -119,7 +120,7 @@ end
 ---@param theme table Customization data table.
 ---@return boolean valid
 ---@return string|nil error
-local function validateTheme(theme)
+local function validateTheme(theme, config)
     if type(theme) ~= "table" then
         return false, "Theme must be a table"
     end
@@ -132,6 +133,18 @@ local function validateTheme(theme)
     if theme.WindowBackgroundColor ~= nil
         and not isHexColor(theme.WindowBackgroundColor) then
         return false, "Theme.WindowBackgroundColor must be a valid hex color"
+    end
+
+    -- Shared text styles are needed only by enabled non-clock widgets.
+    if config and theme.Text == nil then
+        for _, definition in ipairs(require("loader.widget_definitions")) do
+            if definition.Name ~= "Clock" then
+                local settings = config[definition.Name]
+                if not settings or settings.Enabled ~= false then
+                    return false, "Theme.Text is required by enabled widget " .. definition.Name
+                end
+            end
+        end
     end
 
     local temperatures = theme.Temperature
@@ -180,9 +193,9 @@ local function validateTheme(theme)
                 return false, path .. ".Width must be a finite non-negative number"
             end
 
-            -- A color is mandatory only for an enabled border.
-            if width ~= nil and width > 0 and not isHexColor(border.Color) then
-                return false, path .. ".Color must be a valid hex color when Width > 0"
+            -- A missing color disables this edge; a supplied color must be valid.
+            if border.Color ~= nil and not isHexColor(border.Color) then
+                return false, path .. ".Color must be a valid hex color"
             end
         end
     end
@@ -223,6 +236,30 @@ Rules.schema = {
                 Color = "color",
             },
         },
+        -- Optional inferred fields retain their original nested schemas.
+        optionalPaths = {
+            Clock = true, Date = true, Header = true, Text = true,
+            ["Header.Text"] = true, ["Header.Line"] = true,
+            ["Header.Line.Color"] = true, ["Header.Line.Width"] = true,
+            LineGraph = true, PieGraph = true, BarGraph = true,
+            ["LineGraph.Graph"] = true, ["PieGraph.Graph"] = true, ["BarGraph.Graph"] = true,
+            ["LineGraph.Graph.LineColor"] = true, ["LineGraph.Graph.LineWidth"] = true,
+            ["PieGraph.Graph.Color"] = true, ["BarGraph.Graph.Color"] = true,
+            ["LineGraph.Graph.Background"] = true,
+            ["PieGraph.Graph.Label"] = true, ["PieGraph.Graph.ValueFont"] = true,
+            ["PieGraph.Graph.EmptyColor"] = true, ["PieGraph.Graph.ShowValue"] = true,
+            ["LineGraph.Gradient"] = true, ["LineGraph.ShowLastPoint"] = true,
+            ["LineGraph.HistoryCount"] = true, ["LineGraph.DefaultHeight"] = true,
+            ["PieGraph.DefaultSize"] = true, ["PieGraph.PaddingPercent"] = true,
+            ["PieGraph.Graph.BarWidthPercent"] = true, ["PieGraph.Graph.StartAngle"] = true,
+            GPU = true, ["GPU.LineGraph"] = true,
+            ["GPU.LineGraph.Utilization"] = true, ["GPU.LineGraph.Memory"] = true,
+            ["GPU.UtilizationFont"] = true, ["GPU.MemoryFont"] = true,
+            NetworkLineGraph = true, ["NetworkLineGraph.Download"] = true,
+            ["NetworkLineGraph.Upload"] = true,
+            Temperature = true, ["Temperature.CPU"] = true, ["Temperature.GPU"] = true,
+            Colors = true,
+        },
         -- A '?' on a type or field name permits nil.
         overrides = {
             WindowBackgroundImage = "string?",
@@ -234,42 +271,64 @@ Rules.schema = {
     },
 }
 
---- Derives legacy optional paths from schema declarations.
---- Kept for loaders that still use Rules.theme.optional.
----@param fields table Schema fields or dotted path overrides.
----@param parent string Parent property path.
----@param optional table<string, boolean> Resulting optional paths.
-local function collectOptional(fields, parent, optional)
-    for key, field in pairs(fields) do
-        if key == "$array" then
-            if type(field) == "table" then
-                collectOptional(field, parent .. "[]", optional)
-            elseif type(field) == "string" and field:sub(-1) == "?" then
-                optional[parent .. "[]"] = true
-            end
-        else
-            local optionalKey = key:sub(-1) == "?"
-            local name = optionalKey and key:sub(1, -2) or key
-            local path = parent .. "." .. name
-            if optionalKey or (type(field) == "string" and field:sub(-1) == "?") then
-                optional[path] = true
-            end
-            if type(field) == "table" then
-                collectOptional(field, path, optional)
-            end
-        end
+-- The config schema is generated from default_config.lua, not from Python constants.
+Rules.schema.config = {
+    optionalPaths = {
+        LogPrefix = true, TemperatureUnit = true, TemperatureDecimals = true,
+        Partitions = true, ["Network.Interface"] = true,
+        ["Network.DownloadMaxBytesPerSecond"] = true,
+        ["Network.UploadMaxBytesPerSecond"] = true,
+        ["GPU.Driver"] = true,
+    },
+    overrides = { AMDGPUAddress = "string?", ["GPU.VideoCardName"] = "string?" },
+}
+for _, definition in ipairs(require("loader.widget_definitions")) do
+    Rules.schema.config.optionalPaths[definition.Name .. ".Enabled"] = true
+end
+for _, graph in ipairs({ "LineGraph", "PieGraph", "BarGraph" }) do
+    local paths = Rules.schema.theme.optionalPaths
+    for _, field in ipairs({ "Background", "Border", "Grid", "Graph.Scale" }) do
+        paths[graph .. "." .. field] = true
+    end
+    for _, field in ipairs({ "Border.Color", "Border.LineWidth", "Grid.Color", "Grid.LineWidth", "Grid.PartsX" }) do
+        paths[graph .. "." .. field] = true
     end
 end
-
-local optional = {}
-collectOptional(Rules.schema.theme.overrides, "Theme", optional)
-for path, fields in pairs(Rules.schema.theme.arrayItemSchemas) do
-    collectOptional(fields, "Theme." .. path .. "[]", optional)
+Rules.schema.theme.optionalPaths["LineGraph.Grid.PartsY"] = true
+for _, graph in ipairs({ "PieGraph", "BarGraph" }) do
+    for _, field in ipairs({ "Graph.Dot", "Graph.Dot.Enabled", "Graph.Dot.Radius", "Graph.EndColor", "Graph.FillColor" }) do
+        Rules.schema.theme.optionalPaths[graph .. "." .. field] = true
+    end
+end
+for _, graph in ipairs({ "LineGraph", "BarGraph" }) do
+    Rules.schema.theme.optionalPaths[graph .. ".Radius"] = true
+end
+Rules.schema.theme.optionalPaths["BarGraph.DefaultHeight"] = true
+for _, group in ipairs({ "GPU.LineGraph.Utilization", "GPU.LineGraph.Memory", "NetworkLineGraph.Download", "NetworkLineGraph.Upload" }) do
+    for _, field in ipairs({ "Background", "LineColor", "LineWidth" }) do
+        Rules.schema.theme.optionalPaths[group .. "." .. field] = true
+    end
+end
+Rules.schema.theme.optionalPaths["GPU.LineGraph.Utilization.Scale"] = true
+Rules.schema.theme.optionalPaths["GPU.LineGraph.Memory.Scale"] = true
+Rules.schema.theme.optionalPaths["NetworkLineGraph.Download.Text"] = true
+Rules.schema.theme.optionalPaths["NetworkLineGraph.Upload.Text"] = true
+-- FillColor and FontColor are also hexadecimal colors.
+Rules.schema.theme.colorFields.FillColor = true
+for _, name in ipairs({ "Blue", "Cyan", "GridLine", "Muted", "Text", "Violet" }) do
+    Rules.schema.theme.optionalPaths["Colors." .. name] = true
 end
 
-Rules.theme = {
-    optional = optional,
-    validate = validateTheme
+Rules.config = {
+    validate = function(config)
+        local gpu = config.GPU
+        if gpu and gpu.Enabled ~= false and gpu.Driver and gpu.Driver ~= "nvidia" and gpu.Driver ~= "amd" then
+            return false, "Config.GPU.Driver: expected nvidia or amd"
+        end
+        return true
+    end,
 }
+
+Rules.theme = { validate = validateTheme }
 
 return Rules

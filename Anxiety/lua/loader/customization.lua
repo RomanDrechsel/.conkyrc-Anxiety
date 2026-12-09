@@ -1,7 +1,6 @@
 --- Defines optional paths and semantic validation.
 ---@class CustomizationRules
----@field optional table<string, boolean>|nil Optional paths.
----@field validate fun(object: table): boolean, string|nil Semantic validator.
+---@field validate fun(object: table, context: table|nil): boolean, string|nil Semantic validator.
 
 --- Describes the settings shared by theme and language loaders.
 ---@class CustomizationLoader
@@ -13,11 +12,13 @@
 ---@field customDirectory string Custom file directory.
 ---@field builtInDirectory string Built-in file directory.
 ---@field fallback string Built-in fallback name.
----@field load fun(self: CustomizationLoader, root: string, load_file: string|nil): table Load a customization.
+---@field load fun(self: CustomizationLoader, root: string, load_file: string|nil, context: table|nil): table Load a customization.
 
 --- Loads and validates schema-based customizations.
 ---@class Customization
 local Customization = {}
+local UNSET = {}
+Customization.UNSET = UNSET
 
 --- Recursively validates schema values.
 ---@param value any Value to process.
@@ -70,9 +71,12 @@ local function validate(value, schema, path, dateFormats)
         end
     elseif type(schema) == "table" then
         for key, field in pairs(schema) do
-            local ok, err = validate(rawget(value, key), field, path .. "." .. key, dateFormats)
-            if not ok then
-                return nil, err
+            local optionalKey = key:sub(-1) == "?"
+            local name = optionalKey and key:sub(1, -2) or key
+            local item = rawget(value, name)
+            if not optionalKey or item ~= nil then
+                local ok, err = validate(item, field, path .. "." .. name, dateFormats)
+                if not ok then return nil, err end
             end
         end
     end
@@ -94,7 +98,7 @@ end
 ---@return string|nil error
 ---@return integer|nil code
 function Customization.read(path, objectName)
-    local environment = {}
+    local environment = { UNSET = UNSET }
     if objectName == "Theme" then
         local themeHelpers = require("helpers.theme_helpers")
         environment.font = themeHelpers.font
@@ -125,6 +129,7 @@ end
 ---@param value T Value to copy.
 ---@return T copy
 local function deepCopy(value)
+    if value == UNSET then return nil end
     if type(value) ~= "table" then
         return value
     end
@@ -157,8 +162,11 @@ local function deepMerge(defaults, overrides, schema)
     local result = deepCopy(defaults)
 
     for key, value in pairs(overrides) do
-        if type(value) == "table" and type(result[key]) == "table" then
-            result[key] = deepMerge(result[key], value, type(schema) == "table" and schema[key] or nil)
+        local field = type(schema) == "table" and (schema[key] or schema[tostring(key) .. "?"]) or nil
+        if value == UNSET then
+            result[key] = nil
+        elseif type(value) == "table" and not (type(field) == "table" and field["$array"]) then
+            result[key] = deepMerge(type(result[key]) == "table" and result[key] or {}, value, field)
         else
             result[key] = deepCopy(value)
         end
@@ -167,12 +175,15 @@ local function deepMerge(defaults, overrides, schema)
     return result
 end
 
+Customization.validate = validate
+Customization.merge = deepMerge
+
 --- Selects, merges and validates a custom or built-in customization.
 ---@param loader CustomizationLoader Customization loader settings.
 ---@param root string Directory path.
 ---@param load_file string|nil Requested customization file name.
 ---@return table object
-function Customization.load(loader, root, load_file)
+function Customization.load(loader, root, load_file, context)
     local fallbackObject = nil
 
     --- Checks schema validity and applies semantic customization rules.
@@ -195,7 +206,7 @@ function Customization.load(loader, root, load_file)
 
         -- Apply semantic customization rules.
         if type(rules.validate) == "function" then
-            return rules.validate(object)
+            return rules.validate(object, context)
         end
         return true
     end

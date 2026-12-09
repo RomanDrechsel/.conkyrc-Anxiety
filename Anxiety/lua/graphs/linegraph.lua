@@ -2,10 +2,11 @@
 ---@class LineGraph
 ---@field Data table<string|number, number[]> Sample histories by series key.
 ---@field Lines table<string|number, table|number> Per-series style overrides or numeric scales.
+---@field CompleteSeriesStyles boolean|nil Use per-series styles without inheriting optional visual fields.
 ---@field Width number|nil Explicit graph width.
 ---@field Height number|nil Explicit graph height.
 ---@field Config table Merged graph configuration.
-LineGraph = { Data = {}, Lines = {}, Width = Config.LineGraph.Width, Height = Config.LineGraph.Height, Config = Config.LineGraph }
+LineGraph = { Data = {}, Lines = {}, Width = nil, Height = nil, Config = {} }
 LineGraph.__index = LineGraph
 
 --- Creates a history graph with independent configuration.
@@ -75,6 +76,7 @@ function LineGraph:Draw(cr, x, y, data)
     GraphStyle.grid(cr, x, y, width, height, self.Config)
 
     local series = {}
+    local baseGraph = self.Config.Graph or {}
     for _, key in ipairs(keys) do
         local history = self.Data[key]
         local line = self.Lines[key]
@@ -84,10 +86,10 @@ function LineGraph:Draw(cr, x, y, data)
             line = { Scale = line }
         end
 
-        local style = TableMerge(self.Config.Graph, line)
+        local style = self.CompleteSeriesStyles and type(line) == "table" and line or TableMerge(baseGraph, line)
 
         -- Use the graph scale if the line scale is missing or invalid.
-        local fallbackScale = GraphStyle.number(self.Config.Graph.Scale, 100)
+        local fallbackScale = GraphStyle.number(baseGraph.Scale, 100)
         if fallbackScale <= 0 or fallbackScale ~= fallbackScale or fallbackScale == math.huge then
             fallbackScale = 100
         end
@@ -97,7 +99,7 @@ function LineGraph:Draw(cr, x, y, data)
             scale = fallbackScale
         end
         local lw = Clamp(GraphStyle.number(style.LineWidth, 1), 0, math.min(width, height))
-        local dot = style.ShowLastPoint ~= false and self.Config.ShowLastPoint ~= false and lw > 0
+        local dot = (style.ShowLastPoint == true or (style.ShowLastPoint == nil and self.Config.ShowLastPoint == true)) and lw > 0
         local inset = math.min(math.min(width, height) / 2, math.max(lw / 2, dot and math.max(2, lw * 1.4) or 0))
         local left, right = x + inset, x + width - inset
         local top, bottom = y + inset, y + height - inset
@@ -115,7 +117,7 @@ function LineGraph:Draw(cr, x, y, data)
                 cairo_line_to(cr, p[1], p[2])
             end
             cairo_line_to(cr, points[#points][1], y + height); cairo_close_path(cr)
-            if self.Config.Gradient ~= false and style.Gradient ~= false then
+            if self.Config.Gradient == true and style.Gradient ~= false then
                 GraphStyle.gradient(cr, x, y, x, y + height, style.Background, nil, true)
             else
                 Draw:Color(cr, style.Background)

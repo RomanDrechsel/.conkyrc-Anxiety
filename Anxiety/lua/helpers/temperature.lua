@@ -22,7 +22,7 @@ Temperature = {
     Max = 100,
     Min = 0,
     Font = Config.Text.Info,
-    Colors = Config.Temperature.CPU
+    Colors = Config.Temperature and Config.Temperature.CPU
 
 }
 

@@ -85,10 +85,11 @@ function GPU_Nvidia:Display(cr, y)
 
     -- line graph
     if self.LineGraph and (utilization.Value ~= nil or memory.Percent ~= nil) then
-        y = self.LineGraph:Draw(cr, Config.MarginX, y, {
-            utilization = utilization.Value,
-            memory = memory.Percent,
-        })
+        local data = { utilization = utilization.Value, memory = memory.Percent }
+        for key in pairs(data) do
+            if not self.LineGraph.Lines[key] then data[key] = nil end
+        end
+        y = self.LineGraph:Draw(cr, Config.MarginX, y, data)
     end
 
     local centerOffset = conky_window.width * -0.1
@@ -200,11 +201,16 @@ function GPU_Nvidia:_configureGraph()
 
     local graph = Config.LineGraph and Config.LineGraph.Graph
     if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
-        self.LineGraph.Lines = {
-            ["utilization"] = TableMerge(graph, Config.GPU.LineGraph.Utilization),
-            ["memory"] = TableMerge(graph, Config.GPU.LineGraph.Memory),
-        }
+        local styles = Config.GPU.LineGraph or {}
+        local lines = {}
+        for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
+            if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
+        end
+        if next(lines) then
+            self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+            self.LineGraph.Lines = lines
+            self.LineGraph.CompleteSeriesStyles = true
+        end
     end
 end
 
@@ -320,3 +326,5 @@ function GPU_Nvidia:_readTemperatureDetails()
 end
 
 GPU_Nvidia = GPU_Nvidia:new()
+
+return GPU_Nvidia

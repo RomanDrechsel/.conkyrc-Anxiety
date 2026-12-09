@@ -27,13 +27,15 @@ function CPU:new()
     cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or cpu.CPUName
     cpu.CPUCount = tonumber(ReadCli("lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or cpu.CPUCount
 
-    if Config.PieGraph.Graph.Color then
+    if Config.PieGraph and Config.PieGraph.Graph and Config.PieGraph.Graph.Color then
         local configMainGraph = TableCopy(Config.PieGraph)
         configMainGraph.Graph.Radius = 30
         cpu.GraphMain = PieGraph:new(configMainGraph, 90, 170)
         cpu._configSmallGraph = TableCopy(Config.PieGraph)
         cpu._configSmallGraph.Graph.BarWidthPercent = 75
-        cpu._configSmallGraph.Graph.Label.FontSize = 12
+        if cpu._configSmallGraph.Graph.Label then
+            cpu._configSmallGraph.Graph.Label.FontSize = 12
+        end
         cpu._configSmallGraph.PaddingPercent = 20
 
         local temp = cpu:GetTemperature()
@@ -41,7 +43,8 @@ function CPU:new()
         cpu.MaxTemp = temp.Max or temp.Critical or cpu.MaxTemp
     end
 
-    if Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
+    if Config.LineGraph and Config.LineGraph.Graph and Config.LineGraph.Graph.LineColor
+        and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
         cpu.GraphLine = LineGraph:new(Config.LineGraph, nil, 70)
     end
 
@@ -76,12 +79,17 @@ function CPU:Display(cr, y)
         Draw:FillRect(cr, Config.MarginX, y, conky_window.width - (2 * Config.MarginX), height, "#00000060")
 
         -- Draw total CPU utilization
-        local util = self:Utilization(0)
+        local util = self:Utilization(0) or 0
         local temp = self:GetTemperature()
         self.MinTemp = temp.Min or self.MinTemp
         self.MaxTemp = temp.Max or temp.Critical or self.MaxTemp
 
-        self.GraphMain:Draw(cr, Config.MarginX, y, util, { util .. "%", Temperature:new(temp.Current, Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU) })
+        ---@type (string|Temperature)[]
+        local labels = { util .. "%" }
+        if Config.PieGraph.Graph.Label and Config.Temperature and Config.Temperature.CPU then
+            labels[#labels + 1] = Temperature:new(temp.Current, Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU)
+        end
+        self.GraphMain:Draw(cr, Config.MarginX, y, util, labels)
         self.GraphsSmall = self.GraphsSmall or {}
 
         if showCores then
@@ -104,9 +112,9 @@ function CPU:Display(cr, y)
 
         y = y + height + spacingY
 
-        if self.GraphLine then
-            y = self.GraphLine:Draw(cr, Config.MarginX, y, util)
-        end
+    end
+    if self.GraphLine then
+        y = self.GraphLine:Draw(cr, Config.MarginX, y, self:Utilization(0))
     end
 
     return y
@@ -129,7 +137,7 @@ function CPU:GetTemperature()
     }
 
     for _, profile in ipairs(profiles) do
-        local sensor = Sensors:Find(profile.Chip, profile.Label)
+        local sensor = Sensors and Sensors:Find(profile.Chip, profile.Label)
 
         if type(sensor) == "table" then
             local prefix = profile.Sensor
@@ -150,3 +158,5 @@ function CPU:GetTemperature()
 end
 
 CPU = CPU:new()
+
+return CPU

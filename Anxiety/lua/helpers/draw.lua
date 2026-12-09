@@ -252,26 +252,34 @@ end
 ---@param y number Vertical coordinate in pixels.
 ---@return number y
 function Draw:Header(cr, text, y)
+    if not Config.Header or not Config.Header.Text then return y end
     y = y + 3 * Config.Padding
     local left = Config.MarginX
     local right = conky_window.width - Config.MarginX
     cairo_save(cr)
 
     self:Font(cr, Config.Header.Text)
-    local x, bottom = self:Text(cr, tostring(text or ''), left + 9, y)
-    self:Color(cr, Config.Header.Line.Color)
-    cairo_new_path(cr)
-    cairo_rectangle(cr, left, bottom - 10, 3, 10)
-    cairo_fill(cr)
-    if x + 9 < right then
-        local p = cairo_pattern_create_linear(x + 9, 0, right, 0)
-        cairo_pattern_add_color_stop_rgba(p, 0, 0.33, 0.90, 1, 0.65)
-        cairo_pattern_add_color_stop_rgba(p, 1, 0.33, 0.90, 1, 0.06)
-        cairo_set_source(cr, p)
-        cairo_pattern_destroy(p)
+    local line = Config.Header.Line
+    local showLine = line and line.Color and line.Width and line.Width > 0
+    local x, bottom = self:Text(cr, tostring(text or ''), left + (showLine and 9 or 0), y)
+    if showLine then
+        self:Color(cr, line.Color)
         cairo_new_path(cr)
-        cairo_rectangle(cr, x + 9, bottom - Config.Header.Line.Width, right - x - 9, Config.Header.Line.Width)
+        cairo_rectangle(cr, left, bottom - 10, 3, 10)
         cairo_fill(cr)
+        if x + 9 < right then
+            local p = cairo_pattern_create_linear(x + 9, 0, right, 0)
+            local r, g, b, a = SplitHexColor(line.Color)
+            if r and g and b and a then
+                cairo_pattern_add_color_stop_rgba(p, 0, r, g, b, a * 0.65)
+                cairo_pattern_add_color_stop_rgba(p, 1, r, g, b, a * 0.06)
+                cairo_set_source(cr, p)
+                cairo_pattern_destroy(p)
+                cairo_new_path(cr)
+                cairo_rectangle(cr, x + 9, bottom - line.Width, right - x - 9, line.Width)
+                cairo_fill(cr)
+            end
+        end
     end
     cairo_restore(cr)
     return bottom + Config.Padding
