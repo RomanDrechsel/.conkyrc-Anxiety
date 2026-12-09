@@ -2,7 +2,7 @@
 ---@class DiskUsage
 ---@field size number Total bytes.
 ---@field used number Used bytes.
----@field percent number Usage percentage.
+---@field percentStr string Usage percentage.
 
 --- Tracks configured filesystem usage and renders storage bars.
 ---@class Disk
@@ -43,11 +43,11 @@ function Disk:Display(cr, y)
                         table.insert(self.Graphs, BarGraph:new(Config.BarGraph))
                     end
 
-                    self.Graphs[i]:Draw(cr, bar_x, y + 6, self._df[part]["percent"])
+                    self.Graphs[i]:Draw(cr, bar_x, y + 6, self._df[part]["percentStr"])
 
                     Draw:Font(cr, Config.Text.Label)
-                    y = select(2, Draw:LeftText(cr, part, y)) + Config.Padding
-                    y = Draw:Row(cr, y, usage, Config.Text.Info, nil, nil, self._df[part]["percent"] .. "%", nil)
+                    y = select(2, Draw:LeftText(cr, tostring(part), y)) + Config.Padding
+                    y = Draw:Row(cr, y, usage, Config.Text.Info, nil, nil, self._df[part]["percentStr"], nil)
                     i = i + 1
                 end
             end
@@ -61,7 +61,7 @@ end
 ---@return string text
 function Disk:Temp()
     if Sensors and Sensors.Json then
-        local curr = Sensors.FindNumber(nil, "nvme-pci-", "Composite", "temp1_input");
+        local curr = Sensors:FindNumber(nil, "nvme-pci-", "Composite", "temp1_input");
         if curr then
             return FloatToNumber(curr) .. "°C"
         end
@@ -106,8 +106,8 @@ function Disk:Update()
             for _, line in ipairs(lines) do
                 local _, size, used, _, _, mount = line:match("(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)")
                 if InArray(Config.Partitions, mount) then
-                    local percent = tonumber(string.format("%.2f", used / size * 100))
-                    self._df[mount] = { size = FloatToNumber(size) * 1024, used = FloatToNumber(used) * 1024, percent = percent }
+                    local percent = string.format("%.2f", used / size * 100)
+                    self._df[mount] = { size = FloatToNumber(size) * 1024, used = FloatToNumber(used) * 1024, percentStr = percent }
                 end
             end
         end

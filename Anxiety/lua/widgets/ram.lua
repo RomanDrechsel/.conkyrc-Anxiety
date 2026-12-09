@@ -1,9 +1,9 @@
 --- Displays physical memory and swap usage.
 ---@class RAM
----@field MemTotal number Total RAM bytes.
----@field MemUsed number Used RAM bytes.
----@field SwapTotal number Total swap bytes.
----@field SwapUsed number Used swap bytes.
+---@field MemTotal number|nil Total RAM bytes.
+---@field MemUsed number|nil Used RAM bytes.
+---@field SwapTotal number|nil Total swap bytes.
+---@field SwapUsed number|nil Used swap bytes.
 ---@field GraphLine LineGraph|nil RAM utilization history.
 RAM = { MemTotal = -1, MemUsed = -1, SwapTotal = -1, SwapUsed = -1 }
 
@@ -86,7 +86,7 @@ end
 --- Formats the RAM usage percentage or an empty string.
 ---@return string text
 function RAM:Percentage()
-    if self.MemTotal > 0 and self.MemUsed >= 0 then
+    if self.MemTotal and self.MemTotal > 0 and self.MemUsed and self.MemUsed >= 0 then
         return string.format("%.2f", self.MemUsed / self.MemTotal * 100) .. "%"
     end
     return ""

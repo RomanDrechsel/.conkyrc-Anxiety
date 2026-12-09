@@ -10,13 +10,13 @@ function Clock:Display(cr, y)
     os.setlocale(Locale.Locale, "all")
     if Config.Clock then
         Draw:Font(cr, Config.Clock)
-        _, y = Draw:CenterText(cr, os.date(Locale.Clock), y)
+        _, y = Draw:CenterText(cr, tostring(os.date(Locale.Clock)), y)
     end
 
     if Config.Date then
         Draw:Font(cr, Config.Date)
         y = y + 8
-        _, y = Draw:CenterText(cr, os.date(Locale.Date), y)
+        _, y = Draw:CenterText(cr, tostring(os.date(Locale.Date)), y)
     end
 
     return y

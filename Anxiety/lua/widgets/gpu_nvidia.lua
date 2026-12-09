@@ -94,8 +94,8 @@ function GPU_Nvidia:Display(cr, y)
     local centerOffset = conky_window.width * -0.1
     --- Draws a label, temperature and measurement, advancing the enclosing Y position.
     ---@param label string|nil Text to display.
-    ---@param temperature string|nil Text to display.
-    ---@param measurement string|nil Text to display.
+    ---@param temperature string Text to display.
+    ---@param measurement string Text to display.
     ---@param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
         Draw:Font(cr, Config.Text.Label)
@@ -293,7 +293,7 @@ function GPU_Nvidia:_readTemperatureDetails()
 
     -- Estimate absolute thresholds if only relative
     -- temperature limits are available.
-    local reference = hotspot or self._data.GPU_Temperature
+    local reference = hotspot or self._data.TemperatureCurrent
 
     if reference and TLimit then
         local base = reference + TLimit

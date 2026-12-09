@@ -46,7 +46,7 @@
 ---@field DriverVersion string|nil Driver version or kernel release.
 ---@field CardName string|nil Graphics card name.
 ---@field LineGraph LineGraph|nil Utilization history.
----@field private _timerEveryMin Timer Device discovery timer.
+---@field private _timerEveryMin Timer|nil Device discovery timer.
 ---@field private _data GPU_AMD_Data Cached hardware readings.
 GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil, _timerEveryMin = nil }
 GPU_AMD.__index = GPU_AMD
@@ -194,8 +194,8 @@ function GPU_AMD:Display(cr, y)
 
     --- Draws a label, temperature and measurement, advancing the enclosing Y position.
     ---@param label string|nil Text to display.
-    ---@param temperature string|nil Text to display.
-    ---@param measurement string|nil Text to display.
+    ---@param temperature string Text to display.
+    ---@param measurement string Text to display.
     ---@param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
         Draw:Font(cr, Config.Text.Label)

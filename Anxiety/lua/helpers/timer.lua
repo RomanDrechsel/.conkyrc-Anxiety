@@ -2,7 +2,7 @@
 ---@class Timer
 ---@field Interval number Interval in seconds.
 ---@field LastRun integer|nil Unix timestamp of the last trigger.
-Timer = { Interval = nil, LastRun = nil }
+Timer = { Interval = -1, LastRun = nil }
 Timer.__index = Timer
 
 --- Creates an interval timer with an optional immediate first trigger.
