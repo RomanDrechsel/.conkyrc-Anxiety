@@ -258,6 +258,7 @@ Rules.schema = {
             NetworkLineGraph = true, ["NetworkLineGraph.Download"] = true,
             ["NetworkLineGraph.Upload"] = true,
             Temperature = true, ["Temperature.CPU"] = true, ["Temperature.GPU"] = true,
+            ["Temperature.Disk"] = true,
             Colors = true,
         },
         -- A '?' on a type or field name permits nil.
@@ -279,6 +280,10 @@ Rules.schema.config = {
         ["Network.DownloadMaxBytesPerSecond"] = true,
         ["Network.UploadMaxBytesPerSecond"] = true,
         ["GPU.Driver"] = true,
+        ["Disk.ShowTemperature"] = true, ["Disk.ShowModel"] = true,
+        ["Disk.ShowType"] = true, ["Disk.UsageUpdateInterval"] = true,
+        ["Disk.TemperatureUpdateInterval"] = true, ["Disk.DeviceUpdateInterval"] = true,
+        ["Disk.FallbackMaxHDD"] = true, ["Disk.FallbackMaxSSD"] = true,
     },
     overrides = { AMDGPUAddress = "string?", ["GPU.VideoCardName"] = "string?" },
 }
@@ -324,6 +329,23 @@ Rules.config = {
         local gpu = config.GPU
         if gpu and gpu.Enabled ~= false and gpu.Driver and gpu.Driver ~= "nvidia" and gpu.Driver ~= "amd" then
             return false, "Config.GPU.Driver: expected nvidia or amd"
+        end
+        local disk = config.Disk
+        if disk then
+            for _, key in ipairs({ "UsageUpdateInterval", "TemperatureUpdateInterval", "DeviceUpdateInterval" }) do
+                local value = disk[key]
+                if value ~= nil and (type(value) ~= "number" or value ~= value
+                        or value == math.huge or value < 1 or value % 1 ~= 0) then
+                    return false, "Config.Disk." .. key .. ": expected a positive integer in seconds"
+                end
+            end
+            for _, key in ipairs({ "FallbackMaxHDD", "FallbackMaxSSD" }) do
+                local value = disk[key]
+                if value ~= nil and (type(value) ~= "number" or value ~= value
+                        or value == math.huge or value <= 0) then
+                    return false, "Config.Disk." .. key .. ": expected a positive finite Celsius temperature"
+                end
+            end
         end
         return true
     end,

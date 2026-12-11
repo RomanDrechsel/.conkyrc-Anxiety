@@ -1,5 +1,16 @@
 --- Built-in default user configuration.
 
+---@class DiskConfig
+---@field Enabled? boolean
+---@field ShowTemperature? boolean
+---@field ShowModel? boolean
+---@field ShowType? boolean
+---@field UsageUpdateInterval? number
+---@field TemperatureUpdateInterval? number
+---@field DeviceUpdateInterval? number
+---@field FallbackMaxHDD? number
+---@field FallbackMaxSSD? number
+
 ---@class DefaultConfig
 ---@field LogPrefix string
 ---@field Language string
@@ -8,7 +19,7 @@
 ---@field System { Enabled: boolean }
 ---@field CPU { Enabled: boolean }
 ---@field RAM { Enabled: boolean }
----@field Disk { Enabled: boolean }
+---@field Disk DiskConfig
 ---@field Processes { Enabled: boolean }
 ---@field Partitions string[]
 ---@field Network { Enabled: boolean, Interface: string, DownloadMaxBytesPerSecond: number, UploadMaxBytesPerSecond: number }
@@ -24,7 +35,18 @@ return {
     System = { Enabled = true },
     CPU = { Enabled = true },
     RAM = { Enabled = true },
-    Disk = { Enabled = true },
+    Disk = {
+        Enabled = true,
+        ShowTemperature = true,
+        ShowModel = true,
+        ShowType = true,
+        UsageUpdateInterval = 5,
+        TemperatureUpdateInterval = 30,
+        DeviceUpdateInterval = 60,
+        -- Display references only when the drive reports no upper limit.
+        FallbackMaxHDD = 55,
+        FallbackMaxSSD = 70,
+    },
     Processes = { Enabled = true },
     Partitions = { "/" },
     Network = {

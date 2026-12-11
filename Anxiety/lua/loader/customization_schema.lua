@@ -9,7 +9,15 @@ return {
             ["Enabled"] = "boolean?",
         },
         ["Disk"] = {
+            ["DeviceUpdateInterval"] = "number?",
             ["Enabled"] = "boolean?",
+            ["FallbackMaxHDD"] = "number?",
+            ["FallbackMaxSSD"] = "number?",
+            ["ShowModel"] = "boolean?",
+            ["ShowTemperature"] = "boolean?",
+            ["ShowType"] = "boolean?",
+            ["TemperatureUpdateInterval"] = "number?",
+            ["UsageUpdateInterval"] = "number?",
         },
         ["GPU"] = {
             ["Driver"] = "string?",
@@ -253,6 +261,17 @@ return {
         },
         ["Temperature?"] = {
             ["CPU?"] = {
+                ["Colors"] = {
+                    ["$array"] = {
+                        ["Color"] = "color",
+                        ["Max"] = "number?",
+                        ["Min"] = "number?",
+                    },
+                },
+                ["DefaultColor"] = "color",
+                ["InvalidColor"] = "color",
+            },
+            ["Disk?"] = {
                 ["Colors"] = {
                     ["$array"] = {
                         ["Color"] = "color",

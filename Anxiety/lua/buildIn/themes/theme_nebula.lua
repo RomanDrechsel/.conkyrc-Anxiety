@@ -160,6 +160,30 @@ Theme = {
     },
 
     Temperature = {
+        Disk = {
+            DefaultColor = colors.Text,
+            InvalidColor = "FFFF3957",
+            Colors = {
+                {
+                     Max = 0.70,
+                     Color = colors.Text
+                    },
+                {
+                    Min = 0.70,
+                    Max = 0.85,
+                    Color = "#FFE08A"
+                },
+                {
+                    Min = 0.85,
+                    Max = 0.95,
+                    Color = "#FFAC55"
+                },
+                {
+                    Min = 0.95,
+                    Color = "#FF647C"
+                 },
+            },
+        },
         CPU = {
             DefaultColor = colors.Muted,
             InvalidColor = "FFFF3957",

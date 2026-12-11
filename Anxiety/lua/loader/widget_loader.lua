@@ -52,8 +52,7 @@ function WidgetLoader:Load(definitions, config)
             end
             local module = definition.Module
             if definition.Modules then
-                module = assert(definition.Modules[settings and settings.Driver or "nvidia"],
-                    "Unsupported GPU driver")
+                module = assert(definition.Modules[settings and settings.Driver or "nvidia"],"Unsupported GPU driver")
             end
             local instance = require(module)
             assert(type(instance) == "table", module .. " must return a widget table")
