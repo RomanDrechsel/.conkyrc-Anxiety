@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Lua validation schemas and LuaLS types from Lua-defined rules."""
+"""Generate Lua validation schemas from Lua-defined rules."""
 
 import argparse
 import json
@@ -17,7 +17,6 @@ VENDOR_DIRECTORY = LUA_DIRECTORY / "vendor"
 LUNAJSON_DIRECTORY = VENDOR_DIRECTORY / "lunajson" / "src"
 SCHEMA = LUA_DIRECTORY / "loader" / "customization_schema.lua"
 RULES = LUA_DIRECTORY / "loader" / "customization_rules.lua"
-DEFINITIONS = ROOT / "definitions" / "customization.d.lua"
 
 
 def lua_environment():
@@ -352,110 +351,13 @@ def lua_table(fields, depth=0):
     return "\n".join(lines)
 
 
-def schema_fields(schema):
-    """Return real field names, schemas and optionality without schema markers."""
-    result = {}
-    for key, field in sorted(schema.items()):
-        name = key.removesuffix("?")
-        optional = key.endswith("?") or isinstance(field, str) and field.endswith("?")
-        if name in result:
-            raise ValueError(f"Duplicate schema field: {name}")
-        result[name] = (field, optional)
-    return result
-
-
-def merge_runtime_schema(config, theme, config_may_be_absent=False,
-                         theme_may_be_absent=False):
-    """Describe Config after ThemeLoader:apply overlays theme fields.
-
-    Shared objects can contain only configuration fields when their theme
-    section is removed. Conversely, a theme can create an optional config
-    object. Keep these cases conservative rather than declaring missing
-    fields mandatory.
-    """
-    config_fields = schema_fields(config)
-    theme_fields = schema_fields(theme)
-    fields = {
-        name: (field, optional or config_may_be_absent)
-        for name, (field, optional) in config_fields.items()
-    }
-    for name, (style, optional) in theme_fields.items():
-        optional = optional or theme_may_be_absent
-        if name in config_fields:
-            original, original_optional = config_fields[name]
-            original_optional = original_optional or config_may_be_absent
-            if (isinstance(original, dict) and isinstance(style, dict)
-                    and "$array" not in original and "$array" not in style):
-                original_fields = schema_fields(original)
-                remaining = original_fields.keys() - schema_fields(style).keys()
-                style = merge_runtime_schema(original, style, original_optional, optional)
-                # A required config-only field keeps the shared table alive
-                # even if its entire theme section is explicitly removed.
-                if any(not original_fields[key][1] for key in remaining):
-                    optional = optional and original_optional
-        fields[name] = (style, optional)
-    return {name + ("?" if optional else ""): field
-            for name, (field, optional) in fields.items()}
-
-
-def render_luals(schema):
-    """Render standalone LuaLS classes; never execute generated metadata."""
-    classes = {}
-    names = {}
-
-    def class_name(root, path):
-        # Preserve readable identifiers and encode unusual field names.
-        parts = [part if IDENTIFIER.fullmatch(part) else "Key_" + part.encode("utf-8").hex()
-                 for part in path]
-        return "_".join([root, *parts])
-
-    def type_name(field, root, path):
-        if isinstance(field, str):
-            base = field.removesuffix("?")
-            if base not in {"string", "number", "boolean", "color", "table"}:
-                raise ValueError(f"Unsupported LuaLS type: {field}")
-            return "string" if base == "color" else base
-        if not isinstance(field, dict):
-            raise ValueError(f"Invalid LuaLS schema at {'.'.join(path)}")
-        if "$array" in field:
-            item = field["$array"]
-            item_type = type_name(item, root, path + ("Item",))
-            if isinstance(item, str) and item.endswith("?"):
-                item_type = f"({item_type}|nil)"
-            return item_type + "[]"
-        name = class_name(root, path)
-        if name in names and names[name] != (root, path):
-            raise ValueError(f"Duplicate LuaLS class name: {name}")
-        names[name] = (root, path)
-        rows = [f"---@class {name}"]
-        for key, (child, optional) in schema_fields(field).items():
-            child_type = type_name(child, root, path + (key,))
-            # Quoted index syntax supports keys that are not Lua identifiers.
-            label = key if IDENTIFIER.fullmatch(key) else "[" + json.dumps(key, ensure_ascii=False) + "]"
-            rows.append(f"---@field {label}{'?' if optional else ''} {child_type}")
-        classes[name] = "\n".join(rows)
-        return name
-
-    roots = {
-        "AnxietyUserConfig": schema["config"],
-        "AnxietyTheme": schema["theme"],
-        "AnxietyLocale": schema["language"],
-        "AnxietyConfig": merge_runtime_schema(schema["config"], schema["theme"]),
-    }
-    for root, fields in roots.items():
-        type_name(fields, root, ())
-    return ("---@meta\n-- Generated by python/generate_customization_schema.py.\n"
-            "-- LuaLS only. Do not require this file at runtime.\n\n"
-            + "\n\n".join(classes[name] for name in sorted(classes)) + "\n")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lua", help="Lua 5.3+ executable used at generation time")
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Check whether the tracked schema and LuaLS definitions are current",
+        help="Check whether the tracked schema is current",
     )
     args = parser.parse_args()
     executable = args.lua or next(
@@ -490,7 +392,7 @@ def main():
             + lua_table(schema)
             + "\n"
         )
-        outputs = {SCHEMA: output, DEFINITIONS: render_luals(schema)}
+        outputs = {SCHEMA: output}
         if args.check:
             outdated = [str(path.relative_to(ROOT)) for path, content in outputs.items()
                         if not path.is_file() or path.read_text(encoding="utf-8") != content]

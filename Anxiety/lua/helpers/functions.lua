@@ -1,7 +1,7 @@
 --- Writes a prefixed diagnostic message.
 ---@param str any Value to log.
 function Log(str)
-    print(((Config and Config.LogPrefix) or "") .. VarDump(str))
+    print(((Config and Config.LogPrefix) or "") .. VarDump(str, false))
 end
 
 --- Converts a value to text and removes surrounding whitespace.
@@ -158,12 +158,28 @@ end
 --- Converts a numeric value and rounds it using floor(value + 0.5).
 ---@param number number|string|nil Numeric input.
 ---@return number|nil rounded
-function FloatToNumber(number)
+function FloatToNumber(number) -- TODO: replace with Round()
     number = tonumber(number)
     if number then
         return math.floor(number + 0.5)
     end
     return nil
+end
+
+--- Round a number to a specified number of decimal places.
+--- @param number number|string|nil Number to round.
+--- @param decimals number|string|nil Number of decimal places to round to. Defaults to 0.
+--- @return number|nil rounded
+function Round(number, decimals)
+    number = tonumber(number)
+    decimals = tonumber(decimals) or 0
+
+    if not number then
+        return nil
+    end
+
+    local mult = 10^(decimals or 0)
+    return math.floor(tonumber(number) * mult + 0.5) / mult
 end
 
 --- Recursively copies a table and its nested tables.
@@ -282,22 +298,31 @@ end
 
 --- Converts a value into a diagnostic string recursively.
 ---@param o any Value to process.
----@return string text
-function VarDump(o)
+---@param print_output boolean|nil if nil or true, prints the string to console. Else returns the string.
+---@return string|nil text
+function VarDump(o, print_output)
+    local text = ""
     if type(o) == 'table' then
-        local s = '{ '
+        text = '{ '
         for k, v in pairs(o) do
             local key = k
             if type(key) ~= 'number' then
                 key = '"' .. tostring(key) .. '"'
             end
-            s = s .. '[' .. key .. '] = ' .. VarDump(v) .. ','
+            text = text .. '[' .. key .. '] = ' .. VarDump(v, false) .. ','
         end
 
-        return s .. '} '
+        text = text .. '} '
     else
-        return tostring(o)
+        text = tostring(o)
     end
+
+    if print_output == nil or print_output == true then
+        print(text)
+        return
+    end
+
+    return text
 end
 
 --- Recursively copies defaults and applies table overrides.

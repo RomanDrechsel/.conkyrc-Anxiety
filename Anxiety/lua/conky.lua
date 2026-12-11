@@ -36,18 +36,15 @@ local root = pwd .. "../"
 local ConfigLoader = require("loader.config_loader")
 local configLoader = ConfigLoader:new(pwd .. "buildIn/", pwd .. "../customizable/")
 configLoader.Debug = false
----@type AnxietyConfig
-Config = configLoader:load() --[[@as AnxietyConfig]]
+Config = configLoader:load()
 
 -- load theme and merge with config
 local themeLoader = require("loader.theme_loader")
----@type AnxietyTheme
-Theme = themeLoader:load(root, Config.Theme, Config) --[[@as AnxietyTheme]]
+Theme = themeLoader:load(root, Config.Theme, Config)
 themeLoader:apply(Config, Theme)
 
 -- load locale
----@type AnxietyLocale
-Locale = require("loader.language_loader"):load(root, Config.Language) --[[@as AnxietyLocale]]
+Locale = require("loader.language_loader"):load(root, Config.Language)
 
 Log("Using localization: '" .. Config.Language .. "'")
 Log("Using theme: '" .. Config.Theme .. "'")

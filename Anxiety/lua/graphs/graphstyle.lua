@@ -80,10 +80,10 @@ end
 ---@param x number Horizontal coordinate in pixels.
 ---@param y number Vertical coordinate in pixels.
 ---@param width number Dimension in pixels.
----@param hheight number Dimension in pixels.
+---@param height number Dimension in pixels.
 ---@param graph_config table Configuration table.
-function GraphStyle.frame(cr, x, y, width, hheight, graph_config)
-    GraphStyle.rounded(cr, x, y, width, hheight, GraphStyle.number(graph_config.Radius, 5))
+function GraphStyle.frame(cr, x, y, width, height, graph_config)
+    GraphStyle.rounded(cr, x, y, width, height, GraphStyle.number(graph_config.Radius, 5))
     if graph_config.Background then
         Draw:Color(cr, graph_config.Background)
         cairo_fill_preserve(cr)
@@ -140,14 +140,14 @@ end
 ---@param line_color string|nil Hexadecimal color of the graph line
 ---@param config table|nil Configuration of the dot
 function GraphStyle.dot(cr, x, y, line_thickness, line_color, config)
-    if not config or config.Enabled ~= true then
+    if not config or not config.Enabled then
         return
     end
 
     local radius = tonumber(config.Radius) or 0
 
     if radius <= 0 then
-        radius = line_thickness * 0.75
+        radius = line_thickness * 0.55
     end
 
     if radius <= 0 then

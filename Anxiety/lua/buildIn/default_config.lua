@@ -1,5 +1,21 @@
 --- Built-in default user configuration.
 
+---@class DefaultConfig
+---@field LogPrefix string
+---@field Language string
+---@field Theme string
+---@field Clock { Enabled: boolean }
+---@field System { Enabled: boolean }
+---@field CPU { Enabled: boolean }
+---@field RAM { Enabled: boolean }
+---@field Disk { Enabled: boolean }
+---@field Processes { Enabled: boolean }
+---@field Partitions string[]
+---@field Network { Enabled: boolean, Interface: string, DownloadMaxBytesPerSecond: number, UploadMaxBytesPerSecond: number }
+---@field AMDGPUAddress string|nil
+---@field TemperatureUnit string
+---@field TemperatureDecimals number
+---@field GPU { Enabled: boolean, Driver: string, VideoCardName: string|nil}
 return {
     LogPrefix = "[Anxiety] ",
     Language = "en",

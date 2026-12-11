@@ -18,8 +18,8 @@
 ---@field CurrentPing number|nil Latency in milliseconds or a negative sentinel.
 ---@field Graph LineGraph|nil Network transfer history.
 ---@field private _lastInet number|nil Last successful connection timestamp.
----@field private _timerIP Timer IP refresh timer.
----@field private _timerPing Timer Latency refresh timer.
+---@field private _timerIP Timer|nil IP refresh timer.
+---@field private _timerPing Timer|nil Latency refresh timer.
 ---@field private _json NetworkTraffic|nil Latest traffic statistics.
 ---@field private _lastTraffic NetworkCounterSample|nil Previous counter sample.
 NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil, _timerIP = nil, _timerPing = nil, _json = nil, Graph = nil }

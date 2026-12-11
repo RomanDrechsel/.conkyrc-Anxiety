@@ -30,5 +30,17 @@
         "unused": "Any",
         "codestyle": "Any",
         "conventions": "Any"
+    },
+    "diagnostics.neededFileStatus": {
+        "undefined-global": "Any",
+        "undefined-field": "Any",
+        "param-type-mismatch": "Any",
+        "assign-type-mismatch": "Any",
+        "return-type-mismatch": "Any",
+        "cast-type-mismatch": "Any",
+        "missing-fields": "Any",
+        "need-check-nil": "Any",
+        "unused-local": "Any",
+        "lowercase-global": "None!"
     }
 }

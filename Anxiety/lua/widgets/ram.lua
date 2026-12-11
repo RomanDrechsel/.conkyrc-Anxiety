@@ -1,9 +1,9 @@
 --- Displays physical memory and swap usage.
 ---@class RAM
----@field MemTotal number Total RAM bytes.
----@field MemUsed number Used RAM bytes.
----@field SwapTotal number Total swap bytes.
----@field SwapUsed number Used swap bytes.
+---@field MemTotal number|nil Total RAM bytes.
+---@field MemUsed number|nil Used RAM bytes.
+---@field SwapTotal number|nil Total swap bytes.
+---@field SwapUsed number|nil Used swap bytes.
 ---@field GraphLine LineGraph|nil RAM utilization history.
 RAM = { MemTotal = -1, MemUsed = -1, SwapTotal = -1, SwapUsed = -1 }
 
@@ -45,7 +45,7 @@ end
 ---@return number y
 function RAM:Display(cr, y)
     y = Draw:Header(cr, Locale.RAM, y)
-    if self.GraphLine then
+    if self.GraphLine and self.MemUsed and self.MemTotal and self.MemTotal > 0 then
         y = self.GraphLine:Draw(cr, Config.MarginX, y, self.MemUsed / self.MemTotal * 100)
     end
 
@@ -67,10 +67,10 @@ end
 function RAM:Usage()
     local used = nil
     local size = nil
-    if self.MemUsed > 0 then
+    if self.MemUsed and self.MemUsed > 0 then
         used = FormatBytes(self.MemUsed)
     end
-    if used and self.MemTotal > 0 then
+    if used and self.MemTotal and self.MemTotal > 0 then
         size = FormatBytes(self.MemTotal)
     end
 
@@ -87,7 +87,7 @@ end
 --- Formats the RAM usage percentage or an empty string.
 ---@return string text
 function RAM:Percentage()
-    if self.MemTotal > 0 and self.MemUsed >= 0 then
+    if self.MemTotal and self.MemTotal > 0 and self.MemUsed and self.MemUsed >= 0 then
         return string.format("%.2f", self.MemUsed / self.MemTotal * 100) .. "%"
     end
     return ""
@@ -98,10 +98,10 @@ end
 function RAM:UsageSwap()
     local used = nil
     local size = nil
-    if self.SwapTotal > 0 then
+    if self.SwapTotal and self.SwapTotal > 0 then
         size = FormatBytes(self.SwapTotal)
     end
-    if size and self.SwapUsed > 0 then
+    if size and self.SwapUsed and self.SwapUsed > 0 then
         used = FormatBytes(self.SwapUsed)
     end
 
@@ -118,7 +118,7 @@ end
 --- Formats the swap usage percentage or an empty string.
 ---@return string text
 function RAM:PercentageSwap()
-    if self.SwapTotal > 0 and self.SwapUsed >= 0 then
+    if self.SwapTotal and self.SwapTotal > 0 and self.SwapUsed and self.SwapUsed >= 0 then
         return string.format("%.2f", self.SwapUsed / self.SwapTotal * 100) .. "%"
     end
     return ""

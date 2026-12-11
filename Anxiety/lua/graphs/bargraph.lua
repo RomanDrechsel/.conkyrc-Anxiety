@@ -50,16 +50,16 @@ function BarGraph:Draw(cr, x, y, data)
         cairo_fill(cr)
     end
 
-    --WIP: add dot
-    --[[if graph.Dot and graph.Dot.Enabled then
-        GraphStyle.dot(cr, x + fill, y + height / 2, height, graph.Color, graph.Dot)
-    end]]
-
     GraphStyle.grid(cr, x, y, width, height, self.Config)
     cairo_restore(cr)
     cairo_save(cr)
     GraphStyle.border(cr, x, y, width, height, self.Config)
     cairo_restore(cr)
+
+    --TODO: add dot
+    --[[if graph.Dot and graph.Dot.Enabled then
+        GraphStyle.dot(cr, x + fill, y + height / 2, height, graph.Color, graph.Dot)
+    end]]
 
     return y + height
 end

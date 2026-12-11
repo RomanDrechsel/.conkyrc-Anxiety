@@ -25,7 +25,9 @@ end
 ---@param y number Vertical coordinate in pixels.
 ---@return number y
 function Disk:Display(cr, y)
-    if not Config.Partitions or #Config.Partitions == 0 then return y end
+    if not Config.Partitions or #Config.Partitions == 0 then
+        return y
+    end
     y = Draw:Header(cr, Locale.Disk, y)
 
     if Config.Partitions then
@@ -36,7 +38,7 @@ function Disk:Display(cr, y)
         local i = 1
         Draw:Font(cr, Config.Text.Label)
         local bar_x = TextWidth(cr, Config.Partitions) + Config.MarginX + 15
-        for _, part in ipairs(Config.Partitions) do
+        for _, part in ipairs(Config.Partitions --[=[@as string[]]=]) do
             if self._df and self._df[part] then
                 local usage = self:Usage(self._df[part]["used"], self._df[part]["size"])
                 if usage and usage ~= "" then
@@ -44,11 +46,12 @@ function Disk:Display(cr, y)
                         if self.Graphs[i] == nil then
                             self.Graphs[i] = BarGraph:new(Config.BarGraph)
                         end
-                        self.Graphs[i]:Draw(cr, bar_x, y + 6, self._df[part]["percentStr"])
+                        self.Graphs[i]:Draw(cr, bar_x, y + 6, self._df[part]["percent"])
                     end
 
                     Draw:Font(cr, Config.Text.Label)
                     y = select(2, Draw:LeftText(cr, part, y)) + Config.Padding
+                    --TODO: add temperature
                     y = Draw:Row(cr, y, usage, Config.Text.Info, nil, nil, self._df[part]["percentStr"], nil)
                     i = i + 1
                 end
@@ -61,6 +64,7 @@ end
 
 --- Returns the formatted NVMe temperature or an empty string.
 ---@return string text
+--- TODO: return Temperature Object with max and current temperature
 function Disk:Temp()
     if Sensors and Sensors.Json then
         local curr = Sensors:FindNumber(nil, "nvme-pci-", "Composite", "temp1_input");
@@ -108,8 +112,9 @@ function Disk:Update()
             for _, line in ipairs(lines) do
                 local _, size, used, _, _, mount = line:match("(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)%s+(%S+)")
                 if InArray(Config.Partitions, mount) then
-                    local percent = string.format("%.2f%%", used / size * 100) or Locale.NA
-                    self._df[mount] = { size = FloatToNumber(size) * 1024, used = FloatToNumber(used) * 1024, percentStr = percent }
+                    local percent = Round(used / size * 100,2) or Locale.NA
+                    local percentStr = string.format("%.2f%%", percent) or Locale.NA
+                    self._df[mount] = { size = FloatToNumber(size) * 1024, used = FloatToNumber(used) * 1024, percent = percent, percentStr = percentStr }
                 end
             end
         end
