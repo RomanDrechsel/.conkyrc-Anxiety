@@ -29,7 +29,6 @@ function CPU:new()
 
     if Config.PieGraph and Config.PieGraph.Graph and Config.PieGraph.Graph.Color then
         local configMainGraph = TableCopy(Config.PieGraph)
-        configMainGraph.Graph.Radius = 30
         cpu.GraphMain = PieGraph:new(configMainGraph, 90, 170)
         cpu._configSmallGraph = TableCopy(Config.PieGraph)
         cpu._configSmallGraph.Graph.BarWidthPercent = 75

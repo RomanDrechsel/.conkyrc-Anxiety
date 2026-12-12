@@ -1,5 +1,121 @@
 --- Built-in Nebula theme styles and temperature color profiles.
 
+--- Defines the built-in Nebula theme's configuration structure.
+---@class DefaultTheme
+---@field WindowBackgroundImage? string Optional background image path.
+---@field WindowBackgroundColor? string Window background color.
+---@field WindowBorder? WindowBorder Optional window border edges.
+---@field MarginX number Horizontal window margin.
+---@field MarginY number Vertical window margin.
+---@field Padding number Spacing between elements.
+---@field Clock FontStyle Clock font style.
+---@field Date FontStyle Date font style.
+---@field Header { Text: FontStyle, Line: { Color: string, Width: number } } Section header style.
+---@field Text { Label: FontStyle, Info: FontStyle, Special: FontStyle, Large: FontStyle } General text styles.
+---@field Colors { Cyan: string, Blue: string, Violet: string, Text: string, Muted: string, GridLine: string } Shared palette.
+---@field LineGraph LineGraphTheme Line graph defaults.
+---@field PieGraph PieGraphTheme Pie graph defaults.
+---@field BarGraph BarGraphTheme Bar graph defaults.
+---@field GPU GPUTheme GPU-specific styles.
+---@field NetworkLineGraph { Download: NetworkGraph, Upload: NetworkGraph } Network graph styles.
+---@field Temperature { Disk: TemperatureProfile, CPU: TemperatureProfile, GPU: TemperatureProfile } Temperature color profiles.
+
+---@class BorderEdge
+---@field Width? number Border width.
+---@field Color? string Border color.
+
+---@class WindowBorder
+---@field Left? BorderEdge
+---@field Right? BorderEdge
+---@field Top? BorderEdge
+---@field Bottom? BorderEdge
+
+---@class GraphBorder
+---@field Color string Border color.
+---@field LineWidth number Border stroke width.
+
+---@class GraphGrid
+---@field Color string Grid color.
+---@field LineWidth number Grid stroke width.
+---@field PartsX number Horizontal divisions.
+---@field PartsY? number Vertical divisions.
+
+---@class GraphDot
+---@field Enabled boolean Whether to display the endpoint marker.
+---@field Radius number Marker radius.
+---@field Color? string Optional marker color override.
+
+---@class LineStyle
+---@field Scale number Graph scale.
+---@field LineColor string Line color.
+---@field LineWidth number Line stroke width.
+---@field Background string Area fill color.
+
+---@class LineGraphTheme
+---@field HistoryCount number Number of retained samples.
+---@field DefaultHeight number Default graph height.
+---@field Background string Graph background color.
+---@field Radius number Corner radius.
+---@field Gradient boolean Whether to use a gradient.
+---@field ShowLastPoint boolean Whether to show the last point.
+---@field Graph LineStyle
+---@field Border GraphBorder
+---@field Grid GraphGrid
+
+---@class BarStyle
+---@field Scale number Graph scale.
+---@field Color string Main graph color.
+---@field FillColor string Fill color.
+---@field EndColor string End color.
+---@field Dot GraphDot Endpoint marker settings.
+
+---@class PieStyle : BarStyle
+---@field EmptyColor string Color of the unfilled segment.
+---@field BarWidthPercent number Ring width percentage.
+---@field PaddingPercent number Padding percentage.
+---@field StartAngle number Starting angle in degrees.
+---@field ShowValue boolean Whether to display the value.
+---@field ValueFont FontStyle Value font style.
+---@field Label FontStyle Label font style.
+
+---@class PieGraphTheme
+---@field DefaultSize number Default graph size.
+---@field Background string Graph background color.
+---@field PaddingPercent number Outer padding percentage.
+---@field Graph PieStyle
+---@field Border GraphBorder
+---@field Grid GraphGrid
+
+---@class BarGraphTheme
+---@field DefaultHeight number Default graph height.
+---@field Background string Graph background color.
+---@field Radius number Corner radius.
+---@field Graph BarStyle
+---@field Border GraphBorder
+---@field Grid GraphGrid
+
+---@class GPUTheme
+---@field LineGraph { Utilization: LineStyle, Memory: LineStyle }
+---@field UtilizationFont FontStyle
+---@field MemoryFont FontStyle
+
+---@class NetworkGraph
+---@field LineColor string Line color.
+---@field LineWidth number Line stroke width.
+---@field Background string Area fill color.
+---@field Text FontStyle Text style.
+
+---@class TemperatureRange
+---@field Min? number Lower normalized threshold.
+---@field Max? number Upper normalized threshold.
+---@field Color string Range color.
+
+---@class TemperatureProfile
+---@field DefaultColor string Default temperature color.
+---@field InvalidColor string Color for invalid readings.
+---@field Colors TemperatureRange[] Ordered normalized temperature ranges.
+
+-- Shared palette used by the built-in theme.
 local colors = {
     Cyan     = "#55E6FF",
     Blue     = "#559CF5",
@@ -8,10 +124,13 @@ local colors = {
     Muted    = "#8FA6BC",
     GridLine = "#3D5874",
 }
+-- Default font families for headings and data.
 local headerFont = "DejaVu Sans"
 local dataFont = "DejaVu Sans Mono"
 
+---@type DefaultTheme
 Theme = {
+    -- Window appearance and layout.
     WindowBackgroundImage = nil,
     WindowBackgroundColor = "#080F1CEB",
     WindowBorder = {
@@ -24,8 +143,10 @@ Theme = {
     MarginY = 10,
     Padding = 3,
 
+    -- Clock and date typography.
     Clock = _ENV.font("EP Boxi", 40, "#F5D6A0", false),
     Date = _ENV.font("Space Mono", 20, "#D8A8B8", true),
+    -- Section headings and separator lines.
     Header = {
         Text = _ENV.font(headerFont, 20, colors.Cyan, true),
         Line = {
@@ -33,6 +154,7 @@ Theme = {
             Width = 4,
         }
     },
+    -- Common label and value styles.
     Text = {
         Label = _ENV.font(headerFont, 14, colors.Muted, false),
         Info = _ENV.font(dataFont, 14, colors.Text, false),
@@ -41,6 +163,7 @@ Theme = {
     },
     Colors = colors,
 
+    -- Historical line graph defaults.
     LineGraph = {
         HistoryCount = 90,
         DefaultHeight = 100,
@@ -66,6 +189,7 @@ Theme = {
         }
     },
 
+    -- Circular graph defaults.
     PieGraph = {
         DefaultSize = 100,
         Background = "#101D2EAA",
@@ -99,6 +223,7 @@ Theme = {
         }
     },
 
+    -- Horizontal bar graph defaults.
     BarGraph = {
         DefaultHeight = 15,
         Background = "#1C3048",
@@ -125,6 +250,7 @@ Theme = {
         }
     },
 
+    -- GPU utilization and memory visualization.
     GPU = {
         LineGraph = {
             Utilization = {
@@ -144,6 +270,7 @@ Theme = {
         MemoryFont = _ENV.font(dataFont, 14, colors.Violet, false),
     },
 
+    -- Download and upload visualization.
     NetworkLineGraph = {
         Download = {
             LineColor = colors.Cyan,
@@ -159,6 +286,7 @@ Theme = {
         }
     },
 
+    -- Normalized temperature color thresholds.
     Temperature = {
         Disk = {
             DefaultColor = colors.Text,

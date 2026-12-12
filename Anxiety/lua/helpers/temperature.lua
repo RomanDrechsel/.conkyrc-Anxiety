@@ -1,31 +1,11 @@
---- Defines a normalized temperature color interval.
----@class TemperatureColorRange
----@field Min number|nil Inclusive lower bound.
----@field Max number|nil Exclusive upper bound.
----@field Color string Hexadecimal color.
-
---- Defines fallback colors and ordered temperature ranges.
----@class TemperatureColorProfile
----@field DefaultColor string Default color.
----@field InvalidColor string Invalid reading color.
----@field Colors TemperatureColorRange[] Ordered color intervals.
-
 --- Formats and colors a temperature using configurable thresholds.
 ---@class Temperature
 ---@field Value number|nil Temperature in degrees Celsius.
 ---@field Max number Upper bound in Celsius.
 ---@field Min number Lower bound in Celsius.
 ---@field Font FontStyle Font style.
----@field Colors TemperatureColorProfile Temperature color profile.
-Temperature = {
-    Value = nil,
-    Max = 100,
-    Min = 0,
-    Font = Config.Text.Info,
-    Colors = Config.Temperature and Config.Temperature.CPU
-
-}
-
+---@field Colors TemperatureProfile Temperature color profile.
+Temperature = {}
 Temperature.__index = Temperature
 
 --- Creates a temperature indicator with a font, range and color profile.
@@ -33,40 +13,34 @@ Temperature.__index = Temperature
 ---@param font FontStyle|nil Font style; nil leaves the current font unchanged.
 ---@param max number|string|nil Upper temperature bound in Celsius.
 ---@param min number|string|nil Lower temperature bound in Celsius.
----@param colors TemperatureColorProfile|nil Temperature color profile.
+---@param colors TemperatureProfile|nil Temperature color profile.
 ---@return Temperature instance
 function Temperature:new(value, font, max, min, colors)
-    local o = setmetatable({}, self)
-
-    o.Value = tonumber(value)
-    o.Max = tonumber(max) or self.Max
-    o.Min = tonumber(min) or self.Min
-    o.Font = font or self.Font
-    o.Colors = colors or self.Colors
-
+    local o = setmetatable({
+        Value = tonumber(value),
+        Max = tonumber(max) or 100,
+        Min = tonumber(min) or 0,
+        Font = font or Config.Text.Info,
+        Colors = colors or nil
+    }, self)
     return o
 end
 
 --- Selects the color for the normalized temperature or an invalid-value fallback.
 ---@return string color
 function Temperature:GetColor()
-    local value = tonumber(self.Value)
-    local min = tonumber(self.Min)
-    local max = tonumber(self.Max)
-
-
     -- Validate temperature value.
-    if not value or value ~= value or math.abs(value) == math.huge then
+    if not self.Value or self.Value ~= self.Value or math.abs(self.Value) == math.huge then
         return self.Colors.InvalidColor
     end
 
     -- Validate temperature range.
-    if not min or not max or min ~= min or max ~= max or math.abs(min) == math.huge or math.abs(max) == math.huge or max <= min then
+    if not self.Min or not self.Max or self.Min ~= self.Min or self.Max ~= self.Max or math.abs(self.Min) == math.huge or math.abs(self.Max) == math.huge or self.Max <= self.Min then
         return self.Colors.DefaultColor
     end
 
     -- Normalize temperature to a range of 0 to 1.
-    local ratio = math.max(0, math.min(1, (value - min) / (max - min)))
+    local ratio = math.max(0, math.min(1, (self.Value - self.Min) / (self.Max - self.Min)))
 
     -- Find the matching color range.
     -- Find the matching color range.
@@ -94,6 +68,15 @@ function Temperature:GetColor()
     return self.Colors.DefaultColor
 end
 
+--- Returns the FontStyle for displaying the temperature
+---@param font FontStyle? optional font to overwrite the temperature.Font
+---@return FontStyle
+function Temperature:GetFont(font)
+    return TableMerge(font or self.Font, {
+        FontColor = self:GetColor()
+    })
+end
+
 --- Draws the formatted temperature at the specified point.
 ---@param cr cairo_t Cairo drawing context.
 ---@param x number Horizontal coordinate in pixels.
@@ -107,10 +90,6 @@ function Temperature:Draw(cr, x, y)
     if value and math.abs(value) < math.huge then
         text = FormatTemperature(value, nil, 2) or Locale.NA
     end
-
-    local font = TableMerge(self.Font, {
-        FontColor = self:GetColor()
-    })
-    Draw:Font(cr, font)
+    Draw:Font(cr, self:GetFont())
     return Draw:PointText(cr, text, x, y)
 end

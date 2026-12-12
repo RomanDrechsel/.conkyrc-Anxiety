@@ -35,9 +35,16 @@ function Processes:Display(cr, y)
         local p_name = TrimTextToWidth(cr, Trim(conky_parse("${top name " .. i .. " }")), p_name_width)
 
         Draw:LeftText(cr, p_name, y)
-        Draw:RightText(cr, Trim(conky_parse("${top pid " .. i .. " }")), y, Config.MarginX + column_width_processes + column_width)
-        Draw:RightText(cr, Trim(conky_parse("${top cpu " .. i .. " }")) .. "%", y, Config.MarginX + column_width_processes + (2 * column_width))
-        _, y = Draw:RightText(cr, Trim(conky_parse("${top mem_res " .. i .. " }")), y, Config.MarginX + column_width_processes + (3 * column_width))
+        local txt = Trim(conky_parse("${top pid " .. i .. " }")) or "";
+        local _, y1 = Draw:RightText(cr, txt, y, Config.MarginX + column_width_processes + column_width)
+        txt = Trim(conky_parse("${top cpu " .. i .. " }")) or "";
+        if txt then
+            txt = txt .. "%"
+        end
+        local _, y2 = Draw:RightText(cr, txt, y, Config.MarginX + column_width_processes + (2 * column_width))
+        txt = Trim(conky_parse("${top mem_res " .. i .. " }")) or "";
+        local _, y3 = Draw:RightText(cr, txt, y, Config.MarginX + column_width_processes + (3 * column_width))
+        y = math.max(y1, y2, y3)
     end
 
     return y

@@ -36,6 +36,7 @@ local root = pwd .. "../"
 local ConfigLoader = require("loader.config_loader")
 local configLoader = ConfigLoader:new(pwd .. "buildIn/", pwd .. "../customizable/")
 configLoader.Debug = false
+---@type MergedConfig
 Config = configLoader:load()
 
 -- load theme and merge with config

@@ -226,6 +226,81 @@ function ReadFromCacheFile(file)
     return nil
 end
 
+--- Reads the first line of a file
+---@param file string file path
+---@param default string|nil default value
+---@return string|nil line or default value if file does not exist
+function ReadLineFromFile(file, default)
+    local handle = io.open(file, "r")
+    if handle then
+        local line = handle:read("*l")
+        handle:close()
+        if line and line ~= "" then
+            return line
+        end
+    end
+
+    return default
+end
+
+--- Reads a simple number from a file
+---@param file string file path
+---@param default number|nil default value
+---@return number|nil number or default value if file does not exist or does not contains a number
+function ReadNumberFromFile(file, default)
+    local handle = io.open(file, "r")
+    if handle then
+        local number = handle:read("n")
+        handle:close()
+        if number and math.abs(number) < math.huge then
+            return number
+        end
+    end
+
+    return default
+end
+
+--- Removes surrounding whitespace.
+---@param value any Value to trim.
+---@return string|nil trimmed
+function Trim(value)
+    if type(value) == "number" then
+        value = tostring(value)
+    end
+
+    if type(value) ~= "string" then
+        return nil
+    end
+
+    value = value:match("^%s*(.-)%s*$")
+
+    if value ~= "" then
+        return value
+    end
+
+    return nil
+end
+
+--- Parses a value to a boolean
+--- Supported values: true, false, 1, 0, "1", "0", "true", "false" (case insensitive)
+---@param value any Value to parse.
+---@return boolean|nil
+function ParseBoolean(value)
+    if type(value) == "string" then
+        value = value.lower()
+    end
+
+    if value == true or value == 1 or value == "1" or value == "true" then
+        return true
+    end
+
+    if value == false or value == 0 or value == "0" or value == "false" then
+        return false
+    end
+
+    return nil
+end
+
 --- Splits a string using a Lua pattern delimiter.
 ---@param str string Input text.
 ---@param delimiter string|nil Lua pattern separating fields.
