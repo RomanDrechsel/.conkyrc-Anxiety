@@ -35,6 +35,7 @@ return {
         },
         ["Processes"] = {
             ["Enabled"] = "boolean?",
+            ["UpdateInterval"] = "number",
         },
         ["RAM"] = {
             ["Enabled"] = "boolean?",

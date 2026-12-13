@@ -15,18 +15,18 @@
 --- @field LogPrefix string
 --- @field Language string
 --- @field Theme string
---- @field Clock { Enabled: boolean }
---- @field System { Enabled: boolean }
---- @field CPU { Enabled: boolean }
---- @field RAM { Enabled: boolean }
+--- @field Clock { Enabled: boolean? }
+--- @field System { Enabled: boolean? }
+--- @field CPU { Enabled: boolean? }
+--- @field RAM { Enabled: boolean? }
 --- @field Disk DiskConfig
---- @field Processes { Enabled: boolean }
+--- @field Processes { Enabled: boolean?, UpdateInterval: number, MaxProcesses: number, SortBy: string, Descending: boolean, Decimals: integer }
 --- @field Partitions string[]
---- @field Network { Enabled: boolean, Interface: string, DownloadMaxBytesPerSecond: number, UploadMaxBytesPerSecond: number }
+--- @field Network { Enabled: boolean?, Interface: string, DownloadMaxBytesPerSecond: number, UploadMaxBytesPerSecond: number }
 --- @field AMDGPUAddress string|nil
 --- @field TemperatureUnit string
 --- @field TemperatureDecimals number
---- @field GPU { Enabled: boolean, Driver: string, VideoCardName: string|nil}
+--- @field GPU { Enabled: boolean?, Driver: string, VideoCardName: string|nil}
 return {
     LogPrefix = "[Anxiety] ",
     Language = "en",
@@ -44,7 +44,15 @@ return {
         TemperatureUpdateInterval = 3,
         DeviceUpdateInterval = 60,
     },
-    Processes = { Enabled = true },
+    Processes = {
+        Enabled = true,
+        UseConkyNative = false,  -- //TODO: add this and use conky_parse()
+        UpdateInterval = 2,
+        MaxProcesses = 10,
+        SortBy = "CPU",
+        Descending = true,
+        Decimals = 1,
+    },
     Partitions = { "/" },
     Network = {
         Enabled = true,

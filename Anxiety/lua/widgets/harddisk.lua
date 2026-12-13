@@ -4,7 +4,7 @@ local Storage = require("helpers.storage")
 --- @class Disk
 --- @field Graphs table<string, BarGraph> Partition usage graphs.
 --- @field Storage Storage Cached physical device data.
-local Disk = { Graphs = {}, Storage = Storage:new(), _df = {} }
+local Disk = { Graphs = {}, Storage = Storage:new() }
 
 --- Draws configured filesystems and their physical drive details.
 --- @param cr cairo_t

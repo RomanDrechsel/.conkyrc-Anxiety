@@ -1,28 +1,28 @@
 --- Writes a prefixed diagnostic message.
----@param str any Value to log.
+--- @param str any Value to log.
 function Log(str)
     print(((Config and Config.LogPrefix) or "") .. VarDump(str, false))
 end
 
 --- Converts a value to text and removes surrounding whitespace.
----@param s any Value to convert to text.
----@return string text
+--- @param s any Value to convert to text.
+--- @return string text
 function Trim(s)
     return tostring(s):match("^%s*(.-)%s*$")
 end
 
 --- Checks whether a value is nil or an empty string.
----@param string string|nil Value to check.
----@return boolean empty
+--- @param string string|nil Value to check.
+--- @return boolean empty
 function IsEmpty(string)
-    return string == nil or string == ''
+    return string == nil or string == ""
 end
 
 --- Checks whether an array contains the supplied value.
----@generic T
----@param tab T[] Array to search.
----@param val T Value to find.
----@return boolean found
+--- @generic T
+--- @param tab T[] Array to search.
+--- @param val T Value to find.
+--- @return boolean found
 function InArray(tab, val)
     for _, value in ipairs(tab) do
         if value == val then
@@ -34,8 +34,8 @@ function InArray(tab, val)
 end
 
 --- Checks whether a color is a six- or eight-digit hexadecimal string.
----@param color string|nil Hexadecimal color.
----@return boolean valid
+--- @param color string|nil Hexadecimal color.
+--- @return boolean valid
 function IsHexColor(color)
     if not color or type(color) ~= "string" then
         return false
@@ -50,11 +50,11 @@ function IsHexColor(color)
 end
 
 --- Converts a hexadecimal color into normalized RGBA components.
----@param color string|nil Hexadecimal color.
----@return number|nil red
----@return number|nil green
----@return number|nil blue
----@return number|nil alpha
+--- @param color string|nil Hexadecimal color.
+--- @return number|nil red
+--- @return number|nil green
+--- @return number|nil blue
+--- @return number|nil alpha
 function SplitHexColor(color)
     if not color or not IsHexColor(color) then
         return nil, nil, nil, nil
@@ -70,17 +70,23 @@ function SplitHexColor(color)
 end
 
 --- Formats a byte count using localized binary units.
----@param bytes number|string|nil Numeric byte count to format.
----@return string text
-function FormatBytes(bytes)
+--- @param bytes number|string|nil Numeric byte count to format.
+--- @return string text
+function FormatBytes(bytes, decimals)
+    if not decimals then
+        decimals = 2
+    end
+
+    local str_size = "%." .. decimals .. "f"
+
     if bytes then
         bytes = tonumber(Trim(bytes))
         if bytes > 1073741824 then
-            return string.format("%.2f", bytes / 1073741824) .. " " .. Locale.GiB
+            return string.format(str_size, bytes / 1073741824) .. " " .. Locale.GiB
         elseif bytes > 1048576 then
-            return string.format("%.2f", bytes / 1048576) .. " " .. Locale.MiB
+            return string.format(str_size, bytes / 1048576) .. " " .. Locale.MiB
         elseif bytes > 1024 then
-            return string.format("%.2f", bytes / 1024) .. " " .. Locale.KiB
+            return string.format(str_size, bytes / 1024) .. " " .. Locale.KiB
         else
             return string.format("%.0f", bytes) .. " " .. Locale.Byte
         end
@@ -89,7 +95,7 @@ function FormatBytes(bytes)
 end
 
 --- Returns the home directory with a trailing slash, or an empty string.
----@return string path
+--- @return string path
 function HomePath()
     local home = os.getenv("HOME") or os.getenv("USERPROFILE")
     if home then
@@ -99,8 +105,8 @@ function HomePath()
 end
 
 --- Runs a shell command and reads its standard output, stripping trailing newlines.
----@param command string Shell command or executable name.
----@return string|nil output
+--- @param command string Shell command or executable name.
+--- @return string|nil output
 function ReadCli(command)
     local handle = io.popen(command, "r")
 
@@ -119,15 +125,15 @@ function ReadCli(command)
 end
 
 --- Quotes a value for use as a single shell argument.
----@param value any Value converted to a shell-safe string.
----@return string quoted
+--- @param value any Value converted to a shell-safe string.
+--- @return string quoted
 function ShellQuote(value)
     return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
 end
 
 --- Checks whether a validated executable name is available in PATH.
----@param command string Shell command or executable name.
----@return boolean exists
+--- @param command string Shell command or executable name.
+--- @return boolean exists
 function CommandExists(command)
     if type(command) ~= "string" or command == "" then
         return false
@@ -142,23 +148,23 @@ function CommandExists(command)
 end
 
 --- Checks whether the given path is a directory.
----@param path string File path or schema property path.
----@return boolean exists
+--- @param path string File path or schema property path.
+--- @return boolean exists
 function DirExists(path)
     return os.execute("test -d " .. ShellQuote(path)) == true
 end
 
 --- Checks whether the given path is a regular file.
----@param path string File path or schema property path.
----@return boolean exists
+--- @param path string File path or schema property path.
+--- @return boolean exists
 function FileExists(path)
     return os.execute("test -f " .. ShellQuote(path)) == true
 end
 
 --- Converts a numeric value and rounds it using floor(value + 0.5).
----@param number number|string|nil Numeric input.
----@return number|nil rounded
-function FloatToNumber(number) -- TODO: replace with Round()
+--- @param number number|string|nil Numeric input.
+--- @return number|nil rounded
+function FloatToNumber(number)  -- TODO: replace with Round()
     number = tonumber(number)
     if number then
         return math.floor(number + 0.5)
@@ -178,14 +184,14 @@ function Round(number, decimals)
         return nil
     end
 
-    local mult = 10^(decimals or 0)
+    local mult = 10 ^ (decimals or 0)
     return math.floor(tonumber(number) * mult + 0.5) / mult
 end
 
 --- Recursively copies a table and its nested tables.
----@generic T: table
----@param t T Table to copy.
----@return T copy
+--- @generic T: table
+--- @param t T Table to copy.
+--- @return T copy
 function TableCopy(t)
     local ret = {};
     for k, v in pairs(t) do
@@ -200,8 +206,8 @@ end
 
 local cache_dir = HomePath() .. ".cache/Anxiety-Conky/"
 --- Writes content to a file in the Anxiety cache directory.
----@param file string File name.
----@param content string|number Content to write.
+--- @param file string File name.
+--- @param content string|number Content to write.
 function WriteToCacheFile(file, content)
     os.execute("mkdir -p '" .. cache_dir .. "'")
 
@@ -213,8 +219,8 @@ function WriteToCacheFile(file, content)
 end
 
 --- Reads the contents of an Anxiety cache file.
----@param file string File name.
----@return string|nil content
+--- @param file string File name.
+--- @return string|nil content
 function ReadFromCacheFile(file)
     local cache_file = io.open(cache_dir .. file, "r")
     if cache_file then
@@ -227,9 +233,9 @@ function ReadFromCacheFile(file)
 end
 
 --- Reads the first line of a file
----@param file string file path
----@param default string|nil default value
----@return string|nil line or default value if file does not exist
+--- @param file string file path
+--- @param default string|nil default value
+--- @return string|nil line or default value if file does not exist
 function ReadLineFromFile(file, default)
     local handle = io.open(file, "r")
     if handle then
@@ -244,9 +250,9 @@ function ReadLineFromFile(file, default)
 end
 
 --- Reads a simple number from a file
----@param file string file path
----@param default number|nil default value
----@return number|nil number or default value if file does not exist or does not contains a number
+--- @param file string file path
+--- @param default number|nil default value
+--- @return number|nil number or default value if file does not exist or does not contains a number
 function ReadNumberFromFile(file, default)
     local handle = io.open(file, "r")
     if handle then
@@ -261,8 +267,8 @@ function ReadNumberFromFile(file, default)
 end
 
 --- Removes surrounding whitespace.
----@param value any Value to trim.
----@return string|nil trimmed
+--- @param value any Value to trim.
+--- @return string|nil trimmed
 function Trim(value)
     if type(value) == "number" then
         value = tostring(value)
@@ -283,8 +289,8 @@ end
 
 --- Parses a value to a boolean
 --- Supported values: true, false, 1, 0, "1", "0", "true", "false" (case insensitive)
----@param value any Value to parse.
----@return boolean|nil
+--- @param value any Value to parse.
+--- @return boolean|nil
 function ParseBoolean(value)
     if type(value) == "string" then
         value = value.lower()
@@ -302,9 +308,9 @@ function ParseBoolean(value)
 end
 
 --- Splits a string using a Lua pattern delimiter.
----@param str string Input text.
----@param delimiter string|nil Lua pattern separating fields.
----@return string[] parts
+--- @param str string Input text.
+--- @param delimiter string|nil Lua pattern separating fields.
+--- @return string[] parts
 function Split(str, delimiter)
     if delimiter == nil then
         delimiter = "\n"
@@ -322,13 +328,13 @@ function Split(str, delimiter)
 end
 
 --- Shortens text to the available Cairo width and appends a suffix.
----@param cr cairo_t Cairo drawing context.
----@param text string|nil Text to display.
----@param maxWidth number Maximum text advance in pixels.
----@param suffix string|nil Suffix appended to shortened text.
----@return string text
+--- @param cr cairo_t Cairo drawing context.
+--- @param text string|nil Text to display.
+--- @param maxWidth number Maximum text advance in pixels.
+--- @param suffix string|nil Suffix appended to shortened text.
+--- @return string text
 function TrimTextToWidth(cr, text, maxWidth, suffix)
-    if not cr or not text or type(text) ~= 'string' or text == '' or not maxWidth or maxWidth <= 0 then
+    if not cr or not text or type(text) ~= "string" or text == "" or not maxWidth or maxWidth <= 0 then
         return ""
     end
 
@@ -336,8 +342,8 @@ function TrimTextToWidth(cr, text, maxWidth, suffix)
 
     local extents = cairo_text_extents_t:create()
     --- Measures text advance using the current Cairo font.
-    ---@param value string Text to measure.
-    ---@return number width
+    --- @param value string Text to measure.
+    --- @return number width
     local function getWidth(value)
         cairo_text_extents(cr, value, extents)
         return extents.x_advance
@@ -372,22 +378,22 @@ function TrimTextToWidth(cr, text, maxWidth, suffix)
 end
 
 --- Converts a value into a diagnostic string recursively.
----@param o any Value to process.
----@param print_output boolean|nil if nil or true, prints the string to console. Else returns the string.
----@return string|nil text
+--- @param o any Value to process.
+--- @param print_output boolean|nil if nil or true, prints the string to console. Else returns the string.
+--- @return string|nil text
 function VarDump(o, print_output)
     local text = ""
-    if type(o) == 'table' then
-        text = '{ '
+    if type(o) == "table" then
+        text = "{ "
         for k, v in pairs(o) do
             local key = k
-            if type(key) ~= 'number' then
+            if type(key) ~= "number" then
                 key = '"' .. tostring(key) .. '"'
             end
-            text = text .. '[' .. key .. '] = ' .. VarDump(v, false) .. ','
+            text = text .. "[" .. key .. "] = " .. VarDump(v, false) .. ","
         end
 
-        text = text .. '} '
+        text = text .. "} "
     else
         text = tostring(o)
     end
@@ -401,9 +407,9 @@ function VarDump(o, print_output)
 end
 
 --- Recursively copies defaults and applies table overrides.
----@param defaults table|nil Default values.
----@param overrides table|nil Values overriding defaults.
----@return table result
+--- @param defaults table|nil Default values.
+--- @param overrides table|nil Values overriding defaults.
+--- @return table result
 function TableMerge(defaults, overrides)
     local result = TableCopy(defaults or {})
 
@@ -427,10 +433,10 @@ function TableMerge(defaults, overrides)
 end
 
 --- Formats Celsius input in the selected unit and limits decimal precision.
----@param value number|string|nil Temperature in degrees Celsius.
----@param unit "C"|"F"|nil Output unit; nil uses configuration.
----@param precision integer|nil Maximum decimal places; negative or nil uses configuration.
----@return string|nil text
+--- @param value number|string|nil Temperature in degrees Celsius.
+--- @param unit "C"|"F"|nil Output unit; nil uses configuration.
+--- @param precision integer|nil Maximum decimal places; negative or nil uses configuration.
+--- @return string|nil text
 function FormatTemperature(value, unit, precision)
     local text = tostring(value):gsub(",", ".")
     local number = tonumber(text)
@@ -457,12 +463,11 @@ function FormatTemperature(value, unit, precision)
     end
 end
 
-
 --- Restricts a number to the supplied inclusive bounds.
----@param value any Value to process.
----@param low number Numeric bound.
----@param high number Numeric bound.
----@return number result
+--- @param value any Value to process.
+--- @param low number Numeric bound.
+--- @param high number Numeric bound.
+--- @return number result
 function Clamp(value, low, high)
     return math.max(low, math.min(high, value))
 end
