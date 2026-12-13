@@ -37,13 +37,12 @@ function Disk:Display(cr, y)
                 local yb = yt;
 
                 local graph = Config.BarGraph and Config.BarGraph.Graph
-                if graph and graph.Color then
+                if graph and graph.StartColor then
                     local barY = y
                     -- draw the bar on the next line
                     if barOnNewLine then
                         barY = yt + Config.Padding
                     end
-
                     self.Graphs[part] = self.Graphs[part] or BarGraph:new(Config.BarGraph)
                     yb = self.Graphs[part]:Draw(cr, barX, barY + 6, data.percent)
                 end

@@ -1,33 +1,33 @@
 --- Contains available CPU temperature readings in Celsius.
----@class CPU_Temperature
----@field Current number|nil Current temperature.
----@field Min number|nil Lower limit.
----@field Max number|nil Upper limit.
----@field Critical number|nil Critical limit.
+--- @class CPU_Temperature
+--- @field Current number|nil Current temperature.
+--- @field Min number|nil Lower limit.
+--- @field Max number|nil Upper limit.
+--- @field Critical number|nil Critical limit.
 
 require("helpers.temperature")
 
 --- Displays processor utilization and temperature.
----@class CPU
----@field CPUName string Processor name.
----@field CPUCount integer Number of logical CPUs.
----@field MinTemp number Lower temperature bound.
----@field MaxTemp number Upper temperature bound.
----@field GraphMain PieGraph|nil Aggregate CPU ring.
----@field GraphLine LineGraph|nil CPU utilization history.
----@field GraphsSmall PieGraph[]|nil Per-core rings.
----@field private _configSmallGraph table|nil Per-core graph configuration.
+--- @class CPU
+--- @field CPUName string Processor name.
+--- @field CPUCount integer Number of logical CPUs.
+--- @field MinTemp number Lower temperature bound.
+--- @field MaxTemp number Upper temperature bound.
+--- @field GraphMain PieGraph|nil Aggregate CPU ring.
+--- @field GraphLine LineGraph|nil CPU utilization history.
+--- @field GraphsSmall PieGraph[]|nil Per-core rings.
+--- @field private _configSmallGraph table|nil Per-core graph configuration.
 CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, MinTemp = 30, MaxTemp = 95, _configSmallGraph = nil }
 CPU.__index = CPU
 
 --- Initializes the CPU name, utilization and temperature widget.
----@return CPU instance
+--- @return CPU instance
 function CPU:new()
     local cpu = setmetatable({}, self)
     cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or cpu.CPUName
     cpu.CPUCount = tonumber(ReadCli("lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or cpu.CPUCount
 
-    if Config.PieGraph and Config.PieGraph.Graph and Config.PieGraph.Graph.Color then
+    if Config.PieGraph and Config.PieGraph.Graph and Config.PieGraph.Graph.StartColor then
         local configMainGraph = TableCopy(Config.PieGraph)
         cpu.GraphMain = PieGraph:new(configMainGraph, 90, 170)
         cpu._configSmallGraph = TableCopy(Config.PieGraph)
@@ -51,9 +51,9 @@ function CPU:new()
 end
 
 --- Draws the CPU name, utilization and temperature widget and returns the next vertical position.
----@param cr cairo_t Cairo drawing context.
----@param y number Vertical coordinate in pixels.
----@return number y
+--- @param cr cairo_t Cairo drawing context.
+--- @param y number Vertical coordinate in pixels.
+--- @return number y
 function CPU:Display(cr, y)
     y = Draw:Header(cr, Locale.CPU, y)
     Draw:Font(cr, Config.Text.Special)
@@ -83,10 +83,10 @@ function CPU:Display(cr, y)
         self.MinTemp = temp.Min or self.MinTemp
         self.MaxTemp = temp.Max or temp.Critical or self.MaxTemp
 
-        ---@type (string|Temperature)[]
+        --- @type (string|Temperature)[]
         local labels = { util .. "%" }
         if Config.PieGraph.Graph.Label and Config.Temperature and Config.Temperature.CPU then
-            labels[#labels + 1] = Temperature:new(temp.Current, Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU)
+            labels[#labels+1] = Temperature:new(temp.Current, Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU)
         end
         self.GraphMain:Draw(cr, Config.MarginX, y, util, labels)
         self.GraphsSmall = self.GraphsSmall or {}
@@ -103,14 +103,12 @@ function CPU:Display(cr, y)
                     local row = math.floor((i - 1) / graphsPerRow)
                     local dx = rx + column * (smallGraphWidth + spacingX)
                     local dy = y + row * (smallGraphHeight + spacingY)
-
                     self.GraphsSmall[i]:Draw(cr, dx, dy, usage, usage .. "%")
                 end
             end
         end
 
         y = y + height + spacingY
-
     end
     if self.GraphLine then
         y = self.GraphLine:Draw(cr, Config.MarginX, y, self:Utilization(0))
@@ -120,19 +118,19 @@ function CPU:Display(cr, y)
 end
 
 --- Reads the utilization of a CPU index through Conky.
----@param cpu integer CPU index; zero denotes aggregate utilization.
----@return number|nil utilization
+--- @param cpu integer CPU index; zero denotes aggregate utilization.
+--- @return number|nil utilization
 function CPU:Utilization(cpu)
     return tonumber(conky_parse("${cpu cpu" .. cpu .. "}"))
 end
 
 --- Finds the first available AMD or Intel CPU temperature sensor.
----@return CPU_Temperature temperature
+--- @return CPU_Temperature temperature
 function CPU:GetTemperature()
     local profiles = {
-        { Chip = "k10temp-",  Label = "Tdie",         Sensor = "temp2" },
-        { Chip = "k10temp-",  Label = "Tctl",         Sensor = "temp1" },
-        { Chip = "coretemp-", Label = "Package id 0", Sensor = "temp1" }
+        { Chip = "k10temp-", Label = "Tdie", Sensor = "temp2" },
+        { Chip = "k10temp-", Label = "Tctl", Sensor = "temp1" },
+        { Chip = "coretemp-", Label = "Package id 0", Sensor = "temp1" },
     }
 
     for _, profile in ipairs(profiles) do
@@ -147,7 +145,7 @@ function CPU:GetTemperature()
                     Current = current,
                     Min = tonumber(sensor[prefix .. "_min"]),
                     Max = tonumber(sensor[prefix .. "_max"]),
-                    Critical = tonumber(sensor[prefix .. "_crit"])
+                    Critical = tonumber(sensor[prefix .. "_crit"]),
                 }
             end
         end

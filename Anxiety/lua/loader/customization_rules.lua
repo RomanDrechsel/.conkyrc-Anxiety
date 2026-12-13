@@ -1,15 +1,15 @@
 --- Contains schema generation and semantic validation rules for customizations.
----@class Rules
----@field theme CustomizationRules Theme-specific runtime validation rules.
----@field schema table Schema generation rules (serializable data only).
----@field config CustomizationRules Configuration semantic rules.
+--- @class Rules
+--- @field theme CustomizationRules Theme-specific runtime validation rules.
+--- @field schema table Schema generation rules (serializable data only).
+--- @field config CustomizationRules Configuration semantic rules.
 local Rules = {}
 
 local edges = { "Top", "Right", "Bottom", "Left" }
 
 --- Checks the supported hexadecimal color syntax.
----@param value any Candidate color value.
----@return boolean valid
+--- @param value any Candidate color value.
+--- @return boolean valid
 local function isHexColor(value)
     if type(value) ~= "string" then
         return false
@@ -20,10 +20,10 @@ local function isHexColor(value)
 end
 
 --- Validates temperature profile colors and ranges.
----@param temperature table Temperature profile to validate.
----@param path string File path or schema property path.
----@return boolean valid
----@return string|nil error
+--- @param temperature table Temperature profile to validate.
+--- @param path string File path or schema property path.
+--- @return boolean valid
+--- @return string|nil error
 local function validateTemperatureProfile(temperature, path)
     if type(temperature) ~= "table" then
         return false, path .. " must be a table"
@@ -109,7 +109,7 @@ local function validateTemperatureProfile(temperature, path)
 
         ranges[index] = {
             Min = min,
-            Max = max
+            Max = max,
         }
     end
 
@@ -117,9 +117,9 @@ local function validateTemperatureProfile(temperature, path)
 end
 
 --- Checks semantic theme rules for backgrounds, borders and temperature profiles.
----@param theme table Customization data table.
----@return boolean valid
----@return string|nil error
+--- @param theme table Customization data table.
+--- @return boolean valid
+--- @return string|nil error
 local function validateTheme(theme, config)
     if type(theme) ~= "table" then
         return false, "Theme must be a table"
@@ -238,26 +238,49 @@ Rules.schema = {
         },
         -- Optional inferred fields retain their original nested schemas.
         optionalPaths = {
-            Clock = true, Date = true, Header = true, Text = true,
-            ["Header.Text"] = true, ["Header.Line"] = true,
-            ["Header.Line.Color"] = true, ["Header.Line.Width"] = true,
-            LineGraph = true, PieGraph = true, BarGraph = true,
-            ["LineGraph.Graph"] = true, ["PieGraph.Graph"] = true, ["BarGraph.Graph"] = true,
-            ["LineGraph.Graph.LineColor"] = true, ["LineGraph.Graph.LineWidth"] = true,
-            ["PieGraph.Graph.Color"] = true, ["BarGraph.Graph.Color"] = true,
+            Clock = true,
+            Date = true,
+            Header = true,
+            Text = true,
+            ["Header.Text"] = true,
+            ["Header.Line"] = true,
+            ["Header.Line.Color"] = true,
+            ["Header.Line.Width"] = true,
+            LineGraph = true,
+            PieGraph = true,
+            BarGraph = true,
+            ["LineGraph.Graph"] = true,
+            ["PieGraph.Graph"] = true,
+            ["BarGraph.Graph"] = true,
+            ["LineGraph.Graph.LineColor"] = true,
+            ["LineGraph.Graph.LineWidth"] = true,
+            ["PieGraph.Graph.StartColor"] = true,
+            ["BarGraph.Graph.StartColor"] = true,
             ["LineGraph.Graph.Background"] = true,
-            ["PieGraph.Graph.Label"] = true, ["PieGraph.Graph.ValueFont"] = true,
-            ["PieGraph.Graph.EmptyColor"] = true, ["PieGraph.Graph.ShowValue"] = true,
-            ["LineGraph.Gradient"] = true, ["LineGraph.ShowLastPoint"] = true,
-            ["LineGraph.HistoryCount"] = true, ["LineGraph.DefaultHeight"] = true,
-            ["PieGraph.DefaultSize"] = true, ["PieGraph.PaddingPercent"] = true,
-            ["PieGraph.Graph.BarWidthPercent"] = true, ["PieGraph.Graph.StartAngle"] = true,
-            GPU = true, ["GPU.LineGraph"] = true,
-            ["GPU.LineGraph.Utilization"] = true, ["GPU.LineGraph.Memory"] = true,
-            ["GPU.UtilizationFont"] = true, ["GPU.MemoryFont"] = true,
-            NetworkLineGraph = true, ["NetworkLineGraph.Download"] = true,
+            ["PieGraph.Graph.Label"] = true,
+            ["PieGraph.Graph.ValueFont"] = true,
+            ["PieGraph.Graph.EmptyColor"] = true,
+            ["PieGraph.Graph.ShowValue"] = true,
+            ["LineGraph.Gradient"] = true,
+            ["LineGraph.ShowLastPoint"] = true,
+            ["LineGraph.HistoryCount"] = true,
+            ["LineGraph.DefaultHeight"] = true,
+            ["PieGraph.DefaultSize"] = true,
+            ["PieGraph.PaddingPercent"] = true,
+            ["PieGraph.Graph.BarWidthPercent"] = true,
+            ["PieGraph.Graph.StartAngle"] = true,
+            GPU = true,
+            ["GPU.LineGraph"] = true,
+            ["GPU.LineGraph.Utilization"] = true,
+            ["GPU.LineGraph.Memory"] = true,
+            ["GPU.UtilizationFont"] = true,
+            ["GPU.MemoryFont"] = true,
+            NetworkLineGraph = true,
+            ["NetworkLineGraph.Download"] = true,
             ["NetworkLineGraph.Upload"] = true,
-            Temperature = true, ["Temperature.CPU"] = true, ["Temperature.GPU"] = true,
+            Temperature = true,
+            ["Temperature.CPU"] = true,
+            ["Temperature.GPU"] = true,
             ["Temperature.Disk"] = true,
             Colors = true,
         },
@@ -275,15 +298,20 @@ Rules.schema = {
 -- The config schema is generated from default_config.lua, not from Python constants.
 Rules.schema.config = {
     optionalPaths = {
-        LogPrefix = true, TemperatureUnit = true, TemperatureDecimals = true,
-        Partitions = true, ["Network.Interface"] = true,
+        LogPrefix = true,
+        TemperatureUnit = true,
+        TemperatureDecimals = true,
+        Partitions = true,
+        ["Network.Interface"] = true,
         ["Network.DownloadMaxBytesPerSecond"] = true,
         ["Network.UploadMaxBytesPerSecond"] = true,
         ["GPU.Driver"] = true,
-        ["Disk.ShowTemperature"] = true, ["Disk.ShowModel"] = true,
-        ["Disk.ShowType"] = true, ["Disk.UsageUpdateInterval"] = true,
-        ["Disk.TemperatureUpdateInterval"] = true, ["Disk.DeviceUpdateInterval"] = true,
-        ["Disk.FallbackMaxHDD"] = true, ["Disk.FallbackMaxSSD"] = true,
+        ["Disk.ShowTemperature"] = true,
+        ["Disk.ShowModel"] = true,
+        ["Disk.ShowType"] = true,
+        ["Disk.UsageUpdateInterval"] = true,
+        ["Disk.TemperatureUpdateInterval"] = true,
+        ["Disk.DeviceUpdateInterval"] = true,
     },
     overrides = { AMDGPUAddress = "string?", ["GPU.VideoCardName"] = "string?" },
 }
@@ -301,7 +329,7 @@ for _, graph in ipairs({ "LineGraph", "PieGraph", "BarGraph" }) do
 end
 Rules.schema.theme.optionalPaths["LineGraph.Grid.PartsY"] = true
 for _, graph in ipairs({ "PieGraph", "BarGraph" }) do
-    for _, field in ipairs({ "Graph.Dot", "Graph.Dot.Enabled", "Graph.Dot.Radius", "Graph.EndColor", "Graph.FillColor" }) do
+    for _, field in ipairs({ "Graph.Dot", "Graph.Dot.Enabled", "Graph.Dot.RadiusFactor", "Graph.EndColor" }) do
         Rules.schema.theme.optionalPaths[graph .. "." .. field] = true
     end
 end
@@ -318,8 +346,6 @@ Rules.schema.theme.optionalPaths["GPU.LineGraph.Utilization.Scale"] = true
 Rules.schema.theme.optionalPaths["GPU.LineGraph.Memory.Scale"] = true
 Rules.schema.theme.optionalPaths["NetworkLineGraph.Download.Text"] = true
 Rules.schema.theme.optionalPaths["NetworkLineGraph.Upload.Text"] = true
--- FillColor and FontColor are also hexadecimal colors.
-Rules.schema.theme.colorFields.FillColor = true
 for _, name in ipairs({ "Blue", "Cyan", "GridLine", "Muted", "Text", "Violet" }) do
     Rules.schema.theme.optionalPaths["Colors." .. name] = true
 end

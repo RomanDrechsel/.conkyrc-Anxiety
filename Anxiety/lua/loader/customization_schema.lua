@@ -11,8 +11,6 @@ return {
         ["Disk"] = {
             ["DeviceUpdateInterval"] = "number?",
             ["Enabled"] = "boolean?",
-            ["FallbackMaxHDD"] = "number?",
-            ["FallbackMaxSSD"] = "number?",
             ["ShowModel"] = "boolean?",
             ["ShowTemperature"] = "boolean?",
             ["ShowType"] = "boolean?",
@@ -89,15 +87,14 @@ return {
             },
             ["DefaultHeight"] = "number?",
             ["Graph?"] = {
-                ["Color"] = "color?",
                 ["Dot?"] = {
                     ["Color"] = "color?",
                     ["Enabled"] = "boolean?",
-                    ["Radius"] = "number?",
+                    ["RadiusFactor"] = "number?",
                 },
                 ["EndColor"] = "color?",
-                ["FillColor"] = "color?",
                 ["Scale"] = "number?",
+                ["StartColor"] = "string?",
             },
             ["Grid?"] = {
                 ["Color"] = "color?",
@@ -226,15 +223,13 @@ return {
             ["DefaultSize"] = "number?",
             ["Graph?"] = {
                 ["BarWidthPercent"] = "number?",
-                ["Color"] = "color?",
                 ["Dot?"] = {
                     ["Color"] = "color?",
                     ["Enabled"] = "boolean?",
-                    ["Radius"] = "number?",
+                    ["RadiusFactor"] = "number?",
                 },
                 ["EmptyColor"] = "color?",
                 ["EndColor"] = "color?",
-                ["FillColor"] = "color?",
                 ["Label?"] = {
                     ["Bold"] = "boolean",
                     ["FontColor"] = "color",
@@ -245,6 +240,7 @@ return {
                 ["Scale"] = "number?",
                 ["ShowValue"] = "boolean?",
                 ["StartAngle"] = "number?",
+                ["StartColor"] = "string?",
                 ["ValueFont?"] = {
                     ["Bold"] = "boolean",
                     ["FontColor"] = "color",

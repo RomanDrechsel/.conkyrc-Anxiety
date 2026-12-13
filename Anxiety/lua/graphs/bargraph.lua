@@ -1,14 +1,14 @@
 --- Renders a single value as a horizontal bar.
----@class BarGraph
----@field Config table Graph configuration.
----@field Height number Graph height in pixels.
+--- @class BarGraph
+--- @field Config table Graph configuration.
+--- @field Height number Graph height in pixels.
 BarGraph = {}
 BarGraph.__index = BarGraph
 
 --- Creates a bar graph with independent configuration.
----@param config table|nil Optional graph configuration.
----@param height number|nil Optional graph height in pixels.
----@return BarGraph instance
+--- @param config table|nil Optional graph configuration.
+--- @param height number|nil Optional graph height in pixels.
+--- @return BarGraph instance
 function BarGraph:new(config, height)
     local graph = setmetatable({}, self)
     graph.Config = TableMerge(Config.BarGraph, config)
@@ -17,11 +17,11 @@ function BarGraph:new(config, height)
 end
 
 --- Draws a filled bar for the supplied value.
----@param cr cairo_t Cairo drawing context.
----@param x number Horizontal coordinate in pixels.
----@param y number Vertical coordinate in pixels.
----@param data number|string|nil Measurement value.
----@return number|nil y
+--- @param cr cairo_t Cairo drawing context.
+--- @param x number Horizontal coordinate in pixels.
+--- @param y number Vertical coordinate in pixels.
+--- @param data number|string|nil Measurement value.
+--- @return number|nil y
 function BarGraph:Draw(cr, x, y, data)
     local graph = self.Config.Graph or {}
     local width = conky_window.width - x - Config.MarginX
@@ -40,12 +40,12 @@ function BarGraph:Draw(cr, x, y, data)
 
     GraphStyle.frame(cr, x, y, width, height, self.Config)
 
-    if fill > 0 and graph.Color then
+    if fill > 0 and graph.StartColor then
         GraphStyle.rounded(cr, x, y, fill, height, GraphStyle.number(self.Config.Radius, 5))
         if graph.EndColor then
-            GraphStyle.gradient(cr, x, y, x + fill, y, graph.Color, graph.EndColor)
+            GraphStyle.gradient(cr, x, y, x + fill, y, graph.StartColor, graph.EndColor)
         else
-            Draw:Color(cr, graph.Color)
+            Draw:Color(cr, graph.StartColor)
         end
         cairo_fill(cr)
     end
@@ -56,10 +56,9 @@ function BarGraph:Draw(cr, x, y, data)
     GraphStyle.border(cr, x, y, width, height, self.Config)
     cairo_restore(cr)
 
-    --TODO: add dot
-    --[[if graph.Dot and graph.Dot.Enabled then
-        GraphStyle.dot(cr, x + fill, y + height / 2, height, graph.Color, graph.Dot)
-    end]]
+    if graph.Dot and graph.Dot.Enabled ~= false then
+        GraphStyle.dot(cr, x + fill, y + height / 2, height, graph.EndColor or graph.StartColor, graph.Dot)
+    end
 
     return y + height
 end
