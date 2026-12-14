@@ -20,7 +20,7 @@
 --- @field CPU { Enabled: boolean? }
 --- @field RAM { Enabled: boolean? }
 --- @field Disk DiskConfig
---- @field Processes { Enabled: boolean?, UpdateInterval: number, MaxProcesses: number, SortBy: string, Descending: boolean, Decimals: integer }
+--- @field Processes { Enabled: boolean?, UseConkyNative: boolean?, UpdateInterval: number, MaxProcesses: number, SortBy: string, Descending: boolean, Decimals: integer }
 --- @field Partitions string[]
 --- @field Network { Enabled: boolean?, Interface: string, DownloadMaxBytesPerSecond: number, UploadMaxBytesPerSecond: number }
 --- @field AMDGPUAddress string|nil
@@ -46,7 +46,7 @@ return {
     },
     Processes = {
         Enabled = true,
-        UseConkyNative = false,  -- //TODO: add this and use conky_parse()
+        UseConkyNative = false,
         UpdateInterval = 2,
         MaxProcesses = 10,
         SortBy = "CPU",

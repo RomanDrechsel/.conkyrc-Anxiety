@@ -3,8 +3,9 @@
 
 --- Provides shared Cairo drawing and text layout operations.
 --- @class Draw
---- @field BackgroundImage cairo_surface_t|nil Cached PNG surface.
-Draw = { BackgroundImage = nil }
+--- @field _backgroundImage cairo_surface_t|nil Cached PNG surface.
+--- @field _currentFont FontStyle|nil Cached font name.
+Draw = { _backgroundImage = nil, _currentFont = nil }
 
 --- Draws the configured window image or background color.
 --- @param cr cairo_t Cairo drawing context.
@@ -14,20 +15,20 @@ function Draw:WindowBackground(cr, conky_window)
         return
     end
 
-    if Config.WindowBackgroundImage and not self.BackgroundImage then
-        self.BackgroundImage = cairo_image_surface_create_from_png(Config.WindowBackgroundImage)
+    if Config.WindowBackgroundImage and not self._backgroundImage then
+        self._backgroundImage = cairo_image_surface_create_from_png(Config.WindowBackgroundImage)
     end
 
     cairo_save(cr)
     cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE)
 
-    if self.BackgroundImage then
-        local width = cairo_image_surface_get_width(self.BackgroundImage)
-        local height = cairo_image_surface_get_height(self.BackgroundImage)
+    if self._backgroundImage then
+        local width = cairo_image_surface_get_width(self._backgroundImage)
+        local height = cairo_image_surface_get_height(self._backgroundImage)
 
         if width > 0 and height > 0 then
             cairo_scale(cr, conky_window.width / width, conky_window.height / height)
-            cairo_set_source_surface(cr, self.BackgroundImage, 0, 0)
+            cairo_set_source_surface(cr, self._backgroundImage, 0, 0)
             cairo_paint(cr)
         end
     elseif Config.WindowBackgroundColor then
@@ -217,8 +218,12 @@ end
 --- Applies the configured Cairo font family, size, weight and color.
 --- @param cr cairo_t Cairo drawing context.
 --- @param font FontStyle|nil Font style; nil leaves the current font unchanged.
+--- @return FontStyle|nil previous previous loaded font
 function Draw:Font(cr, font)
+    local previous = self._currentFont
     if font then
+        self._currentFont = font
+
         if font.FontFamily then
             local weight = CAIRO_FONT_WEIGHT_NORMAL
             if font.Bold then
@@ -232,6 +237,44 @@ function Draw:Font(cr, font)
 
         self:Color(cr, font.FontColor)
     end
+
+    return previous
+end
+
+--- @param cr cairo_t Cairo drawing context.
+--- @param font FontStyle|nil
+--- @return boolean
+function Draw:IsMonospaceFont(cr, font)
+    local prev_font = nil
+    if not font then
+        font = self._currentFont
+    else
+        prev_font = Draw:Font(cr, font)
+    end
+
+    local extents = cairo_text_extents_t:create()
+    local characters = { "i", "W", "M", "0", "1", ".", " " }
+
+    cairo_text_extents(cr, characters[1], extents)
+
+    local width = extents.x_advance
+
+    for i = 2, #characters do
+        cairo_text_extents(cr, characters[i], extents)
+
+        if math.abs(extents.x_advance - width) > 0.000001 then
+            if prev_font then
+                Draw:Font(cr, prev_font)
+            end
+            return false
+        end
+    end
+
+    if prev_font then
+        Draw:Font(cr, prev_font)
+    end
+
+    return width > 0
 end
 
 --- Applies a valid hexadecimal color to the Cairo source.
@@ -443,8 +486,14 @@ end
 --- Measures the maximum horizontal text advance in a collection.
 --- @param cr cairo_t Cairo drawing context.
 --- @param texts string|string[] Text or array of text strings to measure.
+--- @param font FontStyle|nil Font to use
 --- @return number width
-function TextWidth(cr, texts)
+function TextWidth(cr, texts, font)
+    local prev_font = nil
+    if font then
+        prev_font = Draw:Font(cr, font)
+    end
+
     if type(texts) ~= "table" then
         texts = { texts }
     end
@@ -458,14 +507,111 @@ function TextWidth(cr, texts)
         end
     end
 
+    if prev_font then
+        Draw:Font(cr, prev_font)
+    end
+
     return width
 end
 
 --- Returns the height of the current Cairo font.
 --- @param cr cairo_t Cairo drawing context.
+--- @param font FontStyle|nil Font to use
 --- @return number height
-function GetFontHeight(cr)
+function GetFontHeight(cr, font)
+    local prev_font = nil
+    if font then
+        prev_font = Draw:Font(cr, font)
+    end
+
     local font_extents = cairo_font_extents_t:create()
     cairo_font_extents(cr, font_extents)
+
+    if prev_font then
+        Draw:Font(cr, prev_font)
+    end
+
     return font_extents.height
+end
+
+-- Shortens text to the available Cairo width and appends a suffix.
+--- @param cr cairo_t Cairo drawing context.
+--- @param text string|nil Text to display.
+--- @param maxWidth number Maximum text advance in pixels.
+--- @param suffix string|nil Suffix appended to shortened text.
+--- @param font FontStyle|nil Font to use.
+--- @return string text
+function TrimTextToWidth(cr, text, maxWidth, suffix, font)
+    if not cr or not text or type(text) ~= "string" or text == "" or not maxWidth or maxWidth <= 0 then
+        return ""
+    end
+
+    suffix = suffix or "…"
+
+    local extents = cairo_text_extents_t:create()
+    --- Measures text advance using the current Cairo font.
+    --- @param value string Text to measure.
+    --- @return number width
+    local function getWidth(value)
+        local prev_font = nil
+        if font then
+            prev_font = Draw:Font(cr, font)
+        end
+
+        cairo_text_extents(cr, value, extents)
+
+        if prev_font then
+            Draw:Font(cr, prev_font)
+        end
+
+        return extents.x_advance
+    end
+
+    local width = getWidth(text)
+
+    -- check if original text fits
+    if width <= maxWidth then
+        return text
+    end
+
+    -- reduce text char by char until it fits
+    while #text > 0 do
+        local offset = utf8.offset(text, -1)
+
+        if not offset then
+            return suffix
+        end
+
+        text = text:sub(1, -2)
+        if getWidth(text .. suffix) <= maxWidth then
+            return text .. suffix
+        end
+    end
+
+    if getWidth(suffix) <= maxWidth then
+        return suffix
+    end
+
+    return ""
+end
+
+--- Returns the maximum number of characters that can be displayed in the given width.
+--- @param cr cairo_t Cairo drawing context.
+--- @param width number Width in pixels.
+--- @param font FontStyle|nil Font to check the width of
+--- @return number maxCharacters
+function GetMaxCharacters(cr, width, font)
+    local prev_font = nil
+    if font then
+        prev_font = Draw:Font(cr, font)
+    end
+
+    local extents = cairo_text_extents_t:create()
+    cairo_text_extents(cr, "M", extents)
+
+    if prev_font then
+        Draw:Font(cr, prev_font)
+    end
+
+    return math.floor(width / extents.x_advance)
 end
