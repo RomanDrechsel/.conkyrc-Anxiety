@@ -17,6 +17,7 @@
 --- @field PieGraph PieGraphTheme Pie graph defaults.
 --- @field BarGraph BarGraphTheme Bar graph defaults.
 --- @field GPU GPUTheme GPU-specific styles.
+--- @field Processes ProcessesTheme Top-processes specific styles
 --- @field NetworkLineGraph { Download: NetworkGraph, Upload: NetworkGraph } Network graph styles.
 --- @field Temperature { Disk: TemperatureProfile, CPU: TemperatureProfile, GPU: TemperatureProfile } Temperature color profiles.
 
@@ -97,6 +98,9 @@
 --- @field LineGraph { Utilization: LineStyle, Memory: LineStyle }
 --- @field UtilizationFont FontStyle
 --- @field MemoryFont FontStyle
+
+--- @class ProcessesTheme
+--- @field ColumnsGap number gap between columns in processes list
 
 --- @class NetworkGraph
 --- @field LineColor string Line color.
@@ -264,6 +268,11 @@ Theme = {
         },
         UtilizationFont = _ENV.font(dataFont, 14, colors.Cyan, false),
         MemoryFont = _ENV.font(dataFont, 14, colors.Violet, false),
+    },
+
+    -- top processes
+    Processes = {
+        ColumnsGap = 10,
     },
 
     -- Download and upload visualization.

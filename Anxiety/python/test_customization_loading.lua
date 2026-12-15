@@ -6,6 +6,7 @@ local Definitions = require("loader.widget_definitions")
 local Customization = require("loader.customization")
 local Schema = require("loader.customization_schema")
 function Log() end
+
 local directory = os.tmpname()
 os.remove(directory)
 local quoted = "'" .. directory:gsub("'", "'\\''") .. "'"
@@ -16,11 +17,11 @@ local function write(file, content)
     handle:close()
 end
 local function run()
-    local settings = { "return { Theme = 'test', Partitions = {}," }
+    local settings = { "return { Theme = 'test', Disk.Partitions = {}," }
     for _, definition in ipairs(Definitions) do
-        settings[#settings + 1] = definition.Name .. " = { Enabled = false },"
+        settings[#settings+1] = definition.Name .. " = { Enabled = false },"
     end
-    settings[#settings + 1] = "}"
+    settings[#settings+1] = "}"
     write("config.lua", table.concat(settings, "\n"))
     write("themes/test.lua", [[
         Theme = {

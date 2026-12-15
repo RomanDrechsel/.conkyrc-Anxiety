@@ -1,12 +1,12 @@
 --- Reads Linux hardware monitoring data without lm-sensors.
----@class Hwmon
+--- @class Hwmon
 local Hwmon = {}
 Hwmon.__index = Hwmon
 
----@class HwmonSensor
----@field Path string Resolved hwmon directory.
----@field Device string Resolved physical device path.
----@field Driver string hwmon driver name.
+--- @class HwmonSensor
+--- @field Path string Resolved hwmon directory.
+--- @field Device string Resolved physical device path.
+--- @field Driver string hwmon driver name.
 
 local DISCOVER = [[
 for p in /sys/class/hwmon/hwmon*; do
@@ -24,12 +24,12 @@ done
 ]]
 
 --- Creates a reader
----@return Hwmon
+--- @return Hwmon
 function Hwmon:new() return setmetatable({}, self) end
 
 --- Reads a temperature attribute in degrees Celsius.
----@param path string
----@return number|nil
+--- @param path string
+--- @return number|nil
 function Hwmon:ReadTemperature(path)
     local value = ReadNumberFromFile(path)
 
@@ -41,14 +41,14 @@ function Hwmon:ReadTemperature(path)
 end
 
 --- Discovers sensors and resolves only the requested block device paths.
----@param names? string[] Kernel block device names.
----@return string|nil
+--- @param names? string[] Kernel block device names.
+--- @return string|nil
 function Hwmon:Discover(names)
     local arguments = {}
 
     for _, name in ipairs(names or {}) do
         -- Quote kernel names before passing them to the shell.
-        arguments[#arguments + 1] = "'" .. name:gsub("'", "'\\''") .. "'"
+        arguments[#arguments+1] = "'" .. name:gsub("'", "'\\''") .. "'"
     end
 
     local blocks = ""
@@ -65,25 +65,24 @@ done
 end
 
 --- Parses discovery output into block paths and sensor records.
----@param output string|nil
----@return table<string, string> paths
----@return HwmonSensor[] sensors
+--- @param output string|nil
+--- @return table<string, string> paths
+--- @return HwmonSensor[] sensors
 function Hwmon:Parse(output)
     local paths, sensors = {}, {}
 
     for line in (output or ""):gmatch("[^\n]+") do
         local kind, name, path, driver = line:match(
-                                             "^([^\t]+)\t([^\t]+)\t([^\t]+)\t?(.*)$")
+            "^([^\t]+)\t([^\t]+)\t([^\t]+)\t?(.*)$")
 
         if kind == "block" then
             paths[name] = path
-
         elseif kind == "sensor" and name:match("^/sys/devices/.+/hwmon%d+$") and
             driver ~= "" then
-            sensors[#sensors + 1] = {
+            sensors[#sensors+1] = {
                 Path = name,
                 Device = path,
-                Driver = driver
+                Driver = driver,
             }
         end
     end
@@ -92,19 +91,17 @@ function Hwmon:Parse(output)
 end
 
 --- Finds the closest matching ancestor; ambiguous matches are rejected.
----@param path string|nil
----@param driver string
----@param sensors HwmonSensor[]
----@return string|nil
+--- @param path string|nil
+--- @param driver string
+--- @param sensors HwmonSensor[]
+--- @return string|nil
 function Hwmon:FindSensor(path, driver, sensors)
     if not path then return nil end
 
     local best, bestLength, ambiguous = nil, 0, false
 
     for _, sensor in ipairs(sensors) do
-        local matches =
-            path == sensor.Device or path:sub(1, #sensor.Device + 1) ==
-                sensor.Device .. "/"
+        local matches = path == sensor.Device or path:sub(1, #sensor.Device + 1) == sensor.Device .. "/"
 
         if sensor.Driver == driver and matches then
             local length = #sensor.Device

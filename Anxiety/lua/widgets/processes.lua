@@ -10,11 +10,10 @@
 --- @class Column
 --- @field X1 number left edge X-coordinate
 --- @field X2 number right edge X-coordinate
---- @field MaxChars number? Maximum number of characters to display.
+--- @field MaxChars integer? Maximum number of characters to display.
 
 --- all 4 columns infos
 --- @class Columns
---- @field Gap number? Gap between columns.
 --- @field Name Column left-edge X-Coodinate, width, and max chars of process-name column
 --- @field PID Column left-egde X-Coodinate and width of process-pid column
 --- @field CPU Column left-edge X-Coodinate and width of process-cpu column
@@ -26,6 +25,7 @@
 --- @field _columns Columns|nil X-Coordinate and width of columns
 --- @field _updateTimer Timer|nil Timer to update process-data if Config.Processes.UseConkyNative is false
 --- @field _dataFont FontStyle|nil FontStyle to use for process-data
+--- @field _numProcesses integer|nil Number of processes to show
 Processes = {}
 Processes.__index = Processes
 
@@ -36,6 +36,7 @@ function Processes:new()
         _processes = {},
         _columns = nil,
         _dataFont = Config.Text.Info,
+        _numProcesses = nil,
     }, self)
     p._updateTimer = (not Config.Processes.UseConkyNative and Timer:new(Config.Processes.UpdateInterval)) or nil
     return p
@@ -63,56 +64,60 @@ function Processes:Display(cr, y)
     Draw:LeftText(cr, Locale.Name, y)
     Draw:RightText(cr, Locale.PID, y, Config.MarginX + self._columns.PID.X2)
     Draw:RightText(cr, Locale.CPU, y, Config.MarginX + self._columns.CPU.X2)
-    _, y = Draw:RightText(cr, Locale.MEM, y, Config.MarginX + self._columns.Mem.X2)
+    y = select(2, Draw:RightText(cr, Locale.MEM, y, Config.MarginX + self._columns.Mem.X2))
 
     Draw:Font(cr, self._dataFont)
-    if Config.Processes.UseConkyNative then
-        for i = 1, 10, 1 do
-            if y + GetFontHeight(cr) > conky_window.height then
-                -- the next process does not fit on the screen
-                break
-            end
 
-            local p_name = Trim(conky_parse("${top name " .. i .. " }"))
-            p_name = (self._columns.Name.MaxChars and p_name:sub(1, self._columns.Name.MaxChars)) or TrimTextToWidth(cr, p_name, self._columns.Name.X2 - self._columns.Name.X1)
-
-            Draw:LeftText(cr, p_name, y)
-            local txt = Trim(conky_parse("${top pid " .. i .. " }")) or "";
-            local y1 = select(2, Draw:RightText(cr, txt, y, Config.MarginX + self._columns.PID.X2))
-            txt = Trim(conky_parse("${top cpu " .. i .. " }")) or "";
-            if txt then
-                txt = txt .. "%"
-            end
-            local y2 = select(2, Draw:RightText(cr, txt, y, Config.MarginX + self._columns.CPU.X2))
-            txt = Trim(conky_parse("${top mem_res " .. i .. " }")) or "";
-            local y3 = select(2, Draw:RightText(cr, txt, y, Config.MarginX + self._columns.Mem.X2))
-            y = math.max(y1, y2, y3)
+    for i = 1, self:_maxProcesses(cr, y), 1 do
+        if y + GetFontHeight(cr) > conky_window.height then
+            -- the next process does not fit on the screen
+            break
         end
-    else
-        for _, process in ipairs(self._processes) do
-            -- process name
-            local p_name = (self._columns.Name.MaxChars and process.Name:sub(1, self._columns.Name.MaxChars)) or TrimTextToWidth(cr, Trim(process.Name), self._columns.Name.X2 - self._columns.Name.X1)
 
-            Draw:LeftText(cr, p_name, y)
+        local txt_name = ""
+        local txt_pid = ""
+        local txt_cpu = ""
+        local txt_mem = ""
 
-            -- process PID
-            local y1 = select(2, Draw:RightText(cr, tostring(process.PID), y, Config.MarginX + self._columns.PID.X2))
+        if Config.Processes.UseConkyNative then
+            txt_name = Trim(conky_parse("${top name " .. i .. " }"))
+            txt_name = (self._columns.Name.MaxChars and txt_name:sub(1, self._columns.Name.MaxChars)) or TrimTextToWidth(cr, txt_name, self._columns.Name.X2 - self._columns.Name.X1)
 
-            -- proccess CPU usage
-            local cpu_txt = string.format("%." .. p_config.Decimals .. "f%%", process.CPU)
-            local y2 = select(2, Draw:RightText(cr, cpu_txt, y, Config.MarginX + self._columns.CPU.X2))
-
-            -- process memory usage
-            local mem_txt = FormatBytes(process.Memory, 1)
-            local y3 = select(2, Draw:RightText(cr, mem_txt, y, Config.MarginX + self._columns.Mem.X2))
-            y = math.max(y1, y2, y3)
+            txt_pid = Trim(conky_parse("${top pid " .. i .. " }")) or ""
+            txt_cpu = Trim(conky_parse("${top cpu " .. i .. " }")) or ""
+            if txt_cpu and txt_cpu ~= "" then
+                txt_cpu = txt_cpu .. "%"
+            end
+            txt_mem = Trim(conky_parse("${top mem_res " .. i .. " }")) or ""
+        else
+            local process = self._processes[i]
+            txt_name = process.Name
+            if Config.Processes.TrimPaths == false then
+                if self._columns.Name.MaxChars then
+                    txt_name = txt_name:sub(self._columns.Name.MaxChars * -1)
+                end
+                txt_name = TrimTextToWidth(cr, Trim(process.Name), self._columns.Name.X2 - self._columns.Name.X1, "…", self._dataFont, true)
+            else
+                if self._columns.Name.MaxChars then
+                    txt_name = txt_name:sub(1, self._columns.Name.MaxChars)
+                end
+                txt_name = TrimTextToWidth(cr, Trim(process.Name), self._columns.Name.X2 - self._columns.Name.X1, "…")
+            end
+            txt_pid = tostring(process.PID)
+            txt_cpu = string.format("%." .. p_config.Decimals .. "f%%", process.CPU)
+            txt_mem = FormatBytes(process.Memory, 1)
         end
+
+        Draw:LeftText(cr, txt_name, y)
+        local y1 = select(2, Draw:RightText(cr, txt_pid, y, Config.MarginX + self._columns.PID.X2))
+        local y2 = select(2, Draw:RightText(cr, txt_cpu, y, Config.MarginX + self._columns.CPU.X2))
+        local y3 = select(2, Draw:RightText(cr, txt_mem, y, Config.MarginX + self._columns.Mem.X2))
+        y = math.max(y1, y2, y3)
     end
 
     return y
 end
 
---- Updates the cached process information.
 --- Updates the cached process list.
 --- @param cr cairo_t
 function Processes:Update(cr)
@@ -139,23 +144,26 @@ function Processes:Update(cr)
 
     self._processes = {}
 
-    local output = ReadCli("LC_ALL=C ps -ww -eo pid=,pcpu=,rss=,exe=,comm= --sort=" .. sort .. " | head -n " .. Config.Processes.MaxProcesses)
+    local output = ReadCli("LC_ALL=C ps -ww -eo pid=,pcpu=,rss=,comm=,exe= --sort=" .. sort .. " --delimiter '|' | head -n " .. self:_maxProcesses(cr))
     if not output or output == "" then
         return
     end
 
     for line in output:gmatch("[^\n]+") do
-        local pid, cpu, memory, exe, name = Trim(line):match("^%s*(%d+)%s+([%d.]+)%s+(%d+)%s+(%S+)%s+(.+)$")
+        local pid, cpu, rss, comm, exe = Trim(line):match("^%s*(%d+)%s*|%s*([%d.]+)%s*|%s*(%d+)%s*|([^|]*)|(.+)$")
         if exe and exe ~= "-" and exe ~= "" then
-            name = exe:match("([^/]+)$") or name
+            comm = exe
+            if Config.Processes.TrimPaths ~= false then
+                comm = comm:match("([^/]+)$") or comm
+            end
         end
 
-        if pid and cpu and memory and name then
+        if pid and cpu and rss and comm then
             self._processes[#self._processes+1] = {
                 PID = tonumber(pid) or 0,
                 CPU = tonumber(cpu) or 0,
-                Memory = tonumber(memory) * 1024,
-                Name = name,
+                Memory = tonumber(rss) * 1024,
+                Name = comm,
             }
         end
     end
@@ -163,12 +171,18 @@ end
 
 --- calulates, how many proccesses can be displayed before the bottom edge of the conky window is arrived
 --- @private
---- @param cr cairo_t
+--- @param cr cairo_t cairo context
+--- @param y integer? y coordinate of the top edge of the conky window, if nil, the self._numProccesses is returned until y is set
 --- @return integer
-function Processes:_maxProcesses(cr)
-    -- TODO: use conky_window.height, GetFontSize() and Y offset to calulate how much processes can be displayed
-    -- TODO: max.min() with Config.Processes.MaxProcesses
-    return Config.Processes.MaxProcesses
+function Processes:_maxProcesses(cr, y)
+    if self._numProcesses == nil and y then
+        local font_line = GetFontHeight(cr, self._dataFont)
+        local remainingSpace = conky_window.height - y
+        local remaining_lines = math.floor(remainingSpace / font_line)
+        self._numProcesses = math.min(Config.Processes.MaxProcesses or 10, remaining_lines)
+    end
+
+    return self._numProcesses or Config.Processes.MaxProcesses or 10
 end
 
 --- calculates the width of each column
@@ -183,17 +197,15 @@ function Processes:_calcColumns(cr, font)
     end
 
     if Draw:IsMonospaceFont(cr) then
-        -- gap between the columns
-        local gap = 5  -- TODO: config option
         -- width of the longest PID
         local maxPID = ReadNumberFromFile("/proc/sys/kernel/pid_max") or 4194304
         local pidWidth = TextWidth(cr, tostring(maxPID))
         -- width of the longest CPU usage (100.0%)
         local cpuWidth = TextWidth(cr, string.format("%." .. Config.Processes.Decimals .. "f%%", 100))
-        -- width of the longest memory usage (500.0GiB)
-        local memWidth = TextWidth(cr, FormatBytes(500 * 1024 ^ 3))
+        -- width of the longest memory usage (5000.0GiB)
+        local memWidth = TextWidth(cr, FormatBytes(1000 * 1024 ^ 3, 1))
         -- width of the process Name
-        local nameWidth = conky_window.width - (2 * Config.MarginX) - (3 * gap) - pidWidth - cpuWidth - memWidth
+        local nameWidth = conky_window.width - (2 * Config.MarginX) - (3 * Config.Processes.ColumnsGap) - pidWidth - cpuWidth - memWidth
         -- maximum length of a process Name
         local maxNameChars = GetMaxCharacters(cr, nameWidth)
 
@@ -202,23 +214,22 @@ function Processes:_calcColumns(cr, font)
         end
 
         return {
-            Gap = gap,
             Name = {
                 X1 = 0,
                 X2 = nameWidth,
                 MaxChars = maxNameChars,
             },
             PID = {
-                X1 = nameWidth + gap,
-                X2 = nameWidth + gap + pidWidth,
+                X1 = nameWidth + Config.Processes.ColumnsGap,
+                X2 = nameWidth + Config.Processes.ColumnsGap + pidWidth,
             },
             CPU = {
-                X1 = nameWidth + pidWidth + (2 * gap),
-                X2 = nameWidth + pidWidth + (2 * gap) + cpuWidth,
+                X1 = nameWidth + pidWidth + (2 * Config.Processes.ColumnsGap),
+                X2 = nameWidth + pidWidth + (2 * Config.Processes.ColumnsGap) + cpuWidth,
             },
             Mem = {
-                X1 = nameWidth + pidWidth + cpuWidth + (3 * gap),
-                X2 = nameWidth + pidWidth + cpuWidth + (3 * gap) + memWidth,
+                X1 = nameWidth + pidWidth + cpuWidth + (3 * Config.Processes.ColumnsGap),
+                X2 = nameWidth + pidWidth + cpuWidth + (3 * Config.Processes.ColumnsGap) + memWidth,
             },
         }
     else
@@ -229,11 +240,9 @@ end
 --- calculates the width of each column by using proportions of the window width
 --- @return Columns columns
 function Processes:_calcColumnsProportionalFont()
-    local gap = 5
-    local column_width = ((conky_window.width - (2 * Config.MarginX)) / 5) + gap
+    local column_width = ((conky_window.width - (2 * Config.MarginX)) / 5) + Config.Processes.ColumnsGap
     local column_width_processes = conky_window.width - (2 * Config.MarginX) - (3 * column_width)
     return {
-        Gap = 5,
         Name = {
             X1 = 0,
             X2 = column_width_processes,

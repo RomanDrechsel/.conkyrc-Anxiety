@@ -11,6 +11,9 @@ return {
         ["Disk"] = {
             ["DeviceUpdateInterval"] = "number?",
             ["Enabled"] = "boolean?",
+            ["Partitions?"] = {
+                ["$array"] = "string",
+            },
             ["ShowModel"] = "boolean?",
             ["ShowTemperature"] = "boolean?",
             ["ShowType"] = "boolean?",
@@ -30,12 +33,15 @@ return {
             ["Interface"] = "string?",
             ["UploadMaxBytesPerSecond"] = "number?",
         },
-        ["Partitions?"] = {
-            ["$array"] = "string",
-        },
         ["Processes"] = {
+            ["Decimals"] = "number",
+            ["Descending"] = "boolean",
             ["Enabled"] = "boolean?",
+            ["MaxProcesses"] = "number",
+            ["SortBy"] = "string",
+            ["TrimPaths"] = "boolean",
             ["UpdateInterval"] = "number",
+            ["UseConkyNative"] = "boolean",
         },
         ["RAM"] = {
             ["Enabled"] = "boolean?",
@@ -255,6 +261,9 @@ return {
                 ["PartsX"] = "number?",
             },
             ["PaddingPercent"] = "number?",
+        },
+        ["Processes"] = {
+            ["ColumnsGap"] = "number",
         },
         ["Temperature?"] = {
             ["CPU?"] = {

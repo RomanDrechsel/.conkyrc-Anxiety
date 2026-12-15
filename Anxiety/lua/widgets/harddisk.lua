@@ -11,7 +11,7 @@ local Disk = { Graphs = {}, Storage = Storage:new() }
 --- @param y number
 --- @return number y
 function Disk:Display(cr, y)
-    local partitions = (Config.Partitions or {})  --[=[@as string[]]=]
+    local partitions = (Config.Disk.Partitions or {})  --[=[@as string[]]=]
     if #partitions == 0 then return y end
 
     local config = Config.Disk or {}
@@ -73,7 +73,7 @@ end
 --- Refreshes capacity and device data independently of the drawing cycle.
 function Disk:Update()
     --- @type string[]
-    local partitions = Config.Partitions or {}
+    local partitions = Config.Disk.Partitions or {}
     if #partitions > 0 then self.Storage:Update(partitions, Config.Disk) end
 end
 

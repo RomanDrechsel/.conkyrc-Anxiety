@@ -18,21 +18,6 @@ function IsEmpty(string)
     return string == nil or string == ""
 end
 
---- Checks whether an array contains the supplied value.
---- @generic T
---- @param tab T[] Array to search.
---- @param val T Value to find.
---- @return boolean found
-function InArray(tab, val)
-    for _, value in ipairs(tab) do
-        if value == val then
-            return true
-        end
-    end
-
-    return false
-end
-
 --- Checks whether a color is a six- or eight-digit hexadecimal string.
 --- @param color string|nil Hexadecimal color.
 --- @return boolean valid
@@ -124,13 +109,6 @@ function ReadCli(command)
     return output
 end
 
---- Quotes a value for use as a single shell argument.
---- @param value any Value converted to a shell-safe string.
---- @return string quoted
-function ShellQuote(value)
-    return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
-end
-
 --- Checks whether a validated executable name is available in PATH.
 --- @param command string Shell command or executable name.
 --- @return boolean exists
@@ -145,47 +123,6 @@ function CommandExists(command)
     end
 
     return os.execute("command -v " .. command .. " >/dev/null 2>&1") == true
-end
-
---- Checks whether the given path is a directory.
---- @param path string File path or schema property path.
---- @return boolean exists
-function DirExists(path)
-    return os.execute("test -d " .. ShellQuote(path)) == true
-end
-
---- Checks whether the given path is a regular file.
---- @param path string File path or schema property path.
---- @return boolean exists
-function FileExists(path)
-    return os.execute("test -f " .. ShellQuote(path)) == true
-end
-
---- Converts a numeric value and rounds it using floor(value + 0.5).
---- @param number number|string|nil Numeric input.
---- @return number|nil rounded
-function FloatToNumber(number)  -- TODO: replace with Round()
-    number = tonumber(number)
-    if number then
-        return math.floor(number + 0.5)
-    end
-    return nil
-end
-
---- Round a number to a specified number of decimal places.
---- @param number number|string|nil Number to round.
---- @param decimals number|string|nil Number of decimal places to round to. Defaults to 0.
---- @return number|nil rounded
-function Round(number, decimals)
-    number = tonumber(number)
-    decimals = tonumber(decimals) or 0
-
-    if not number then
-        return nil
-    end
-
-    local mult = 10 ^ (decimals or 0)
-    return math.floor(tonumber(number) * mult + 0.5) / mult
 end
 
 --- Recursively copies a table and its nested tables.
@@ -305,26 +242,6 @@ function ParseBoolean(value)
     end
 
     return nil
-end
-
---- Splits a string using a Lua pattern delimiter.
---- @param str string Input text.
---- @param delimiter string|nil Lua pattern separating fields.
---- @return string[] parts
-function Split(str, delimiter)
-    if delimiter == nil then
-        delimiter = "\n"
-    end
-    local result = {}
-    local from = 1
-    local delim_from, delim_to = string.find(str, delimiter, from)
-    while delim_from do
-        table.insert(result, string.sub(str, from, delim_from - 1))
-        from = delim_to + 1
-        delim_from, delim_to = string.find(str, delimiter, from)
-    end
-    table.insert(result, string.sub(str, from))
-    return result
 end
 
 --- Converts a value into a diagnostic string recursively.

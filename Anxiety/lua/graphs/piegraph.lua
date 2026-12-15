@@ -57,7 +57,7 @@ function PieGraph:Draw(cr, x, y, data, label)
         scale = 100
     end
 
-    local value = GraphStyle.number(data, 0) + 50  -- TODO: remove "+50"
+    local value = GraphStyle.number(data, 0)
     local fraction = Clamp(value / scale, 0, 1)
     local start = math.rad(GraphStyle.number(graph.StartAngle, -90) or -90)
     cairo_save(cr)

@@ -1,58 +1,58 @@
 --- Contains normalized GPU memory statistics.
----@class GPU_MemoryInfo
----@field Used number|nil Used bytes.
----@field Maximum number|nil Total bytes.
----@field Percent number|nil Utilization percentage.
----@field String string Formatted memory usage.
+--- @class GPU_MemoryInfo
+--- @field Used number|nil Used bytes.
+--- @field Maximum number|nil Total bytes.
+--- @field Percent number|nil Utilization percentage.
+--- @field String string Formatted memory usage.
 
 --- Contains GPU utilization and its display text.
----@class GPU_UtilizationInfo
----@field Value number|nil Utilization percentage.
----@field String string Formatted utilization.
+--- @class GPU_UtilizationInfo
+--- @field Value number|nil Utilization percentage.
+--- @field String string Formatted utilization.
 
 --- Contains raw AMD sysfs readings.
----@class GPU_AMD_Data
----@field Utilization number|nil GPU utilization percentage.
----@field VRAMUsed number|nil Used bytes.
----@field VRAMTotal number|nil Total bytes.
----@field Edge number|nil Edge temperature in millidegrees Celsius.
----@field Junction number|nil Junction temperature in millidegrees Celsius.
----@field MemoryTemperature number|nil VRAM temperature in millidegrees Celsius.
----@field Fan number|nil Fan speed in RPM.
----@field PWM number|nil Fan PWM setting.
----@field PWMMaximum number|nil Maximum PWM setting.
----@field Power number|nil Power draw in microwatts.
----@field PowerLimit number|nil Power limit in microwatts.
+--- @class GPU_AMD_Data
+--- @field Utilization number|nil GPU utilization percentage.
+--- @field VRAMUsed number|nil Used bytes.
+--- @field VRAMTotal number|nil Total bytes.
+--- @field Edge number|nil Edge temperature in millidegrees Celsius.
+--- @field Junction number|nil Junction temperature in millidegrees Celsius.
+--- @field MemoryTemperature number|nil VRAM temperature in millidegrees Celsius.
+--- @field Fan number|nil Fan speed in RPM.
+--- @field PWM number|nil Fan PWM setting.
+--- @field PWMMaximum number|nil Maximum PWM setting.
+--- @field Power number|nil Power draw in microwatts.
+--- @field PowerLimit number|nil Power limit in microwatts.
 
 --- Contains AMD temperature readings in Celsius and formatted text.
----@class GPU_AMD_Temperature
----@field GPU_Temperature number|nil Edge temperature.
----@field GPU_Hotspot number|nil Junction temperature.
----@field GPU_Max number|nil Edge maximum.
----@field GPU_Critical number|nil Edge critical limit.
----@field GPU_HotspotCritical number|nil Junction critical limit.
----@field VRAM_Temperature number|nil VRAM temperature.
----@field VRAM_MaxTemperature number|nil VRAM maximum.
----@field VRAM_Critical number|nil VRAM critical limit.
----@field GPU_Temperature_Str string Formatted GPU temperature.
----@field VRAM_Temperature_Str string Formatted VRAM temperature.
+--- @class GPU_AMD_Temperature
+--- @field GPU_Temperature number|nil Edge temperature.
+--- @field GPU_Hotspot number|nil Junction temperature.
+--- @field GPU_Max number|nil Edge maximum.
+--- @field GPU_Critical number|nil Edge critical limit.
+--- @field GPU_HotspotCritical number|nil Junction critical limit.
+--- @field VRAM_Temperature number|nil VRAM temperature.
+--- @field VRAM_MaxTemperature number|nil VRAM maximum.
+--- @field VRAM_Critical number|nil VRAM critical limit.
+--- @field GPU_Temperature_Str string Formatted GPU temperature.
+--- @field VRAM_Temperature_Str string Formatted VRAM temperature.
 
 --- Monitors AMD GPUs through DRM and hwmon sysfs interfaces.
----@class GPU_AMD
----@field Path string|nil Selected DRM device path.
----@field HwmonPath string|nil Selected hwmon path.
----@field PCIAddress string|nil PCI slot address.
----@field Driver string|nil Kernel driver name.
----@field DriverVersion string|nil Driver version or kernel release.
----@field CardName string|nil Graphics card name.
----@field LineGraph LineGraph|nil Utilization history.
----@field private _timerEveryMin Timer|nil Device discovery timer.
----@field private _data GPU_AMD_Data Cached hardware readings.
+--- @class GPU_AMD
+--- @field Path string|nil Selected DRM device path.
+--- @field HwmonPath string|nil Selected hwmon path.
+--- @field PCIAddress string|nil PCI slot address.
+--- @field Driver string|nil Kernel driver name.
+--- @field DriverVersion string|nil Driver version or kernel release.
+--- @field CardName string|nil Graphics card name.
+--- @field LineGraph LineGraph|nil Utilization history.
+--- @field private _timerEveryMin Timer|nil Device discovery timer.
+--- @field private _data GPU_AMD_Data Cached hardware readings.
 GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil, _timerEveryMin = nil }
 GPU_AMD.__index = GPU_AMD
 
 --- Initializes the AMD GPU measurements widget.
----@return GPU_AMD instance
+--- @return GPU_AMD instance
 function GPU_AMD:new()
     local gpu = setmetatable({ _data = {} }, self)
     gpu.Path, gpu.PCIAddress, gpu.Driver = gpu:_findDevice()
@@ -70,7 +70,7 @@ function GPU_AMD:new()
 end
 
 --- Creates the utilization and VRAM graph when enabled.
----@private
+--- @private
 function GPU_AMD:_configureGraph()
     self.LineGraph = nil
     local graph = Config.LineGraph and Config.LineGraph.Graph
@@ -90,7 +90,7 @@ function GPU_AMD:_configureGraph()
 end
 
 --- Refreshes the hwmon path, card name and kernel driver version.
----@private
+--- @private
 function GPU_AMD:_runOncePerMin()
     if not self.Path then
         return
@@ -117,7 +117,7 @@ function GPU_AMD:_runOncePerMin()
 end
 
 --- Reads GPU utilization, VRAM, temperature, fan and power from sysfs.
----@private
+--- @private
 function GPU_AMD:_readMeasurements()
     local data = {}
     if not self.Path then
@@ -157,9 +157,9 @@ function GPU_AMD:Update()
 end
 
 --- Draws the AMD GPU measurements widget and returns the next vertical position.
----@param cr cairo_t Cairo drawing context.
----@param y number Vertical coordinate in pixels.
----@return number y
+--- @param cr cairo_t Cairo drawing context.
+--- @param y number Vertical coordinate in pixels.
+--- @return number y
 function GPU_AMD:Display(cr, y)
     if not self.Path then
         return y
@@ -201,10 +201,10 @@ function GPU_AMD:Display(cr, y)
     local centerOffset = conky_window.width * -0.1
 
     --- Draws a label, temperature and measurement, advancing the enclosing Y position.
-    ---@param label string|nil Text to display.
-    ---@param temperature string Text to display.
-    ---@param measurement string Text to display.
-    ---@param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
+    --- @param label string|nil Text to display.
+    --- @param temperature string Text to display.
+    --- @param measurement string Text to display.
+    --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
         Draw:Font(cr, Config.Text.Label)
         local _, y2 = Draw:LeftText(cr, label, y)
@@ -229,8 +229,8 @@ function GPU_AMD:Display(cr, y)
 end
 
 --- Returns byte counts, utilization percentage and formatted VRAM usage.
----@private
----@return GPU_MemoryInfo memory
+--- @private
+--- @return GPU_MemoryInfo memory
 function GPU_AMD:_formatVRAM()
     local used = self._data.VRAMUsed
     local maximum = self._data.VRAMTotal
@@ -238,7 +238,7 @@ function GPU_AMD:_formatVRAM()
     local result = {
         Used = used,
         Maximum = maximum,
-        String = Locale.NA
+        String = Locale.NA,
     }
 
     if used ~= nil or maximum ~= nil then
@@ -255,12 +255,12 @@ function GPU_AMD:_formatVRAM()
 end
 
 --- Formats the current GPU and VRAM temperatures and available thermal details.
----@private
----@return GPU_AMD_Temperature temperature
+--- @private
+--- @return GPU_AMD_Temperature temperature
 function GPU_AMD:_formatTemperature()
     --- Converts millidegrees Celsius to degrees Celsius.
-    ---@param value number|nil Temperature in millidegrees Celsius.
-    ---@return number|nil temperature
+    --- @param value number|nil Temperature in millidegrees Celsius.
+    --- @return number|nil temperature
     local function celsius(value)
         if value ~= nil then
             return value / 1000
@@ -277,7 +277,7 @@ function GPU_AMD:_formatTemperature()
 
         VRAM_Temperature = celsius(self._data.MemoryTemperature),
         VRAM_MaxTemperature = celsius(self:_readHwmon("temp3_max")),
-        VRAM_Critical = celsius(self:_readHwmon("temp3_crit"))
+        VRAM_Critical = celsius(self:_readHwmon("temp3_crit")),
     }
 
     result.GPU_Temperature_Str = FormatTemperature(result.GPU_Temperature) or Locale.NA
@@ -287,18 +287,18 @@ function GPU_AMD:_formatTemperature()
 end
 
 --- Returns the GPU utilization and its formatted percentage.
----@private
----@return GPU_UtilizationInfo utilization
+--- @private
+--- @return GPU_UtilizationInfo utilization
 function GPU_AMD:_formatUtilization()
     return {
         Value = self._data.Utilization,
-        String = self._data.Utilization ~= nil and string.format("%.0f%%", self._data.Utilization) or Locale.NA
+        String = self._data.Utilization ~= nil and string.format("%.0f%%", self._data.Utilization) or Locale.NA,
     }
 end
 
 --- Formats the available GPU fan measurement.
----@private
----@return string text
+--- @private
+--- @return string text
 function GPU_AMD:_formatFan()
     local current = self._data.Fan
 
@@ -316,8 +316,8 @@ function GPU_AMD:_formatFan()
 end
 
 --- Formats GPU power draw, limit and percentage when available.
----@private
----@return string text
+--- @private
+--- @return string text
 function GPU_AMD:_formatPower()
     local current = self._data.Power
     local maximum = self._data.PowerLimit
@@ -336,9 +336,9 @@ function GPU_AMD:_formatPower()
 end
 
 --- Reads and trims a sysfs file.
----@private
----@param path string File path or schema property path.
----@return string|nil value
+--- @private
+--- @param path string File path or schema property path.
+--- @return string|nil value
 function GPU_AMD:_readFile(path)
     local file = io.open(path, "r")
     if not file then
@@ -355,9 +355,9 @@ function GPU_AMD:_readFile(path)
 end
 
 --- Reads a finite numeric value from a sysfs file.
----@private
----@param path string File path or schema property path.
----@return number|nil value
+--- @private
+--- @param path string File path or schema property path.
+--- @return number|nil value
 function GPU_AMD:_readNumber(path)
     local value = tonumber(self:_readFile(path))
     if value == nil or value ~= value or math.abs(value) == math.huge then
@@ -367,9 +367,9 @@ function GPU_AMD:_readNumber(path)
 end
 
 --- Reads a numeric measurement from the selected hwmon directory.
----@private
----@param name string Measurement file name.
----@return number|nil value
+--- @private
+--- @param name string Measurement file name.
+--- @return number|nil value
 function GPU_AMD:_readHwmon(name)
     if not self.HwmonPath then
         return nil
@@ -378,13 +378,13 @@ function GPU_AMD:_readHwmon(name)
 end
 
 --- Finds a supported AMD PCI GPU, optionally filtered by address.
----@private
----@return string|nil path
----@return string|nil address
----@return string|nil driver
+--- @private
+--- @return string|nil path
+--- @return string|nil address
+--- @return string|nil driver
 function GPU_AMD:_findDevice()
     -- Optional PCI address, e.g. 0000:03:00.0.
-    local requested = Config.AMDGPUAddress
+    local requested = Config.GPU.AMDGPUAddress
     local cards = ReadCli("ls /sys/class/drm/ 2>/dev/null") or ""
     for card in cards:gmatch("%S+") do
         if card:match("^card%d+$") then
@@ -401,8 +401,8 @@ function GPU_AMD:_findDevice()
 end
 
 --- Finds the hwmon directory associated with the selected GPU.
----@private
----@return string|nil path
+--- @private
+--- @return string|nil path
 function GPU_AMD:_findHwmon()
     if not self.Path then
         return nil

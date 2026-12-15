@@ -534,65 +534,70 @@ function GetFontHeight(cr, font)
     return font_extents.height
 end
 
--- Shortens text to the available Cairo width and appends a suffix.
+--- Shortens text to the available Cairo width and adds an ellipsis.
 --- @param cr cairo_t Cairo drawing context.
 --- @param text string|nil Text to display.
 --- @param maxWidth number Maximum text advance in pixels.
---- @param suffix string|nil Suffix appended to shortened text.
---- @param font FontStyle|nil Font to use.
+--- @param suffix? string Text added when shortening.
+--- @param font? FontStyle Font to use.
+--- @param trimStart? boolean Shorten text at the beginning instead of the end.
 --- @return string text
-function TrimTextToWidth(cr, text, maxWidth, suffix, font)
-    if not cr or not text or type(text) ~= "string" or text == "" or not maxWidth or maxWidth <= 0 then
+function TrimTextToWidth(cr, text, maxWidth, suffix, font, trimStart)
+    if not cr or type(text) ~= "string" or text == "" or not maxWidth or maxWidth <= 0 then
         return ""
     end
 
     suffix = suffix or "…"
 
     local extents = cairo_text_extents_t:create()
+
     --- Measures text advance using the current Cairo font.
     --- @param value string Text to measure.
     --- @return number width
     local function getWidth(value)
-        local prev_font = nil
+        local prevFont = nil
+
         if font then
-            prev_font = Draw:Font(cr, font)
+            prevFont = Draw:Font(cr, font)
         end
 
         cairo_text_extents(cr, value, extents)
 
-        if prev_font then
-            Draw:Font(cr, prev_font)
+        if prevFont then
+            Draw:Font(cr, prevFont)
         end
 
         return extents.x_advance
     end
 
-    local width = getWidth(text)
-
-    -- check if original text fits
-    if width <= maxWidth then
+    -- Check if the original text fits.
+    if getWidth(text) <= maxWidth then
         return text
     end
 
-    -- reduce text char by char until it fits
+    -- Check if the suffix itself fits.
+    if getWidth(suffix) > maxWidth then
+        return ""
+    end
+
+    -- Remove one UTF-8 character at a time until the text fits.
     while #text > 0 do
-        local offset = utf8.offset(text, -1)
+        local shortenedText
 
-        if not offset then
-            return suffix
+        if trimStart then
+            text = text:sub(utf8.offset(text, 2) or (#text + 1))
+            shortenedText = suffix .. text
+        else
+            text = text:sub(1, utf8.offset(text, -1) - 1)
+            shortenedText = text .. suffix
         end
 
-        text = text:sub(1, -2)
-        if getWidth(text .. suffix) <= maxWidth then
-            return text .. suffix
+        if getWidth(shortenedText) <= maxWidth then
+            return shortenedText
         end
     end
 
-    if getWidth(suffix) <= maxWidth then
-        return suffix
-    end
-
-    return ""
+    return suffix
 end
 
 --- Returns the maximum number of characters that can be displayed in the given width.
