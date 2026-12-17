@@ -1,41 +1,39 @@
 --- Contains current transfer rates and cumulative interface counters.
----@class NetworkTraffic
----@field speed_down number Download bytes per second.
----@field speed_up number Upload bytes per second.
----@field total_down number Received bytes.
----@field total_up number Transmitted bytes.
+--- @class NetworkTraffic
+--- @field speed_down number Download bytes per second.
+--- @field speed_up number Upload bytes per second.
+--- @field total_down number Received bytes.
+--- @field total_up number Transmitted bytes.
 
 --- Represents a previous interface counter sample.
----@class NetworkCounterSample
----@field interface string Network interface.
----@field timestamp number System uptime in seconds.
----@field received number Received bytes.
----@field transmitted number Transmitted bytes.
+--- @class NetworkCounterSample
+--- @field interface string Network interface.
+--- @field timestamp number System uptime in seconds.
+--- @field received number Received bytes.
+--- @field transmitted number Transmitted bytes.
 
 --- Tracks interface counters, public IP and network latency.
----@class NET
----@field CurrentIP string Current public IP text.
----@field CurrentPing number|nil Latency in milliseconds or a negative sentinel.
----@field Graph LineGraph|nil Network transfer history.
----@field private _lastInet number|nil Last successful connection timestamp.
----@field private _timerIP Timer|nil IP refresh timer.
----@field private _timerPing Timer|nil Latency refresh timer.
----@field private _json NetworkTraffic|nil Latest traffic statistics.
----@field private _lastTraffic NetworkCounterSample|nil Previous counter sample.
-NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil, _timerIP = nil, _timerPing = nil, _json = nil, Graph = nil }
+--- @class NET
+--- @field CurrentIP string Current public IP text.
+--- @field CurrentPing number|nil Latency in milliseconds or a negative sentinel.
+--- @field Graph LineGraph|nil Network transfer history.
+--- @field private _lastInet number|nil Last successful connection timestamp.
+--- @field private _timerIP Timer IP refresh timer.
+--- @field private _timerPing Timer Latency refresh timer.
+--- @field private _json NetworkTraffic|nil Latest traffic statistics.
+--- @field private _lastTraffic NetworkCounterSample|nil Previous counter sample.
+NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil, _json = nil, Graph = nil }
 NET.__index = NET
 
 --- Initializes the network traffic and connectivity widget.
----@return NET instance
+--- @return NET instance
 function NET:new()
     local net = setmetatable({
         CurrentIP = Locale.NA,
         CurrentPing = -1,
         _lastInet = nil,
-        _timerIP = nil,
-        _timerPing = nil,
         _json = nil,
-        Graph = nil
+        Graph = nil,
     }, self)
 
     net._timerIP = Timer:new(60)
@@ -68,9 +66,9 @@ function NET:new()
 end
 
 --- Draws the network traffic and connectivity widget and returns the next vertical position.
----@param cr cairo_t Cairo drawing context.
----@param y number Vertical coordinate in pixels.
----@return number y
+--- @param cr cairo_t Cairo drawing context.
+--- @param y number Vertical coordinate in pixels.
+--- @return number y
 function NET:Display(cr, y)
     y = Draw:Header(cr, Locale.Network, y)
 
@@ -78,11 +76,11 @@ function NET:Display(cr, y)
     y = Draw:Row(cr, y, self.CurrentIP, Config.Text.Large, nil, nil, self:Ping(), nil)
 
     if self._json then
-        local down      = self._json["speed_down"]
-        local up        = self._json["speed_up"]
+        local down = self._json["speed_down"]
+        local up = self._json["speed_up"]
 
         local totalDown = self._json["total_down"]
-        local totalUp   = self._json["total_up"]
+        local totalUp = self._json["total_up"]
 
         local styles = Config.NetworkLineGraph or {}
         local downFont = styles.Download and styles.Download.Text
@@ -94,9 +92,9 @@ function NET:Display(cr, y)
         if upFont then y = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp) or "-", upFont) end
 
         -- Draw the network graph.
-        local data      = {
+        local data = {
             ["down"] = down,
-            ["up"] = up
+            ["up"] = up,
         }
 
         if self.Graph then
@@ -124,7 +122,7 @@ function NET:Update()
 end
 
 --- Formats latency or the duration since the last successful connection.
----@return string text
+--- @return string text
 function NET:Ping()
     if self.CurrentPing and self.CurrentPing >= 0 then
         return string.format("%.1f ms", self.CurrentPing)
@@ -149,7 +147,7 @@ function NET:Ping()
 end
 
 --- Refreshes the public IP address using the configured external service.
----@private
+--- @private
 function NET:_getIP()
     local ip = ReadCli("curl -s https://ipinfo.io/ip")
     if ip then
@@ -160,7 +158,7 @@ function NET:_getIP()
 end
 
 --- Measures network latency and caches the last successful connection time.
----@private
+--- @private
 function NET:_getPing()
     local ping = tonumber(ReadCli(
         "LC_ALL=C ping -c 1 -q -w 1 google.com"
@@ -178,10 +176,10 @@ function NET:_getPing()
 end
 
 --- Reads received and transmitted byte counters from procfs.
----@private
----@param interface string Linux network interface name.
----@return number|nil received
----@return number|nil transmitted
+--- @private
+--- @param interface string Linux network interface name.
+--- @return number|nil received
+--- @return number|nil transmitted
 function NET:_getCounters(interface)
     local file = io.open("/proc/net/dev", "r")
 
@@ -196,7 +194,7 @@ function NET:_getCounters(interface)
             local fields = {}
 
             for value in counters:gmatch("%d+") do
-                fields[#fields + 1] = tonumber(value)
+                fields[#fields+1] = tonumber(value)
             end
 
             file:close()
@@ -210,8 +208,8 @@ function NET:_getCounters(interface)
 end
 
 --- Reads system uptime for traffic-rate calculation.
----@private
----@return number|nil seconds
+--- @private
+--- @return number|nil seconds
 function NET:_getTimestamp()
     local file = io.open("/proc/uptime", "r")
 
@@ -226,7 +224,7 @@ function NET:_getTimestamp()
 end
 
 --- Calculates transfer rates from consecutive interface counters.
----@private
+--- @private
 function NET:_getTraffic()
     local interface = Config.Network and Config.Network.Interface
 
@@ -267,7 +265,7 @@ function NET:_getTraffic()
         interface = interface,
         timestamp = now,
         received = received,
-        transmitted = transmitted
+        transmitted = transmitted,
     }
 
     -- Preserve the existing data structure
@@ -275,7 +273,7 @@ function NET:_getTraffic()
         speed_down = speedDown,
         speed_up = speedUp,
         total_down = received,
-        total_up = transmitted
+        total_up = transmitted,
     }
 end
 

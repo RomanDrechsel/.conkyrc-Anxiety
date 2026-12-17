@@ -46,9 +46,9 @@
 --- @field DriverVersion string|nil Driver version or kernel release.
 --- @field CardName string|nil Graphics card name.
 --- @field LineGraph LineGraph|nil Utilization history.
---- @field private _timerEveryMin Timer|nil Device discovery timer.
+--- @field private _timerEveryMin Timer Device discovery timer.
 --- @field private _data GPU_AMD_Data Cached hardware readings.
-GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil, _timerEveryMin = nil }
+GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil }
 GPU_AMD.__index = GPU_AMD
 
 --- Initializes the AMD GPU measurements widget.

@@ -1,35 +1,35 @@
 --- Contains cached NVIDIA CLI values and thermal readings.
----@class GPU_Nvidia_Data
----@field Utilization string|nil GPU utilization percentage.
----@field MemoryUsed string|nil Used MiB.
----@field MemoryTotal string|nil Total MiB.
----@field FanSpeed string|nil Fan speed percentage.
----@field PowerDraw string|nil Power draw in watts.
----@field PowerLimit string|nil Power limit in watts.
----@field TemperatureCurrent number|nil Current GPU temperature in Celsius.
----@field TemperatureMax number|nil Maximum operating temperature in Celsius.
----@field VRAM_TemperatureCurrent number|nil Current VRAM temperature in Celsius.
----@field VRAM_TemperatureMax number|nil Maximum VRAM temperature in Celsius.
----@field DriverVersion string|nil Driver version.
----@field CardName string|nil Device name.
----@field UUID string|nil GPU UUID.
+--- @class GPU_Nvidia_Data
+--- @field Utilization string|nil GPU utilization percentage.
+--- @field MemoryUsed string|nil Used MiB.
+--- @field MemoryTotal string|nil Total MiB.
+--- @field FanSpeed string|nil Fan speed percentage.
+--- @field PowerDraw string|nil Power draw in watts.
+--- @field PowerLimit string|nil Power limit in watts.
+--- @field TemperatureCurrent number|nil Current GPU temperature in Celsius.
+--- @field TemperatureMax number|nil Maximum operating temperature in Celsius.
+--- @field VRAM_TemperatureCurrent number|nil Current VRAM temperature in Celsius.
+--- @field VRAM_TemperatureMax number|nil Maximum VRAM temperature in Celsius.
+--- @field DriverVersion string|nil Driver version.
+--- @field CardName string|nil Device name.
+--- @field UUID string|nil GPU UUID.
 
 --- Contains the current NVIDIA temperature and formatted temperature strings.
----@class GPU_Nvidia_Temperature
----@field Current number|nil GPU temperature in Celsius.
----@field CurrentStr string Formatted GPU temperature.
----@field VRAM_CurrentStr string Formatted VRAM temperature.
+--- @class GPU_Nvidia_Temperature
+--- @field Current number|nil GPU temperature in Celsius.
+--- @field CurrentStr string Formatted GPU temperature.
+--- @field VRAM_CurrentStr string Formatted VRAM temperature.
 
 --- Monitors NVIDIA GPUs through nvidia-smi.
----@class GPU_Nvidia
----@field LineGraph LineGraph|nil Utilization history.
----@field private _data GPU_Nvidia_Data Cached hardware readings.
----@field private _timerStatic Timer|nil Static information refresh timer.
-GPU_Nvidia = { LineGraph = nil, _data = {}, _timerStatic = nil }
+--- @class GPU_Nvidia
+--- @field LineGraph LineGraph|nil Utilization history.
+--- @field private _data GPU_Nvidia_Data Cached hardware readings.
+--- @field private _timerStatic Timer Static information refresh timer.
+GPU_Nvidia = { LineGraph = nil, _data = {} }
 GPU_Nvidia.__index = GPU_Nvidia
 
 --- Initializes the NVIDIA GPU measurements widget.
----@return GPU_Nvidia instance
+--- @return GPU_Nvidia instance
 function GPU_Nvidia:new()
     local gpu = setmetatable({
         LineGraph = nil,
@@ -55,9 +55,9 @@ function GPU_Nvidia:Update()
 end
 
 --- Draws the NVIDIA GPU measurements widget and returns the next vertical position.
----@param cr cairo_t Cairo drawing context.
----@param y number Vertical coordinate in pixels.
----@return number y
+--- @param cr cairo_t Cairo drawing context.
+--- @param y number Vertical coordinate in pixels.
+--- @return number y
 function GPU_Nvidia:Display(cr, y)
     y = Draw:Header(cr, Locale.GraphicsCard, y)
     local yStart = y
@@ -94,10 +94,10 @@ function GPU_Nvidia:Display(cr, y)
 
     local centerOffset = conky_window.width * -0.1
     --- Draws a label, temperature and measurement, advancing the enclosing Y position.
-    ---@param label string|nil Text to display.
-    ---@param temperature string Text to display.
-    ---@param measurement string Text to display.
-    ---@param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
+    --- @param label string|nil Text to display.
+    --- @param temperature string Text to display.
+    --- @param measurement string Text to display.
+    --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
         Draw:Font(cr, Config.Text.Label)
         local _, y2 = Draw:LeftText(cr, label, y)
@@ -116,27 +116,27 @@ function GPU_Nvidia:Display(cr, y)
 end
 
 --- Formats the available GPU fan measurement.
----@private
----@return string text
+--- @private
+--- @return string text
 function GPU_Nvidia:_formatFan()
     local speed = tonumber(self._data.FanSpeed)
     return speed and string.format("%.0f%%", speed) or Locale.NA
 end
 
 --- Returns the GPU utilization and its formatted percentage.
----@private
----@return GPU_UtilizationInfo utilization
+--- @private
+--- @return GPU_UtilizationInfo utilization
 function GPU_Nvidia:_formatUtilization()
     local utilization = tonumber(self._data.Utilization)
     return {
         Value = utilization,
-        String = utilization and string.format("%.0f%%", utilization) or Locale.NA
+        String = utilization and string.format("%.0f%%", utilization) or Locale.NA,
     }
 end
 
 --- Returns byte counts, utilization percentage and formatted VRAM usage.
----@private
----@return GPU_MemoryInfo memory
+--- @private
+--- @return GPU_MemoryInfo memory
 function GPU_Nvidia:_formatVRAM()
     local used = tonumber(self._data.MemoryUsed)
     local maximum = tonumber(self._data.MemoryTotal)
@@ -148,7 +148,7 @@ function GPU_Nvidia:_formatVRAM()
     local result = {
         Used = used,
         Maximum = maximum,
-        String = Locale.NA
+        String = Locale.NA,
     }
 
     if used ~= nil or maximum ~= nil then
@@ -165,8 +165,8 @@ function GPU_Nvidia:_formatVRAM()
 end
 
 --- Formats GPU power draw, limit and percentage when available.
----@private
----@return string text
+--- @private
+--- @return string text
 function GPU_Nvidia:_formatPower()
     local current = tonumber(self._data.PowerDraw)
     local maximum = tonumber(self._data.PowerLimit)
@@ -184,8 +184,8 @@ function GPU_Nvidia:_formatPower()
 end
 
 --- Formats the cached GPU and VRAM temperatures for display.
----@private
----@return GPU_Nvidia_Temperature temperature
+--- @private
+--- @return GPU_Nvidia_Temperature temperature
 function GPU_Nvidia:_formatTemperature()
     return {
         Current = self._data.TemperatureCurrent,
@@ -195,7 +195,7 @@ function GPU_Nvidia:_formatTemperature()
 end
 
 --- Creates the utilization and VRAM graph when enabled.
----@private
+--- @private
 function GPU_Nvidia:_configureGraph()
     self.LineGraph = nil
 
@@ -215,9 +215,9 @@ function GPU_Nvidia:_configureGraph()
 end
 
 --- Queries nvidia-smi and updates dynamic and optionally static cached measurements.
----@private
----@param refreshStatic boolean Whether to include static GPU properties in the query.
----@return boolean success
+--- @private
+--- @param refreshStatic boolean Whether to include static GPU properties in the query.
+--- @return boolean success
 function GPU_Nvidia:_readMeasurements(refreshStatic)
     local dynamic_values = "utilization.gpu,memory.used,fan.speed,power.draw,power.limit,temperature.gpu"
     local static_values = "driver_version,name,memory.total,uuid"
@@ -228,7 +228,7 @@ function GPU_Nvidia:_readMeasurements(refreshStatic)
 
     if type(output) == "string" and output ~= "" then
         for field in (output .. ","):gmatch("(.-),") do
-            fields[#fields + 1] = field:match("^%s*(.-)%s*$")
+            fields[#fields+1] = field:match("^%s*(.-)%s*$")
         end
     end
 
@@ -260,7 +260,7 @@ function GPU_Nvidia:_readMeasurements(refreshStatic)
 end
 
 --- Reads detailed thermal measurements and available temperature limits from nvidia-smi.
----@private
+--- @private
 function GPU_Nvidia:_readTemperatureDetails()
     local output = ReadCli("LC_ALL=C nvidia-smi -i 0 -q -d TEMPERATURE 2>/dev/null")
 
@@ -270,8 +270,8 @@ function GPU_Nvidia:_readTemperatureDetails()
 
     -- Read the first available temperature field.
     --- Returns the first numeric value matching one of the requested temperature labels.
-    ---@param ... string Alternative nvidia-smi temperature labels.
-    ---@return number|nil temperature
+    --- @param ... string Alternative nvidia-smi temperature labels.
+    --- @return number|nil temperature
     local function readTemperature(...)
         for i = 1, select("#", ...) do
             local name = select(i, ...)
@@ -305,8 +305,8 @@ function GPU_Nvidia:_readTemperatureDetails()
         local base = reference + TLimit
 
         --- Estimates an absolute temperature limit from a relative thermal margin.
-        ---@param threshold number|nil Relative thermal threshold.
-        ---@return number|nil temperature
+        --- @param threshold number|nil Relative thermal threshold.
+        --- @return number|nil temperature
         local function estimate(threshold)
             if threshold == nil then
                 return nil
