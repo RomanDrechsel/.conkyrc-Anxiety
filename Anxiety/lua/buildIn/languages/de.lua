@@ -18,7 +18,7 @@ return {
 
     GraphicsCard = "Grafikkarte",
     GPU = "Auslastung",
-    Utilization = "Auslastung",
+    Utilization = "Auslastung",  -- TODO: GPU and Utilization uses the same? just use Utilization
     Memory = "Speicher",
     Fan = "Lüfter",
     RPM = "rpm",
@@ -41,6 +41,4 @@ return {
     MiB = "MiB",
     KiB = "KiB",
     Byte = "B",
-
-    Watt = "W",
 }

@@ -77,7 +77,7 @@ function Storage:Update(partitions, config)
         local ready = self.TemperatureTimer:Ready()
 
         if ready or newSensors then
-            self:_updateTemperatures(config)
+            self:_updateTemperatures()
         end
     end
 end
@@ -129,7 +129,7 @@ function Storage:_parseUsage(output, partitions)
                 size = size * 1024,
                 used = used * 1024,
                 percent = percent,
-                percentStr = string.format("%.2f%%", percent),
+                percentStr = FormatPercentage(percent, Config.Disk.PartitionUsagePercentPrecisions or 2),
             }
         end
     end
@@ -364,17 +364,16 @@ end
 
 --- Samples each selected physical sensor once, even for shared mount points.
 --- @private
---- @param config DiskConfig Storage configuration.
-function Storage:_updateTemperatures(config)
+function Storage:_updateTemperatures()
     local sampled = {}
 
     for _, device in pairs(self.Devices) do
         if device.Sensor then
             if sampled[device.Sensor] == nil then
-                local fallbackMax = config.FallbackMaxSSD or 70
+                local fallbackMax = 70
 
                 if device.Rotational == true then
-                    fallbackMax = config.FallbackMaxHDD or 55
+                    fallbackMax = 55
                 end
 
                 sampled[device.Sensor] = self:_readTemperature(device.Sensor, fallbackMax) or false

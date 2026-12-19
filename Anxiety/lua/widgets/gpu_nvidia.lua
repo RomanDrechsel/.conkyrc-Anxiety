@@ -120,7 +120,7 @@ end
 --- @return string text
 function GPU_Nvidia:_formatFan()
     local speed = tonumber(self._data.FanSpeed)
-    return speed and string.format("%.0f%%", speed) or Locale.NA
+    return speed and FormatPercentage(speed, Config.GPU.FanSpeedPrecision or 0) or Locale.NA
 end
 
 --- Returns the GPU utilization and its formatted percentage.
@@ -130,7 +130,7 @@ function GPU_Nvidia:_formatUtilization()
     local utilization = tonumber(self._data.Utilization)
     return {
         Value = utilization,
-        String = utilization and string.format("%.0f%%", utilization) or Locale.NA,
+        String = utilization and FormatPercentage(utilization, Config.GPU.UtilizationPrecision or 1),
     }
 end
 
@@ -152,8 +152,8 @@ function GPU_Nvidia:_formatVRAM()
     }
 
     if used ~= nil or maximum ~= nil then
-        local usedText = used and FormatBytes(used) or Locale.NA
-        local maximumText = maximum and FormatBytes(maximum) or Locale.NA
+        local usedText = used and FormatBytes(used, Config.GPU.MemoryUsagePrecision) or Locale.NA
+        local maximumText = maximum and FormatBytes(maximum, Config.GPU.MemoryUsagePrecision) or Locale.NA
         result.String = usedText .. " / " .. maximumText
     end
 
@@ -177,10 +177,10 @@ function GPU_Nvidia:_formatPower()
 
     if maximum and maximum > 0 then
         local percent = current / maximum * 100
-        return string.format("%.1f %s / %.1f %s (%.1f%%)", current, Locale.Watt, maximum, Locale.Watt, percent)
+        return string.format("%s / %s (%s)", FormatWatts(current, Config.GPU.PowerConsumptionPrecision or 1), FormatWatts(maximum, Config.GPU.PowerConsumptionPrecision or 1), FormatPercentage(percent, Config.GPU.PowerConsumptionPercentagePrecision or 1))
     end
 
-    return string.format("%.1f %s", current, Locale.Watt)
+    return FormatWatts(current, Config.GPU.PowerConsumptionPrecision or 1)
 end
 
 --- Formats the cached GPU and VRAM temperatures for display.

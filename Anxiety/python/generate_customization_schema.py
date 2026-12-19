@@ -36,6 +36,7 @@ def lua_environment():
             env[key] = ";".join(paths) + ";" + (env[key] or ";")
     return env
 
+
 LUA_TOKENS = re.compile(
     r"--\[(?P<comment_level>=*)\[.*?\](?P=comment_level)\]"
     r"|--[^\n]*"
@@ -118,8 +119,10 @@ def locale_keys():
                 continue
             if index and tokens[index - 1][0] == ":":
                 continue
-            if index and tokens[index - 1][0] == "." and not (
-                index >= 2 and tokens[index - 2][0] == "."
+            if (
+                index
+                and tokens[index - 1][0] == "."
+                and not (index >= 2 and tokens[index - 2][0] == ".")
             ):
                 continue
             following = [match[0] for match in tokens[index + 1 : index + 4]]
@@ -184,7 +187,13 @@ def as_mapping(value, path):
 def read_schema_rules(references, section):
     rules = as_mapping(references["rules"], "rules")
     theme = as_mapping(rules.get(section, {}), f"rules.{section}")
-    supported = {"colorFields", "colorParentPaths", "arrayItemSchemas", "overrides", "optionalPaths"}
+    supported = {
+        "colorFields",
+        "colorParentPaths",
+        "arrayItemSchemas",
+        "overrides",
+        "optionalPaths",
+    }
     unknown = theme.keys() - supported
     if unknown:
         raise ValueError(f"Unknown {section} rules: {', '.join(sorted(unknown))}")
@@ -204,7 +213,11 @@ def read_schema_rules(references, section):
 def validate_schema_rule(value, path):
     """Check explicit schema declarations before rendering them as Lua."""
     if isinstance(value, str) and value.removesuffix("?") in {
-        "string", "number", "boolean", "color", "table"
+        "string",
+        "number",
+        "boolean",
+        "color",
+        "table",
     }:
         return
     if isinstance(value, dict):
@@ -212,7 +225,9 @@ def validate_schema_rule(value, path):
             if not isinstance(key, str) or not key or key == "?":
                 raise ValueError(f"Invalid schema key at {path}: {key!r}")
             if key.endswith("?") and key[:-1] in value:
-                raise ValueError(f"Duplicate optional and required schema key at {path}.{key}")
+                raise ValueError(
+                    f"Duplicate optional and required schema key at {path}.{key}"
+                )
             validate_schema_rule(field, f"{path}.{key}")
         return
     raise ValueError(f"Invalid explicit schema at {path}: {value!r}")
@@ -227,12 +242,13 @@ def array_item_override(path, rules):
     for pattern, schema in rules.items():
         parts = pattern.split(".")
         if len(parts) == len(path) and all(
-            part == "*" or part == component
-            for part, component in zip(parts, path)
+            part == "*" or part == component for part, component in zip(parts, path)
         ):
             matches.append((pattern, schema))
     if len(matches) > 1:
-        raise ValueError(f"Ambiguous array rules at {exact}: {', '.join(p for p, _ in matches)}")
+        raise ValueError(
+            f"Ambiguous array rules at {exact}: {', '.join(p for p, _ in matches)}"
+        )
     return deepcopy(matches[0][1]) if matches else None
 
 
@@ -243,11 +259,15 @@ def infer_schema(fields, rules, path=()):
             if override is not None:
                 return {"$array": override}
 
-            items = [infer_schema(item, rules, path + ("[]",)) for item in fields["$array"]]
+            items = [
+                infer_schema(item, rules, path + ("[]",)) for item in fields["$array"]
+            ]
             if not items:
                 raise ValueError(f"Empty reference array at {'.'.join(path)}")
             if any(item != items[0] for item in items[1:]):
-                raise ValueError(f"Array items must have a common schema at {'.'.join(path)}")
+                raise ValueError(
+                    f"Array items must have a common schema at {'.'.join(path)}"
+                )
             return {"$array": items[0]}
 
         return {
@@ -259,9 +279,13 @@ def infer_schema(fields, rules, path=()):
     if fields == []:
         return {}
 
-    if fields == "string" and path and (
-        rules["colorFields"].get(path[-1])
-        or rules["colorParentPaths"].get(".".join(path[:-1]))
+    if (
+        fields == "string"
+        and path
+        and (
+            rules["colorFields"].get(path[-1])
+            or rules["colorParentPaths"].get(".".join(path[:-1]))
+        )
     ):
         return "color"
 
@@ -277,7 +301,9 @@ def apply_schema_overrides(schema, fields):
         if isinstance(path, str):
             path = tuple(path.split("."))
 
-        if not path or any(not isinstance(key, str) or not key or key == "?" for key in path):
+        if not path or any(
+            not isinstance(key, str) or not key or key == "?" for key in path
+        ):
             raise ValueError(f"Invalid optional schema path: {path!r}")
 
         current = schema
@@ -292,7 +318,9 @@ def apply_schema_overrides(schema, fields):
 
             current = current.setdefault(key, {})
             if not isinstance(current, dict):
-                raise ValueError(f"Optional schema path crosses a non-table field: {'.'.join(path)}")
+                raise ValueError(
+                    f"Optional schema path crosses a non-table field: {'.'.join(path)}"
+                )
 
         key = path[-1]
         # Replace an inferred required key when an optional key is declared.
@@ -386,7 +414,12 @@ def main():
                 )
         schema = {"language": language}
         for section in ("config", "theme"):
-            schema[section] = build_schema(references[section], read_schema_rules(references, section))
+            try:
+                schema[section] = build_schema(
+                    references[section], read_schema_rules(references, section)
+                )
+            except ValueError as error:
+                raise ValueError(f"{section}: {error}") from error
         output = (
             "-- Generated by python/generate_customization_schema.py.\nreturn "
             + lua_table(schema)
@@ -394,10 +427,15 @@ def main():
         )
         outputs = {SCHEMA: output}
         if args.check:
-            outdated = [str(path.relative_to(ROOT)) for path, content in outputs.items()
-                        if not path.is_file() or path.read_text(encoding="utf-8") != content]
+            outdated = [
+                str(path.relative_to(ROOT))
+                for path, content in outputs.items()
+                if not path.is_file() or path.read_text(encoding="utf-8") != content
+            ]
             if outdated:
-                raise ValueError(f"Outdated generated files: {', '.join(outdated)}. Run without --check.")
+                raise ValueError(
+                    f"Outdated generated files: {', '.join(outdated)}. Run without --check."
+                )
         else:
             for path, content in outputs.items():
                 path.parent.mkdir(parents=True, exist_ok=True)

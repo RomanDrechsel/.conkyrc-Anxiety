@@ -42,6 +42,4 @@ return {
     MiB = "MiB",
     KiB = "KiB",
     Byte = "B",
-
-    Watt = "W",
 }

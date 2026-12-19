@@ -212,6 +212,15 @@ for _, edge in ipairs(edges) do
     }
 end
 
+local dataSizePrecisionConfig = {
+    B = "number?",
+    KiB = "number?",
+    MiB = "number?",
+    GiB = "number?",
+    TiB = "number?",
+    PiB = "number?",
+}
+
 Rules.schema = {
     theme = {
         -- String fields interpreted as hexadecimal colors.
@@ -260,7 +269,6 @@ Rules.schema = {
             ["PieGraph.Graph.Label"] = true,
             ["PieGraph.Graph.ValueFont"] = true,
             ["PieGraph.Graph.EmptyColor"] = true,
-            ["PieGraph.Graph.ShowValue"] = true,
             ["LineGraph.Gradient"] = true,
             ["LineGraph.ShowLastPoint"] = true,
             ["LineGraph.HistoryCount"] = true,
@@ -306,14 +314,31 @@ Rules.schema.config = {
         ["Network.DownloadMaxBytesPerSecond"] = true,
         ["Network.UploadMaxBytesPerSecond"] = true,
         ["GPU.Driver"] = true,
+        ["GPU.UtilizationPrecision"] = true,
+        ["GPU.MemoryUsagePrecision"] = true,
         ["Disk.ShowTemperature"] = true,
         ["Disk.ShowModel"] = true,
         ["Disk.ShowType"] = true,
+        ["Disk.PartitionUsagePrecision"] = true,
         ["Disk.UsageUpdateInterval"] = true,
         ["Disk.TemperatureUpdateInterval"] = true,
         ["Disk.DeviceUpdateInterval"] = true,
+        ["Processes.MemoryPrecisions"] = true,
+        ["Network.SpeedPrecision"] = true,
+        ["Network.TrafficPrecision"] = true,
+        CPU = true,
+        ["CPU.UseConkyNative"] = true,
     },
-    overrides = { AMDGPUAddress = "string?", ["GPU.VideoCardName"] = "string?" },
+    overrides = {
+        AMDGPUAddress = "string?",
+        ["GPU.VideoCardName"] = "string?",
+        ["GPU.MemoryUsagePrecision"] = dataSizePrecisionConfig,
+        ["Processes.MemoryPrecisions"] = dataSizePrecisionConfig,
+        ["Disk.PartitionUsagePrecision"] = dataSizePrecisionConfig,
+        ["Network.SpeedPrecision"] = dataSizePrecisionConfig,
+        ["Network.TrafficPrecision"] = dataSizePrecisionConfig,
+        ["CPU.PartitionUsagePercentPrecisions"] = "boolean?",
+    },
 }
 for _, definition in ipairs(require("loader.widget_definitions")) do
     Rules.schema.config.optionalPaths[definition.Name .. ".Enabled"] = true

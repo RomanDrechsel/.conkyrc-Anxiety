@@ -219,7 +219,7 @@ function GPU_AMD:Display(cr, y)
     end
 
     -- GPU temperature and utilization.
-    drawMeasurementRow(Locale.GPU, temp.GPU_Temperature_Str, utilization.String, Config.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.Utilization, temp.GPU_Temperature_Str, utilization.String, Config.GPU.UtilizationFont)
     drawMeasurementRow(Locale.Memory, temp.VRAM_Temperature_Str, memory.String, Config.GPU.MemoryFont)
 
     y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
@@ -242,8 +242,8 @@ function GPU_AMD:_formatVRAM()
     }
 
     if used ~= nil or maximum ~= nil then
-        local usedText = used and FormatBytes(used) or Locale.NA
-        local maximumText = maximum and FormatBytes(maximum) or Locale.NA
+        local usedText = used and FormatBytes(used, Config.GPU.MemoryUsagePrecision) or Locale.NA
+        local maximumText = maximum and FormatBytes(maximum, Config.GPU.MemoryUsagePrecision) or Locale.NA
         result.String = usedText .. " / " .. maximumText
     end
 
@@ -292,7 +292,7 @@ end
 function GPU_AMD:_formatUtilization()
     return {
         Value = self._data.Utilization,
-        String = self._data.Utilization ~= nil and string.format("%.0f%%", self._data.Utilization) or Locale.NA,
+        String = self._data.Utilization ~= nil and FormatPercentage(self._data.Utilization, Config.GPU.UtilizationPrecision or 1) or Locale.NA,
     }
 end
 
@@ -303,13 +303,13 @@ function GPU_AMD:_formatFan()
     local current = self._data.Fan
 
     if current ~= nil and current >= 0 then
-        return string.format("%.0f %s", current, Locale.RPM)
+        return FormatPercentage(current, Config.GPU.FanSpeedPrecision or 0) .. " " .. Locale.RPM
     end
 
     -- PWM is a control level, not a measured rotational speed.
     local pwm, maximum = self._data.PWM, self._data.PWMMaximum
     if pwm and maximum and maximum > 0 then
-        return string.format("%.0f%% PWM", pwm / maximum * 100)
+        return FormatPercentage(pwm / maximum * 100, Config.GPU.FanSpeedPrecision or 0) .. " PWM"
     end
 
     return Locale.NA
@@ -328,11 +328,10 @@ function GPU_AMD:_formatPower()
 
     if maximum and maximum > 0 then
         local percent = current / maximum * 100
-
-        return string.format("%.1f %s / %.1f %s (%.1f%%)", current / 1000000, Locale.Watt, maximum / 1000000, Locale.Watt, percent)
+        return string.format("%s / %s (%s)", FormatWatts(current / 1000000, Config.GPU.PowerConsumptionPrecision or 1), FormatWatts(maximum / 1000000, Config.GPU.PowerConsumptionPrecision or 1), FormatPercentage(percent, Config.GPU.PowerConsumptionPercentagePrecision or 1))
     end
 
-    return string.format("%.1f %s", current / 1000000, Locale.Watt)
+    return FormatWatts(current / 1000000, Config.GPU.PowerConsumptionPrecision or 1)
 end
 
 --- Reads and trims a sysfs file.

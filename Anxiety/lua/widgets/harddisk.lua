@@ -52,7 +52,7 @@ function Disk:Display(cr, y)
                 local temperature = config.ShowTemperature == true and self.Storage:TemperatureForMount(part) or nil
                 local y1 = Draw:Row(cr, y, usage, Config.Text.Info, nil, nil, data.percentStr, nil)
                 if temperature then
-                    local right_x = conky_window.width - TextWidth(cr, string.format("%." .. Config.TemperatureDecimals .. "f%%", 100)) - 20
+                    local right_x = conky_window.width - TextWidth(cr, FormatTemperature(100, nil, Config.Disk.TemperaturePrecision or 2) or Locale.NA) - 20
                     local y2 = select(2, Draw:RightText(cr, FormatTemperature(temperature.Value) or Locale.NA, y, right_x))
                     y = math.max(y1, y2)
                 else
@@ -85,9 +85,9 @@ end
 function Disk:_formatUsage(used, size)
     if used == nil or used < 0 then return nil end
     if size and size > 0 then
-        return FormatBytes(used) .. " / " .. FormatBytes(size)
+        return FormatBytes(used, Config.Disk.PartitionUsagePrecision) .. " / " .. FormatBytes(size, Config.Disk.PartitionUsagePrecision)
     end
-    return FormatBytes(used)
+    return FormatBytes(used, Config.Disk.PartitionUsagePrecision)
 end
 
 --- Draws an extra device row without modifying shared theme fonts.

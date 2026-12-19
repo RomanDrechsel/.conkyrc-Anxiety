@@ -74,7 +74,6 @@
 --- @field BarWidthPercent number Ring width percentage.
 --- @field PaddingPercent number Padding percentage.
 --- @field StartAngle number Starting angle in degrees.
---- @field ShowValue boolean Whether to display the value.
 --- @field ValueFont FontStyle Value font style.
 --- @field Label FontStyle Label font style.
 
@@ -212,7 +211,6 @@ Theme = {
             BarWidthPercent = 24,
             PaddingPercent = 5,
             StartAngle = -90,
-            ShowValue = false,
             ValueFont = _ENV.font(dataFont, 12, colors.Text, false),
             Label = _ENV.font(dataFont, 14, colors.Text, false),
             Dot = graphDot,

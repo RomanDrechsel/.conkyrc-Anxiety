@@ -104,8 +104,8 @@ function Processes:Display(cr, y)
                 txt_name = TrimTextToWidth(cr, Trim(process.Name), self._columns.Name.X2 - self._columns.Name.X1, "…")
             end
             txt_pid = tostring(process.PID)
-            txt_cpu = string.format("%." .. p_config.Decimals .. "f%%", process.CPU)
-            txt_mem = FormatBytes(process.Memory, 1)
+            txt_cpu = FormatPercentage(process.CPU, Config.Processes.CPUPrecisions)
+            txt_mem = FormatBytes(process.Memory, Config.Processes.MemoryPrecisions or 1)
         end
 
         Draw:LeftText(cr, txt_name, y)
@@ -201,7 +201,7 @@ function Processes:_calcColumns(cr, font)
         local maxPID = ReadNumberFromFile("/proc/sys/kernel/pid_max") or 4194304
         local pidWidth = TextWidth(cr, tostring(maxPID))
         -- width of the longest CPU usage (100.0%)
-        local cpuWidth = TextWidth(cr, string.format("%." .. Config.Processes.Decimals .. "f%%", 100))
+        local cpuWidth = TextWidth(cr, FormatPercentage(100, Config.Processes.CPUPrecisions))
         -- width of the longest memory usage (5000.0GiB)
         local memWidth = TextWidth(cr, FormatBytes(1000 * 1024 ^ 3, 1))
         -- width of the process Name

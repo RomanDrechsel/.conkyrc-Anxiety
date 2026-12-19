@@ -54,14 +54,72 @@ function SplitHexColor(color)
     return r, g, b, a
 end
 
---- Formats a byte count using localized binary units.
---- @param bytes number|string|nil Numeric byte count to format.
---- @return string text
-function FormatBytes(bytes, decimals)
-    if not decimals then
-        decimals = 2
+--- Returns the configured precision for the given data size.
+--- Undefined units inherit the precision of the preceding unit.
+--- @param bytes number|integer
+--- @param precisionConfig DataSizePrecisionConfig|nil The precision configuration to use, if nil Config.DataSizePrecision is used.
+--- @return integer
+local function getDataSizePrecision(bytes, precisionConfig)
+    if precisionConfig == nil then
+        precisionConfig = Config.DataSizePrecision
     end
 
+    if not precisionConfig then
+        return 2
+    end
+
+    local dataSizeExponents = {
+        B = 0,
+        KiB = 1,
+        MiB = 2,
+        GiB = 3,
+        TiB = 4,
+        PiB = 5,
+        EiB = 6,
+        ZiB = 7,
+        YiB = 8,
+        RiB = 9,
+        QiB = 10,
+    }
+    local precision = 2
+    local bestExponent = -1
+
+    bytes = math.abs(bytes)
+
+    for unit, decimals in pairs(precisionConfig) do
+        local exponent = dataSizeExponents[unit]
+
+        if exponent and exponent > bestExponent and (exponent == 0 or bytes >= 1024 ^ exponent) then
+            precision = decimals
+            bestExponent = exponent
+        end
+    end
+
+    return precision
+end
+
+--- Formats a byte count using localized binary units.
+--- @param bytes number|integer|string|nil Numeric byte count to format.
+--- @param decimals number|integer|DataSizePrecisionConfig|nil Number of decimal places to use.
+--- @return string text
+function FormatBytes(bytes, decimals)
+    if type(bytes) == "string" then
+        bytes = tonumber(bytes)
+    end
+
+    if not bytes then
+        return Locale.NA
+    end
+
+    local precisionConfig = nil
+    if type(decimals) == "table" then
+        precisionConfig = decimals
+        decimals = nil
+    end
+
+    if not decimals then
+        decimals = getDataSizePrecision(bytes, precisionConfig)
+    end
     local str_size = "%." .. decimals .. "f"
 
     if bytes then
@@ -77,6 +135,37 @@ function FormatBytes(bytes, decimals)
         end
     end
     return Locale.NA
+end
+
+--- format percentage values with a given number of decimals
+--- @param percentage number|integer|nil percentage to be formatted
+--- @param decimals integer|number|nil number of decimals to be used
+--- @return string formatted percentage
+function FormatPercentage(percentage, decimals)
+    if not percentage then
+        return Locale.NA
+    end
+
+    if not decimals then
+        decimals = 0
+    end
+
+    return string.format("%." .. decimals .. "f%%", percentage)
+end
+
+--- format a watt value wit ha given number of decimals
+--- @param value number|integer|nil value to be formatted
+--- @param decimals integer|number|nil number of decimals to be used
+--- @return string formatted value
+function FormatWatts(value, decimals)
+    if not value then
+        return Locale.NA
+    end
+
+    if not decimals then
+        decimals = 1
+    end
+    return string.format("%." .. decimals .. "f W", value)
 end
 
 --- Returns the home directory with a trailing slash, or an empty string.

@@ -87,9 +87,9 @@ function NET:Display(cr, y)
         local upFont = styles.Upload and styles.Upload.Text
 
         -- Download speed and total.
-        if downFont then y = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown) or "-", downFont) end
+        if downFont then y = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down, Config.Network.SpeedPrecision) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown, Config.Network.TrafficPrecision) or "-", downFont) end
         -- Upload speed and total.
-        if upFont then y = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp) or "-", upFont) end
+        if upFont then y = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up, Config.Network.SpeedPrecision) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp, Config.Network.TrafficPrecision) or "-", upFont) end
 
         -- Draw the network graph.
         local data = {
