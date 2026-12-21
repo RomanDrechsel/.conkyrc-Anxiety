@@ -1,3 +1,5 @@
+require("helpers.temperature")
+
 --- Contains cached NVIDIA CLI values and thermal readings.
 --- @class GPU_Nvidia_Data
 --- @field Utilization string|nil GPU utilization percentage.
@@ -8,21 +10,20 @@
 --- @field PowerLimit string|nil Power limit in watts.
 --- @field TemperatureCurrent number|nil Current GPU temperature in Celsius.
 --- @field TemperatureMax number|nil Maximum operating temperature in Celsius.
+--- @field TemperatureCritical number|nil Thermal slowdown threshold in Celsius.
+--- @field VRAM_TemperatureCritical number|nil Memory critical temperature in Celsius.
 --- @field VRAM_TemperatureCurrent number|nil Current VRAM temperature in Celsius.
 --- @field VRAM_TemperatureMax number|nil Maximum VRAM temperature in Celsius.
 --- @field DriverVersion string|nil Driver version.
 --- @field CardName string|nil Device name.
 --- @field UUID string|nil GPU UUID.
 
---- Contains the current NVIDIA temperature and formatted temperature strings.
---- @class GPU_Nvidia_Temperature
---- @field Current number|nil GPU temperature in Celsius.
---- @field CurrentStr string Formatted GPU temperature.
---- @field VRAM_CurrentStr string Formatted VRAM temperature.
-
 --- Monitors NVIDIA GPUs through nvidia-smi.
 --- @class GPU_Nvidia
 --- @field LineGraph LineGraph|nil Utilization history.
+--- @field private _showHotspot boolean|nil Whether the displayed reading is the hottest GPU sensor.
+--- @field private _gpuTemperature Temperature|nil Cached GPU temperature.
+--- @field private _memoryTemperature Temperature|nil Cached VRAM temperature.
 --- @field private _data GPU_Nvidia_Data Cached hardware readings.
 --- @field private _timerStatic Timer Static information refresh timer.
 GPU_Nvidia = { LineGraph = nil, _data = {} }
@@ -48,10 +49,13 @@ function GPU_Nvidia:Update()
     local refreshStatic = staticReady or not self._data.UUID
 
     if not self:_readMeasurements(refreshStatic) then
+        self._gpuTemperature = nil
+        self._memoryTemperature = nil
         return
     end
 
     self:_readTemperatureDetails()
+    self:_updateTemperatures()
 end
 
 --- Draws the NVIDIA GPU measurements widget and returns the next vertical position.
@@ -61,7 +65,6 @@ end
 function GPU_Nvidia:Display(cr, y)
     y = Draw:Header(cr, Locale.GraphicsCard, y)
     local yStart = y
-    local temp = self:_formatTemperature()
     local utilization = self:_formatUtilization()
     local memory = self:_formatVRAM()
 
@@ -95,21 +98,25 @@ function GPU_Nvidia:Display(cr, y)
     local centerOffset = conky_window.width * -0.1
     --- Draws a label, temperature and measurement, advancing the enclosing Y position.
     --- @param label string|nil Text to display.
-    --- @param temperature string Text to display.
+    --- @param temperature Temperature|nil Temperature indicator.
     --- @param measurement string Text to display.
     --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
         Draw:Font(cr, Config.Text.Label)
         local _, y2 = Draw:LeftText(cr, label, y)
         Draw:Font(cr, Config.Text.Info)
-        local _, y3 = Draw:CenterText(cr, temperature, y, centerOffset)
+        local y3
+        if temperature then
+            y3 = select(2, temperature:CenterDraw(cr, y, centerOffset))
+        else
+            y3 = select(2, Draw:CenterText(cr, Locale.NA, y, centerOffset))
+        end
         Draw:Font(cr, measurementFont or Config.Text.Info)
         local _, y4 = Draw:RightText(cr, measurement, y)
         y = math.max(y2, y3, y4)
     end
-
-    drawMeasurementRow(Locale.GPU, temp.CurrentStr, utilization.String, Config.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.Memory, temp.VRAM_CurrentStr, memory.String, Config.GPU.MemoryFont)
+    drawMeasurementRow(self._showHotspot and (Locale.GPU .. " (Hotspot)") or Locale.GPU, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
     y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
     y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
     return y
@@ -183,15 +190,16 @@ function GPU_Nvidia:_formatPower()
     return FormatWatts(current, Config.GPU.PowerConsumptionPrecision or 1)
 end
 
---- Formats the cached GPU and VRAM temperatures for display.
+--- Builds indicators from the cached absolute temperature limits.
 --- @private
---- @return GPU_Nvidia_Temperature temperature
-function GPU_Nvidia:_formatTemperature()
-    return {
-        Current = self._data.TemperatureCurrent,
-        CurrentStr = FormatTemperature(self._data.TemperatureCurrent) or Locale.NA,
-        VRAM_CurrentStr = FormatTemperature(self._data.VRAM_TemperatureCurrent) or Locale.NA,
-    }
+function GPU_Nvidia:_updateTemperatures()
+    local profile = Config.GPU and Config.GPU.TemperatureColors
+    local maximum = self._data.TemperatureMax or (self._data.TemperatureCritical and self._data.TemperatureCritical - 5) or 85
+    local critical = self._data.TemperatureCritical or math.max(maximum, 95)
+    self._gpuTemperature = Temperature:new(self._data.TemperatureCurrent, Config.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+    maximum = self._data.VRAM_TemperatureMax or (self._data.VRAM_TemperatureCritical and self._data.VRAM_TemperatureCritical - 5) or 90
+    critical = self._data.VRAM_TemperatureCritical or math.max(maximum, 100)
+    self._memoryTemperature = Temperature:new(self._data.VRAM_TemperatureCurrent, Config.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
 end
 
 --- Creates the utilization and VRAM graph when enabled.
@@ -250,6 +258,8 @@ function GPU_Nvidia:_readMeasurements(refreshStatic)
         TemperatureCurrent = tonumber(fields[6]),
     })
 
+    self._data.TemperatureCurrent = tonumber(fields[6])
+
     if refreshStatic then
         self._data.DriverVersion = fields[7] or self._data.DriverVersion or Locale.NA
         self._data.CardName = fields[8] or self._data.CardName or Locale.NA
@@ -262,6 +272,12 @@ end
 --- Reads detailed thermal measurements and available temperature limits from nvidia-smi.
 --- @private
 function GPU_Nvidia:_readTemperatureDetails()
+    self._showHotspot = false
+    self._data.TemperatureMax = nil
+    self._data.TemperatureCritical = nil
+    self._data.VRAM_TemperatureCurrent = nil
+    self._data.VRAM_TemperatureMax = nil
+    self._data.VRAM_TemperatureCritical = nil
     local output = ReadCli("LC_ALL=C nvidia-smi -i 0 -q -d TEMPERATURE 2>/dev/null")
 
     if type(output) ~= "string" or IsEmpty(output) then
@@ -287,11 +303,12 @@ function GPU_Nvidia:_readTemperatureDetails()
     end
 
     -- Current GPU temperatures.
-    self._data.TemperatureCurrent = readTemperature("GPU Current Temp")
+    self._data.TemperatureCurrent = readTemperature("GPU Current Temp") or self._data.TemperatureCurrent
     local hotspot = readTemperature("GPU Current Max Temp")
 
     -- Absolute GPU temperature thresholds.
     local max = readTemperature("GPU Max Operating Temp")
+    local critical = readTemperature("GPU Slowdown Temp", "GPU Shutdown Temp")
 
     -- Current thermal margin.
     local TLimit = readTemperature("GPU Current T.Limit Temp", "GPU T.Limit Temp")
@@ -302,6 +319,10 @@ function GPU_Nvidia:_readTemperatureDetails()
     local reference = hotspot or self._data.TemperatureCurrent
 
     if reference and TLimit then
+        if hotspot and (not max or not critical) then
+            self._data.TemperatureCurrent = hotspot
+            self._showHotspot = true
+        end
         local base = reference + TLimit
 
         --- Estimates an absolute temperature limit from a relative thermal margin.
@@ -315,14 +336,25 @@ function GPU_Nvidia:_readTemperatureDetails()
             return math.floor(base - threshold + 0.5)
         end
 
-        self._data.TemperatureMax = max or estimate(MaxTLimit)
+        max = max or estimate(MaxTLimit)
+        critical = critical or estimate(readTemperature("GPU Slowdown T.Limit Temp Specification", "GPU Slowdown T.Limit Temp", "GPU Shutdown T.Limit Temp Specification", "GPU Shutdown T.Limit Temp"))
     end
 
+    local function validLimit(value)
+        if value and value > 0 and value <= 250 then
+            return value
+        end
+        return nil
+    end
+
+    self._data.TemperatureMax = validLimit(max)
+    self._data.TemperatureCritical = validLimit(critical)
     -- Current VRAM temperature.
     self._data.VRAM_TemperatureCurrent = readTemperature("Memory Current Temp")
 
     -- Absolute VRAM temperature threshold.
-    self._data.VRAM_TemperatureMax = readTemperature("Memory Max Operating Temp")
+    self._data.VRAM_TemperatureMax = validLimit(readTemperature("Memory Max Operating Temp"))
+    self._data.VRAM_TemperatureCritical = validLimit(readTemperature("Memory Slowdown Temp", "Memory Shutdown Temp"))
 end
 
 GPU_Nvidia = GPU_Nvidia:new()

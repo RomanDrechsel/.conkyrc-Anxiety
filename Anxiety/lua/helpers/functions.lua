@@ -99,8 +99,8 @@ local function getDataSizePrecision(bytes, precisionConfig)
 end
 
 --- Formats a byte count using localized binary units.
---- @param bytes number|integer|string|nil Numeric byte count to format.
---- @param decimals number|integer|DataSizePrecisionConfig|nil Number of decimal places to use.
+--- @param bytes integer|string|nil Numeric byte count to format.
+--- @param decimals integer|DataSizePrecisionConfig|nil Number of decimal places to use, default is Config.DataSizePrecision
 --- @return string text
 function FormatBytes(bytes, decimals)
     if type(bytes) == "string" then
@@ -118,7 +118,7 @@ function FormatBytes(bytes, decimals)
     end
 
     if not decimals then
-        decimals = getDataSizePrecision(bytes, precisionConfig)
+        decimals = getDataSizePrecision(bytes, precisionConfig or Config.DataSizePrecision)
     end
     local str_size = "%." .. decimals .. "f"
 
@@ -138,8 +138,8 @@ function FormatBytes(bytes, decimals)
 end
 
 --- format percentage values with a given number of decimals
---- @param percentage number|integer|nil percentage to be formatted
---- @param decimals integer|number|nil number of decimals to be used
+--- @param percentage number|nil percentage to be formatted
+--- @param decimals integer|nil number of decimals to be used
 --- @return string formatted percentage
 function FormatPercentage(percentage, decimals)
     if not percentage then
@@ -386,37 +386,6 @@ function TableMerge(defaults, overrides)
     end
 
     return result
-end
-
---- Formats Celsius input in the selected unit and limits decimal precision.
---- @param value number|string|nil Temperature in degrees Celsius.
---- @param unit "C"|"F"|nil Output unit; nil uses configuration.
---- @param precision integer|nil Maximum decimal places; negative or nil uses configuration.
---- @return string|nil text
-function FormatTemperature(value, unit, precision)
-    local text = tostring(value):gsub(",", ".")
-    local number = tonumber(text)
-
-    if number == nil then
-        return nil
-    end
-
-    local decimals = text:match("[.,](%d+)$")
-    local valuePrecision = decimals and #decimals or 0
-
-    precision = precision and precision >= 0 and precision or Config.TemperatureDecimals
-    precision = precision and precision >= 0 and math.min(precision, valuePrecision) or valuePrecision
-
-    unit = unit or Config.TemperatureUnit
-    if (unit ~= "F") then
-        unit = "C"
-    end
-
-    if unit == "C" then
-        return string.format("%." .. precision .. "f °C", number)
-    else
-        return string.format("%." .. precision .. "f °F", ((number * 9 / 5) + 32))
-    end
 end
 
 --- Restricts a number to the supplied inclusive bounds.

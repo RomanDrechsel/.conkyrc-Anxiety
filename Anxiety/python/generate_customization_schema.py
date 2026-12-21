@@ -215,12 +215,20 @@ def validate_schema_rule(value, path):
     if isinstance(value, str) and value.removesuffix("?") in {
         "string",
         "number",
+        "integer",
         "boolean",
         "color",
         "table",
     }:
         return
     if isinstance(value, dict):
+        if "$union" in value:
+            alternatives = value["$union"]
+            if set(value) != {"$union"} or not isinstance(alternatives, list) or len(alternatives) < 2:
+                raise ValueError(f"Expected at least two union alternatives at {path}")
+            for index, alternative in enumerate(alternatives, 1):
+                validate_schema_rule(alternative, f"{path}.$union[{index}]")
+            return
         for key, field in value.items():
             if not isinstance(key, str) or not key or key == "?":
                 raise ValueError(f"Invalid schema key at {path}: {key!r}")
@@ -367,11 +375,12 @@ def build_schema(reference, rules):
 def lua_table(fields, depth=0):
     indent = "    " * depth
     lines = ["{"]
-    for key, value in sorted(fields.items()):
+    entries = sorted(fields.items()) if isinstance(fields, dict) else enumerate(fields, 1)
+    for key, value in entries:
         name = f"[{json.dumps(key, ensure_ascii=False)}]"
         rendered = (
             lua_table(value, depth + 1)
-            if isinstance(value, dict)
+            if isinstance(value, (dict, list))
             else json.dumps(value)
         )
         lines.append(f"{indent}    {name} = {rendered},")

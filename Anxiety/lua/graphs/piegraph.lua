@@ -121,7 +121,7 @@ function PieGraph:Draw(cr, x, y, data, label)
             local textY = cy + radius * 1.4 + fontHeight * (i - 1)
 
             if type(line) == "table" and getmetatable(line) == Temperature then
-                line:Draw(cr, cx, textY)
+                line:PointDraw(cr, cx, textY)
             else
                 --- @cast line -Temperature
                 Draw:Font(cr, graph.Label)

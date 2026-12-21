@@ -52,8 +52,11 @@ function Disk:Display(cr, y)
                 local temperature = config.ShowTemperature == true and self.Storage:TemperatureForMount(part) or nil
                 local y1 = Draw:Row(cr, y, usage, Config.Text.Info, nil, nil, data.percentStr, nil)
                 if temperature then
-                    local right_x = conky_window.width - TextWidth(cr, FormatTemperature(100, nil, Config.Disk.TemperaturePrecision or 2) or Locale.NA) - 20
-                    local y2 = select(2, Draw:RightText(cr, FormatTemperature(temperature.Value) or Locale.NA, y, right_x))
+                    temperature.Font = Config.Text.Info
+                    temperature.Colors = Config.Disk and Config.Disk.TemperatureColors
+
+                    local right_x = conky_window.width - TextWidth(cr, FormatPercentage(100, Config.Disk.PartitionUsagePercentPrecisions or 2) or Locale.NA) - 20
+                    local y2 = select(2, temperature:RightDraw(cr, y, right_x))
                     y = math.max(y1, y2)
                 else
                     y = y1

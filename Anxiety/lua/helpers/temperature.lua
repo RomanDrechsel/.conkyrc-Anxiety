@@ -1,95 +1,243 @@
 --- Formats and colors a temperature using configurable thresholds.
----@class Temperature
----@field Value number|nil Temperature in degrees Celsius.
----@field Max number Upper bound in Celsius.
----@field Min number Lower bound in Celsius.
----@field Font FontStyle Font style.
----@field Colors TemperatureProfile Temperature color profile.
+--- @class Temperature : Drawable
+--- @field Value number|nil Temperature in degrees Celsius.
+--- @field Max number Upper operating threshold in Celsius.
+--- @field Warning number Early warning threshold in Celsius.
+--- @field Critical number Critical threshold in Celsius.
+--- @field Min number Legacy lower bound; not used for heat warnings.
+--- @field Font FontStyle|nil Font style.
+--- @field Colors TemperatureProfile|nil Temperature color profile.
+--- @field Decimals integer|nil Number of decimal places to display.
+--- @field private _formatedTemperature string|nil Formatted temperature string
 Temperature = {}
 Temperature.__index = Temperature
 
---- Creates a temperature indicator with a font, range and color profile.
----@param value number|string|nil Temperature in degrees Celsius.
----@param font FontStyle|nil Font style; nil leaves the current font unchanged.
----@param max number|string|nil Upper temperature bound in Celsius.
----@param min number|string|nil Lower temperature bound in Celsius.
----@param colors TemperatureProfile|nil Temperature color profile.
----@return Temperature instance
-function Temperature:new(value, font, max, min, colors)
-    local o = setmetatable({
-        Value = tonumber(value),
-        Max = tonumber(max) or 100,
-        Min = tonumber(min) or 0,
-        Font = font or Config.Text.Info,
-        Colors = colors or nil
-    }, self)
-    return o
+--- Checks for a finite, physically plausible temperature in Celsius.
+--- @param value number|nil
+--- @return boolean
+local function validTemperature(value)
+    return type(value) == "number" and value == value and value > -273.15 and value < 1000
 end
 
---- Selects the color for the normalized temperature or an invalid-value fallback.
----@return string color
-function Temperature:GetColor()
-    -- Validate temperature value.
-    if not self.Value or self.Value ~= self.Value or math.abs(self.Value) == math.huge then
-        return self.Colors.InvalidColor
+--- Checks an upper hardware threshold (rejects unavailable sensor sentinels).
+--- @param value number|nil
+--- @return boolean
+local function validLimit(value)
+    return value ~= nil and validTemperature(value) and value > 0 and value <= 250
+end
+
+--- Creates a temperature indicator. Existing six-argument calls remain valid.
+--- @param value number|string|nil Temperature in degrees Celsius.
+--- @param font FontStyle|nil Font style; nil leaves the current font unchanged.
+--- @param max number|string|nil Upper operating threshold in Celsius.
+--- @param min number|string|nil Legacy lower bound; ignored for heat warnings.
+--- @param colors TemperatureProfile|nil Temperature color profile.
+--- @param decimals integer|nil Number of decimal places to display.
+--- @param warning number|string|nil Early warning threshold in Celsius.
+--- @param critical number|string|nil Critical threshold in Celsius.
+--- @return Temperature instance
+function Temperature:new(value, font, max, min, colors, decimals, warning, critical)
+    max = tonumber(max)
+    critical = tonumber(critical)
+    warning = tonumber(warning)
+
+    if not max or not validLimit(max) then
+        max = validLimit(critical) and critical or 100
+    end
+    --- @cast max number
+    if not critical or not validLimit(critical) then
+        -- Legacy callers may already pass a hardware critical limit as Max.
+        critical = max
+    end
+    --- @cast critical number
+    max = math.min(max, critical)
+    if not warning or not validLimit(warning) or warning >= max then
+        warning = math.max(max * 0.5, max - 10)
     end
 
-    -- Validate temperature range.
-    if not self.Min or not self.Max or self.Min ~= self.Min or self.Max ~= self.Max or math.abs(self.Min) == math.huge or math.abs(self.Max) == math.huge or self.Max <= self.Min then
-        return self.Colors.DefaultColor
+    return setmetatable({
+        Value = tonumber(value),
+        Max = max,
+        Min = tonumber(min) or 0,
+        Warning = warning,
+        Critical = critical,
+        Font = font or Draw:CurrentFont() or Config.Text.Info,
+        Colors = colors,
+        Decimals = decimals,
+        _formatedTemperature = nil,
+    }, self)
+end
+
+--- Returns the current thermal state, independent of display units and Min.
+--- @return TemperatureState
+function Temperature:GetState()
+    if not self.Value then
+        return "nil"
+    elseif not validTemperature(self.Value) then
+        return "invalid"
+    elseif self.Value >= self.Critical then
+        return "critical"
+    elseif self.Value >= self.Max then
+        return "high"
+    elseif self.Value >= self.Warning then
+        return "warning"
+    end
+    return "normal"
+end
+
+--- draw the temperature at the left margin
+--- @param cr cairo_t Cairo drawing context.
+--- @param y number upper edge coordinate in pixels.
+--- @return number x, number y
+function Temperature:LeftDraw(cr, y)
+    return self:_draw(cr, Config.MarginX, y)
+end
+
+--- draw the temperature at the center of current row
+--- @param cr cairo_t Cairo drawing context.
+--- @param y number upper edge coordinate in pixels.
+--- @param offset_x number|nil horizontal offset in pixels.
+--- @return number x, number y
+function Temperature:CenterDraw(cr, y, offset_x)
+    if not offset_x then
+        offset_x = 0
+    end
+    local extents = self:_extents(cr)
+    local x = (conky_window.width / 2) - (extents.width / 2) + offset_x
+    return self:_draw(cr, x, y)
+end
+
+--- draw the temperature at the right edge of current row
+--- @param cr cairo_t Cairo drawing context.
+--- @param y number upper edge coordinate in pixels.
+--- @param right_x number|nil right edge coordinate in pixels.
+function Temperature:RightDraw(cr, y, right_x)
+    local extents = self:_extents(cr)
+
+    if not right_x then
+        right_x = conky_window.width - Config.MarginX
     end
 
-    -- Normalize temperature to a range of 0 to 1.
-    local ratio = math.max(0, math.min(1, (self.Value - self.Min) / (self.Max - self.Min)))
+    local x = right_x - extents.width
+    return self:_draw(cr, x, y)
+end
 
-    -- Find the matching color range.
-    -- Find the matching color range.
-    for _, entry in ipairs(self.Colors.Colors or {}) do
-        if type(entry) == "table" and IsHexColor(entry.Color) then
-            local lower = entry.Min
-            local upper = entry.Max
+--- draw the temperature at the given point
+--- @param cr cairo_t Cairo drawing context.
+--- @param cx number x coordinate of the center of the text in pixels.
+--- @param cy number y coordinate of the center of the text in pixels.
+function Temperature:PointDraw(cr, cx, cy)
+    local extents = self:_extents(cr)
 
-            -- Handle unlimited ranges.
-            if lower == nil then
-                lower = -math.huge
-            end
+    local x = cx - extents.width / 2
+    local y = cy - GetFontHeight(cr, self:_getFont()) / 2
+    return self:_draw(cr, x, y)
+end
 
-            if upper == nil then
-                upper = math.huge
-            end
-
-            -- Validate range and check temperature ratio.
-            if type(lower) == "number" and type(upper) == "number" and lower < upper and ratio >= lower and ratio < upper then
-                return entry.Color
-            end
-        end
+local stateColors = { normal = "NormalColor", warning = "WarningColor", high = "HighColor", critical = "CriticalColor" }
+--- Selects the explicit color for the current thermal state.
+--- @private
+--- @return string|nil color
+function Temperature:_getColor()
+    local profile = self.Colors
+    if not profile then
+        return nil
     end
 
-    return self.Colors.DefaultColor
+    local state = self:GetState()
+    if state == "nil" then
+        return profile.NilColor
+    elseif state == "invalid" then
+        return profile.InvalidColor
+    end
+
+    local color = profile[stateColors[state]]
+    if color and IsHexColor(color) then
+        return color
+    end
+    return profile.DefaultColor
 end
 
 --- Returns the FontStyle for displaying the temperature
----@param font FontStyle? optional font to overwrite the temperature.Font
----@return FontStyle
-function Temperature:GetFont(font)
-    return TableMerge(font or self.Font, {
-        FontColor = self:GetColor()
-    })
+--- @private
+--- @param font FontStyle? optional font to overwrite the temperature.Font
+--- @return FontStyle
+function Temperature:_getFont(font)
+    local baseFont = font or self.Font or Draw:CurrentFont() or Config.Text.Info
+    local color = self:_getColor()
+    if not color then
+        return baseFont
+    end
+    return TableMerge(baseFont, { FontColor = color })
+end
+
+--- returns the height and the width of the text in pixels.
+--- @private
+--- @param cr cairo_t Cairo drawing context.
+--- @return cairo_text_extents_t extents
+function Temperature:_extents(cr, font)
+    local prev_font = Draw:Font(cr, self:_getFont(font or Draw:CurrentFont()))
+
+    local extents = cairo_text_extents_t:create()
+    cairo_text_extents(cr, self:FormatValue(self.Value, nil, self.Decimals), extents)
+
+    if prev_font then
+        Draw:Font(cr, prev_font)
+    end
+
+    return extents
 end
 
 --- Draws the formatted temperature at the specified point.
----@param cr cairo_t Cairo drawing context.
----@param x number Horizontal coordinate in pixels.
----@param y number Vertical coordinate in pixels.
----@return number x
----@return number y
-function Temperature:Draw(cr, x, y)
-    local value = tonumber(self.Value)
-    local text = Locale.NA
+--- @private
+--- @param cr cairo_t Cairo drawing context.
+--- @param x number Horizontal coordinate in pixels.
+--- @param y number Vertical coordinate in pixels.
+--- @return number x, number y
+function Temperature:_draw(cr, x, y)
+    local prev_font = Draw:Font(cr, self:_getFont())
 
-    if value and math.abs(value) < math.huge then
-        text = FormatTemperature(value, nil, 2) or Locale.NA
+    x, y = Draw:Text(cr, self:FormatValue(self.Value, nil, self.Decimals), x, y)
+
+    if prev_font then
+        Draw:Font(cr, prev_font)
     end
-    Draw:Font(cr, self:GetFont())
-    return Draw:PointText(cr, text, x, y)
+    return x, y
+end
+
+--- Formats Celsius input in the selected unit and limits decimal precision.
+--- @param value number|string|nil Temperature in degrees Celsius.
+--- @param unit SupportedTemperatureUnit|nil Output unit; nil uses configuration.
+--- @param precision integer|nil number of decimal places, if not specified or < 0, default value is 0
+--- @return string text
+function Temperature:FormatValue(value, unit, precision)
+    if self._formatedTemperature then
+        return self._formatedTemperature
+    end
+
+    if not value or validTemperature(self.Value) == false then
+        return Locale.NA
+    end
+
+    precision = precision and precision >= 0 and precision or 0
+
+    unit = unit or Config.TemperatureUnit
+    if unit ~= "F" and unit ~= "K" then
+        unit = "C"
+    end
+
+    local unitinfo = {
+        C = { Unit = "°C", Calc = function(val) return val end },
+        F = { Unit = "°F", Calc = function(val) return (val * 1.8) + 32 end },
+        K = { Unit = "K", Calc = function(val) return val + 273.15 end },
+    }
+
+    for key, info in pairs(unitinfo) do
+        if key == unit then
+            local number = info.Calc(value)
+            return string.format("%." .. precision .. "f %s", number, info.Unit)
+        end
+    end
+
+    return string.format("%." .. precision .. "f °C", value)
 end

@@ -37,14 +37,31 @@ local function validate(value, schema, path, dateFormats)
         schema = schema:sub(1, -2)
     end
 
+    -- A union is valid when at least one alternative accepts the value.
+    if type(schema) == "table" and schema["$union"] ~= nil then
+        local errors = {}
+        for _, alternative in ipairs(schema["$union"]) do
+            local ok, err = validate(value, alternative, path, dateFormats)
+            if ok then
+                return true
+            end
+            errors[#errors + 1] = tostring(err)
+        end
+        return nil, path .. ": no union alternative matched (" .. table.concat(errors, "; ") .. ")"
+    end
+
     local expected = type(schema) == "table" and "table" or schema
 
     local actual = type(value)
-    if actual ~= expected and not (expected == "color" and actual == "string") then
+    if actual ~= expected and not (expected == "color" and actual == "string") and not (expected == "integer" and actual == "number") then
         return nil, ("%s: expected %s, got %s"):format(path, expected, actual)
     end
 
-    if expected == "color" then
+    if expected == "integer" then
+        if value % 1 ~= 0 then
+            return nil, path .. ": expected a finite integer"
+        end
+    elseif expected == "color" then
         local hex = value:gsub("^#", "")
         if (#hex ~= 6 and #hex ~= 8) or not hex:match("^%x+$") then
             return nil, path .. ": expected RRGGBB or RRGGBBAA (optionally prefixed with #)"
@@ -152,6 +169,22 @@ local function deepMerge(defaults, overrides, schema)
     -- Preserve defaults when no overrides are provided.
     if overrides == nil then
         return deepCopy(defaults)
+    end
+
+    -- Resolve union alternatives before merging tables.
+    if type(schema) == "table" and schema["$union"] ~= nil then
+        local firstTable = nil
+        local matchingTable = nil
+        for _, alternative in ipairs(schema["$union"]) do
+            if type(alternative) == "table" then
+                firstTable = firstTable or alternative
+                if validate(overrides, alternative, "", nil) then
+                    matchingTable = alternative
+                    break
+                end
+            end
+        end
+        schema = matchingTable or firstTable
     end
 
     -- Arrays are replaced as a whole, including explicitly empty arrays.

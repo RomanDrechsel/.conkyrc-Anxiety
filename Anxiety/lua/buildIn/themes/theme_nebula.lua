@@ -17,9 +17,10 @@
 --- @field PieGraph PieGraphTheme Pie graph defaults.
 --- @field BarGraph BarGraphTheme Bar graph defaults.
 --- @field GPU GPUTheme GPU-specific styles.
+--- @field Disk DiskTheme Disk-specific styles.
+--- @field CPU CPUTheme CPU-specific styles.
 --- @field Processes ProcessesTheme Top-processes specific styles
 --- @field NetworkLineGraph { Download: NetworkGraph, Upload: NetworkGraph } Network graph styles.
---- @field Temperature { Disk: TemperatureProfile, CPU: TemperatureProfile, GPU: TemperatureProfile } Temperature color profiles.
 
 --- @class BorderEdge
 --- @field Width? number Border width.
@@ -97,6 +98,13 @@
 --- @field LineGraph { Utilization: LineStyle, Memory: LineStyle }
 --- @field UtilizationFont FontStyle
 --- @field MemoryFont FontStyle
+--- @field TemperatureColors TemperatureProfile
+
+--- @class DiskTheme
+--- @field TemperatureColors TemperatureProfile
+
+--- @class CPUTheme
+--- @field TemperatureColors TemperatureProfile
 
 --- @class ProcessesTheme
 --- @field ColumnsGap number gap between columns in processes list
@@ -107,15 +115,14 @@
 --- @field Background string Area fill color.
 --- @field Text FontStyle Text style.
 
---- @class TemperatureRange
---- @field Min? number Lower normalized threshold.
---- @field Max? number Upper normalized threshold.
---- @field Color string Range color.
-
 --- @class TemperatureProfile
+--- @field NilColor string Color for nil readings.
 --- @field DefaultColor string Default temperature color.
 --- @field InvalidColor string Color for invalid readings.
---- @field Colors TemperatureRange[] Ordered normalized temperature ranges.
+--- @field NormalColor string Color for normal readings.
+--- @field WarningColor string Color for warning readings.
+--- @field HighColor string Color for high readings.
+--- @field CriticalColor string Color for critical readings.
 
 -- Shared palette used by the built-in theme.
 local colors = {
@@ -266,8 +273,38 @@ Theme = {
         },
         UtilizationFont = _ENV.font(dataFont, 14, colors.Cyan, false),
         MemoryFont = _ENV.font(dataFont, 14, colors.Violet, false),
+        TemperatureColors = {
+            NilColor = "#A8A8A8",
+            DefaultColor = colors.Text,
+            InvalidColor = "#FF3957",
+            NormalColor = colors.Text,
+            WarningColor = "#FFE08A",
+            HighColor = "#FFAC55",
+            CriticalColor = "#FF647C",
+        },
     },
-
+    Disk = {
+        TemperatureColors = {
+            NilColor = "#A8A8A8",
+            DefaultColor = colors.Text,
+            InvalidColor = "#FF3957",
+            NormalColor = colors.Text,
+            WarningColor = "#FFE08A",
+            HighColor = "#FFAC55",
+            CriticalColor = "#FF647C",
+        },
+    },
+    CPU = {
+        TemperatureColors = {
+            NilColor = "#A8A8A8",
+            DefaultColor = colors.Text,
+            InvalidColor = "#FF3957",
+            NormalColor = colors.Text,
+            WarningColor = "#FFE08A",
+            HighColor = "#FFAC55",
+            CriticalColor = "#FF647C",
+        },
+    },
     -- top processes
     Processes = {
         ColumnsGap = 10,
@@ -286,82 +323,6 @@ Theme = {
             LineWidth = 2,
             Background = "#B49AFF48",
             Text = _ENV.font(dataFont, 15, colors.Violet, false),
-        },
-    },
-
-    -- Normalized temperature color thresholds.
-    Temperature = {
-        Disk = {
-            DefaultColor = colors.Text,
-            InvalidColor = "FFFF3957",
-            Colors = {
-                {
-                    Max = 0.70,
-                    Color = colors.Text,
-                },
-                {
-                    Min = 0.70,
-                    Max = 0.85,
-                    Color = "#FFE08A",
-                },
-                {
-                    Min = 0.85,
-                    Max = 0.95,
-                    Color = "#FFAC55",
-                },
-                {
-                    Min = 0.95,
-                    Color = "#FF647C",
-                },
-            },
-        },
-        CPU = {
-            DefaultColor = colors.Muted,
-            InvalidColor = "FFFF3957",
-            Colors = {
-                {
-                    Max = 0.70,
-                    Color = colors.Text,
-                },
-                {
-                    Min = 0.70,
-                    Max = 0.85,
-                    Color = "#FFE08A",
-                },
-                {
-                    Min = 0.85,
-                    Max = 0.95,
-                    Color = "#FFAC55",
-                },
-                {
-                    Min = 0.95,
-                    Color = "#FF647C",
-                },
-            },
-        },
-        GPU = {
-            DefaultColor = colors.Text,
-            InvalidColor = "FFFF3957",
-            Colors = {
-                {
-                    Max = 0.70,
-                    Color = colors.Text,
-                },
-                {
-                    Min = 0.70,
-                    Max = 0.85,
-                    Color = "#FFE08A",
-                },
-                {
-                    Min = 0.85,
-                    Max = 0.95,
-                    Color = "#FFAC55",
-                },
-                {
-                    Min = 0.95,
-                    Color = "#FF647C",
-                },
-            },
         },
     },
 }

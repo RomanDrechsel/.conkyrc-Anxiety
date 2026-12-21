@@ -5,8 +5,6 @@
 --- @field Max number|nil Upper limit.
 --- @field Critical number|nil Critical limit.
 
-require("helpers.temperature")
-
 --- CPU time counters read from /proc/stat.
 --- @class CPU_TimeSample
 --- @field Total number Total CPU time in ticks.
@@ -16,15 +14,16 @@ require("helpers.temperature")
 --- @class CPU
 --- @field CPUName string Processor name.
 --- @field CPUCount integer Number of logical CPUs.
---- @field MinTemp number Lower temperature bound.
---- @field MaxTemp number Upper temperature bound.
+--- @field private _temperature Temperature|nil Cached temperature indicator.
 --- @field GraphMain PieGraph|nil Aggregate CPU ring.
 --- @field GraphLine LineGraph|nil CPU utilization history.
 --- @field GraphsSmall PieGraph[]|nil Per-core rings.
 --- @field private _configSmallGraph table|nil Per-core graph configuration.
 --- @field private _previousSamples table<integer, CPU_TimeSample> Previous CPU time counters.
 --- @field private _usage table<integer, number> Cached CPU utilization percentages.
-CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, MinTemp = 30, MaxTemp = 95, _configSmallGraph = nil }
+--- @field private _temperatureSensors? { Input: string, Prefix: string|nil, Priority: integer }[] Cached CPU sensor paths.
+--- @field private _temperatureDiscoveryTime? integer Last sensor discovery time.
+CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, _configSmallGraph = nil }
 CPU.__index = CPU
 
 --- Initializes the CPU name, utilization and temperature widget.
@@ -45,22 +44,28 @@ function CPU:new()
             cpu._configSmallGraph.Graph.Label.FontSize = 12
         end
         cpu._configSmallGraph.PaddingPercent = 20
-
-        local temp = cpu:GetTemperature()
-        cpu.MinTemp = temp.Min or cpu.MinTemp
-        cpu.MaxTemp = temp.Max or temp.Critical or cpu.MaxTemp
     end
 
-    if Config.LineGraph and Config.LineGraph.Graph and Config.LineGraph.Graph.LineColor
-        and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
+    if Config.LineGraph and Config.LineGraph.Graph and Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
         cpu.GraphLine = LineGraph:new(Config.LineGraph, nil, 70)
     end
+    return cpu
+end
 
-    if Config.CPU.UseConkyNative == false then
-        cpu:UpdateUtilization()
+--- Updates CPU utilization before drawing the widget.
+function CPU:Update()
+    if Config.CPU.UseConkyNative ~= true then
+        self:_updateUtilization()
     end
 
-    return cpu
+    if self.GraphMain and Config.PieGraph.Graph.Label then
+        local temp = self:GetTemperature()
+        local maximum = temp.Max or (temp.Critical and temp.Critical - 5) or 90
+        local critical = temp.Critical or math.max(maximum, 95)
+        self._temperature = Temperature:new(temp.Current, Config.PieGraph.Graph.Label, maximum, nil, Config.CPU and Config.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
+    else
+        self._temperature = nil
+    end
 end
 
 --- Draws the CPU name, utilization and temperature widget and returns the next vertical position.
@@ -68,14 +73,10 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function CPU:Display(cr, y)
-    if Config.CPU.UseConkyNative == false then
-        self:UpdateUtilization()
-    end
-
     y = Draw:Header(cr, Locale.CPU, y)
-    Draw:Font(cr, Config.Text.Special)
-    _, y = Draw:LeftText(cr, self.CPUName, y)
 
+    Draw:Font(cr, Config.Text.Special)
+    y = select(2, Draw:LeftText(cr, self.CPUName, y))
     y = y + (Config.Padding * 2)
 
     if self.GraphMain then
@@ -96,18 +97,14 @@ function CPU:Display(cr, y)
 
         -- Draw total CPU utilization
         local util = self:Utilization(0) or 0
-        local temp = self:GetTemperature()
-        self.MinTemp = temp.Min or self.MinTemp
-        self.MaxTemp = temp.Max or temp.Critical or self.MaxTemp
 
         --- @type (string|Temperature)[]
         local labels = { FormatPercentage(util, Config.CPU.TotalUsageDecimals or 1) }
-        if Config.PieGraph.Graph.Label and Config.Temperature and Config.Temperature.CPU then
-            labels[#labels+1] = Temperature:new(temp.Current, Config.PieGraph.Graph.Label, self.MaxTemp, self.MinTemp, Config.Temperature.CPU)
+        if self._temperature then
+            labels[#labels+1] = self._temperature
         end
         self.GraphMain:Draw(cr, Config.MarginX, y, util, labels)
         self.GraphsSmall = self.GraphsSmall or {}
-
         if showCores then
             for i = 1, self.CPUCount do
                 local usage = self:Utilization(i)
@@ -136,7 +133,8 @@ end
 
 --- Updates all CPU utilization values from a single /proc/stat snapshot.
 --- The first snapshot establishes the baseline for the next measurement.
-function CPU:UpdateUtilization()
+--- @private
+function CPU:_updateUtilization()
     local file = io.open("/proc/stat", "r")
     if not file then
         return
@@ -204,34 +202,147 @@ function CPU:Utilization(cpu)
     return tonumber(conky_parse("${cpu cpu" .. cpu .. "}"))
 end
 
---- Finds the first available AMD or Intel CPU temperature sensor.
+--- Reads a sysfs attribute without starting a subprocess.
+--- @param path string
+--- @return string|nil
+local function readTemperatureAttribute(path)
+    local file = io.open(path, "r")
+    if not file then
+        return nil
+    end
+
+    local value = file:read("*l")
+    file:close()
+    return value and value:match("^%s*(.-)%s*$") or nil
+end
+
+--- Reads a temperature in millidegrees Celsius and normalizes it to Celsius.
+--- @param path string
+--- @return number|nil
+local function readTemperatureValue(path)
+    local value = tonumber(readTemperatureAttribute(path))
+    if not value or value ~= value or math.abs(value) == math.huge or value <= -273150 or value >= 250000 then
+        return nil
+    end
+
+    return value / 1000
+end
+
+--- Ranks CPU-specific hwmon channels; unrelated hardware is ignored.
+--- @param driver string
+--- @param label string
+--- @param index integer
+--- @return integer|nil
+local function temperaturePriority(driver, label, index)
+    if driver == "k10temp" or driver == "zenpower" then
+        if label == "tdie" or (label == "" and index == 2 and driver == "k10temp") then
+            return 10
+        elseif label == "tctl" or (label == "" and index == 1) then
+            return 20
+        elseif label:match("^tccd%d+$") then
+            return 40
+        end
+    elseif driver == "coretemp" then
+        if label:match("^package id %d+$") or index == 1 then
+            return 10
+        elseif label:match("^core %d+$") or label == "" then
+            return 40
+        end
+    elseif driver == "peci_cputemp" or driver == "peci-cputemp" then
+        if label == "die" or index == 1 then
+            return 10
+        elseif label:match("^core %d+$") then
+            return 40
+        end
+    elseif driver == "k8temp" or driver == "via_cputemp" then
+        return 40
+    elseif driver == "cpu_thermal" or driver == "cpu-thermal" or driver == "cpu0_thermal" or driver == "cpu0-thermal" or driver == "bcm2835_thermal" or driver == "soc_thermal" or driver == "soc-thermal" then
+        return 50
+    end
+
+    return nil
+end
+
+--- Discovers CPU-specific temperature sources. Only discovery starts a shell.
+function CPU:_discoverTemperatureSensors()
+    self._temperatureSensors = {}
+    self._temperatureDiscoveryTime = os.time()
+
+    local paths = ReadCli("for p in /sys/class/hwmon/hwmon*/temp*_input /sys/class/thermal/thermal_zone*/temp; do [ -f \"$p\" ] && printf '%s\\n' \"$p\"; done")
+    if not paths then
+        return
+    end
+
+    for path in paths:gmatch("[^\r\n]+") do
+        local directory, index_s = path:match("^(.+)/temp(%d+)_input$")
+        local index = tonumber(index_s)
+        if directory and index then
+            local prefix = directory .. "/temp" .. index
+            local driver = (readTemperatureAttribute(directory .. "/name") or ""):lower()
+            local label = (readTemperatureAttribute(prefix .. "_label") or ""):lower()
+            local priority = temperaturePriority(driver, label, index)
+            if priority then
+                self._temperatureSensors[#self._temperatureSensors+1] = {
+                    Input = path,
+                    Prefix = prefix,
+                    Priority = priority,
+                }
+            end
+        else
+            directory = path:match("^(.+)/temp$")
+            if directory then
+                local zone = (readTemperatureAttribute(directory .. "/type") or ""):lower():gsub("_", "-")
+                if zone == "x86-pkg-temp" or zone == "cpu-thermal" or zone == "cpu-therm" or zone == "cpu" or zone:match("^cpu%d+%-thermal$") or zone:match("^cpu%d+%-therm$") or zone == "soc-thermal" or zone == "soc-therm" then
+                    self._temperatureSensors[#self._temperatureSensors+1] = {
+                        Input = path,
+                        Priority = 60,
+                    }
+                end
+            end
+        end
+    end
+end
+
+--- Returns the hottest valid reading among the best available CPU sensor type.
 --- @return CPU_Temperature temperature
 function CPU:GetTemperature()
-    local profiles = {
-        { Chip = "k10temp-", Label = "Tdie", Sensor = "temp2" },
-        { Chip = "k10temp-", Label = "Tctl", Sensor = "temp1" },
-        { Chip = "coretemp-", Label = "Package id 0", Sensor = "temp1" },
-    }
+    local now = os.time()
+    if not self._temperatureSensors or not self._temperatureDiscoveryTime or now < self._temperatureDiscoveryTime or now - self._temperatureDiscoveryTime >= 60 then
+        self:_discoverTemperatureSensors()
+    end
 
-    for _, profile in ipairs(profiles) do
-        local sensor = Sensors and Sensors:Find(profile.Chip, profile.Label)
+    local best = nil
+    local current = nil
 
-        if type(sensor) == "table" then
-            local prefix = profile.Sensor
-            local current = tonumber(sensor[prefix .. "_input"])
-
-            if current ~= nil then
-                return {
-                    Current = current,
-                    Min = tonumber(sensor[prefix .. "_min"]),
-                    Max = tonumber(sensor[prefix .. "_max"]),
-                    Critical = tonumber(sensor[prefix .. "_crit"]),
-                }
+    for _, sensor in ipairs(self._temperatureSensors) do
+        if not best or sensor.Priority <= best.Priority then
+            local value = readTemperatureValue(sensor.Input)
+            if value ~= nil and (not best or sensor.Priority < best.Priority or (current ~= nil and value > current)) then
+                best = sensor
+                current = value
             end
         end
     end
 
-    return { Current = nil, Min = nil, Max = nil, Critical = nil }
+    if not best then
+        return { Current = nil, Min = nil, Max = nil, Critical = nil }
+    end
+
+    local maximum = best.Prefix and readTemperatureValue(best.Prefix .. "_max") or nil
+    local critical = best.Prefix and readTemperatureValue(best.Prefix .. "_crit") or nil
+    if maximum and maximum <= 0 then
+        maximum = nil
+    end
+    if critical and critical <= 0 then
+        critical = nil
+    end
+
+    return {
+        Current = current,
+        Min = best.Prefix and readTemperatureValue(best.Prefix .. "_min") or nil,
+        Max = maximum,
+        Critical = critical,
+    }
 end
 
 CPU = CPU:new()

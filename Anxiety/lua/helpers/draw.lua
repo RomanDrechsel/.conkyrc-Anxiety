@@ -111,45 +111,60 @@ end
 
 --- Draws text at the configured left margin.
 --- @param cr cairo_t Cairo drawing context.
---- @param text string|number|nil Text or value converted to text.
+--- @param text string|number|Drawable|nil Text or value converted to text.
 --- @param y number Vertical coordinate in pixels.
 --- @return number x
 --- @return number y
 function Draw:LeftText(cr, text, y)
+    if type(text) == "table" and type(text.LeftDraw) == "function" then
+        return text:LeftDraw(cr, y)
+    end
+
+    text = tostring(text or "")
     return self:Text(cr, text, Config.MarginX, y)
 end
 
 --- Centers text horizontally with an optional offset.
 --- @param cr cairo_t Cairo drawing context.
---- @param text string Text to display.
+--- @param text string|number|Drawable|nil Text to display.
 --- @param y number Vertical coordinate in pixels.
 --- @param offset_x number|nil Optional horizontal positioning coordinate in pixels.
 --- @return number x
 --- @return number y
 function Draw:CenterText(cr, text, y, offset_x)
-    local extents = cairo_text_extents_t:create()
-    cairo_text_extents(cr, text, extents)
+    if type(text) == "table" and type(text.CenterDraw) == "function" then
+        return text:CenterDraw(cr, y, offset_x)
+    end
 
-    if offset_x == nil then
+    text = tostring(text or "")
+    if not offset_x then
         offset_x = 0
     end
 
+    local extents = cairo_text_extents_t:create()
+    cairo_text_extents(cr, text, extents)
     local x = (conky_window.width / 2) - (extents.width / 2) + offset_x
     return self:Text(cr, text, x, y)
 end
 
 --- Aligns text to the given right edge or window margin.
 --- @param cr cairo_t Cairo drawing context.
---- @param text string Text to display.
+--- @param text string|number|Drawable|nil Text to display.
 --- @param y number Vertical coordinate in pixels.
 --- @param right_x number|nil Optional horizontal positioning coordinate in pixels.
 --- @return number x
 --- @return number y
 function Draw:RightText(cr, text, y, right_x)
+    if type(text) == "table" and type(text.RightDraw) == "function" then
+        return text:RightDraw(cr, y, right_x)
+    end
+
+    text = tostring(text or "")
+
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
 
-    if right_x == nil then
+    if not right_x then
         right_x = conky_window.width - Config.MarginX
     end
 
@@ -165,6 +180,10 @@ end
 --- @return number x
 --- @return number y
 function Draw:PointText(cr, text, cx, cy)
+    if type(text) == "table" and type(text.PointDraw) == "function" then
+        return text:PointDraw(cr, cx, cy)
+    end
+
     text = tostring(text or "")
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
@@ -619,4 +638,10 @@ function GetMaxCharacters(cr, width, font)
     end
 
     return math.floor(width / extents.x_advance)
+end
+
+--- returns the current font
+--- @return FontStyle|nil
+function Draw:CurrentFont()
+    return self._currentFont
 end

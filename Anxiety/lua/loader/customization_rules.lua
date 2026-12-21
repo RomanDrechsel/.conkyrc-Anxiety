@@ -19,9 +19,9 @@ local function isHexColor(value)
     return (#value == 6 or #value == 8) and value:match("^%x+$") ~= nil
 end
 
---- Validates temperature profile colors and ranges.
---- @param temperature table Temperature profile to validate.
---- @param path string File path or schema property path.
+--- Validates a state-based temperature color profile.
+--- @param temperature table
+--- @param path string
 --- @return boolean valid
 --- @return string|nil error
 local function validateTemperatureProfile(temperature, path)
@@ -29,88 +29,18 @@ local function validateTemperatureProfile(temperature, path)
         return false, path .. " must be a table"
     end
 
-    for _, key in ipairs({ "DefaultColor", "InvalidColor" }) do
+    for _, key in ipairs({
+        "NilColor",
+        "DefaultColor",
+        "InvalidColor",
+        "NormalColor",
+        "WarningColor",
+        "HighColor",
+        "CriticalColor",
+    }) do
         if not isHexColor(temperature[key]) then
             return false, path .. "." .. key .. " must be a valid hex color"
         end
-    end
-
-    local colors = temperature.Colors
-
-    if type(colors) ~= "table" then
-        return false, path .. ".Colors must be an array"
-    end
-
-    -- Validate array indices.
-    local count, highest = 0, 0
-
-    for key in pairs(colors) do
-        if type(key) ~= "number" or key < 1 or key % 1 ~= 0 then
-            return false, path .. ".Colors must be an array"
-        end
-
-        count = count + 1
-        highest = math.max(highest, key)
-    end
-
-    if count == 0 or count ~= highest then
-        return false, path .. ".Colors must be a non-empty array without holes"
-    end
-
-    local ranges = {}
-
-    for index, entry in ipairs(colors) do
-        local entryPath = path .. ".Colors[" .. index .. "]"
-
-        if type(entry) ~= "table" then
-            return false, entryPath .. " must be a table"
-        end
-
-        local min = entry.Min
-        local max = entry.Max
-
-        -- Only the first range may have no lower bound.
-        if min == nil then
-            if index ~= 1 then
-                return false, entryPath .. ".Min is required"
-            end
-
-            min = -math.huge
-        elseif type(min) ~= "number" or not (min >= 0 and min <= 1) then
-            return false, entryPath .. ".Min must be between 0 and 1"
-        end
-
-        -- Only the last range may have no upper bound.
-        if max == nil then
-            if index ~= count then
-                return false, entryPath .. ".Max is required"
-            end
-            max = math.huge
-        elseif type(max) ~= "number" or not (max >= 0 and max <= 1) then
-            return false, entryPath .. ".Max must be between 0 and 1"
-        end
-
-        -- Validate range.
-        if min >= max then
-            return false, entryPath .. ": Min must be less than Max"
-        end
-
-        -- Validate color.
-        if not isHexColor(entry.Color) then
-            return false, entryPath .. ".Color must be a valid hex color"
-        end
-
-        -- Gaps are allowed; overlapping ranges are not.
-        for previous, range in ipairs(ranges) do
-            if min < range.Max and max > range.Min then
-                return false, entryPath .. " overlaps with Colors[" .. previous .. "]"
-            end
-        end
-
-        ranges[index] = {
-            Min = min,
-            Max = max,
-        }
     end
 
     return true
@@ -213,13 +143,14 @@ for _, edge in ipairs(edges) do
 end
 
 local dataSizePrecisionConfig = {
-    B = "number?",
-    KiB = "number?",
-    MiB = "number?",
-    GiB = "number?",
-    TiB = "number?",
-    PiB = "number?",
+    B = "integer?",
+    KiB = "integer?",
+    MiB = "integer?",
+    GiB = "integer?",
+    TiB = "integer?",
+    PiB = "integer?",
 }
+local dataSizePrecisionUnion = { ["$union"] = { dataSizePrecisionConfig, "integer" } }
 
 Rules.schema = {
     theme = {
@@ -236,14 +167,6 @@ Rules.schema = {
         },
         colorParentPaths = {
             Colors = true,
-        },
-        -- A '*' matches exactly one path component.
-        arrayItemSchemas = {
-            ["Temperature.*.Colors"] = {
-                Min = "number?",
-                Max = "number?",
-                Color = "color",
-            },
         },
         -- Optional inferred fields retain their original nested schemas.
         optionalPaths = {
@@ -283,13 +206,13 @@ Rules.schema = {
             ["GPU.LineGraph.Memory"] = true,
             ["GPU.UtilizationFont"] = true,
             ["GPU.MemoryFont"] = true,
+            Disk = true,
+            ["Disk.TemperatureColors"] = true,
+            CPU = true,
+            ["CPU.TemperatureColors"] = true,
             NetworkLineGraph = true,
             ["NetworkLineGraph.Download"] = true,
             ["NetworkLineGraph.Upload"] = true,
-            Temperature = true,
-            ["Temperature.CPU"] = true,
-            ["Temperature.GPU"] = true,
-            ["Temperature.Disk"] = true,
             Colors = true,
         },
         -- A '?' on a type or field name permits nil.
@@ -303,46 +226,81 @@ Rules.schema = {
     },
 }
 
--- The config schema is generated from default_config.lua, not from Python constants.
+-- Config rules mirror the LuaLS declarations in default_config.lua.
+-- Explicit overrides also describe optional values whose defaults are nil.
 Rules.schema.config = {
     optionalPaths = {
-        LogPrefix = true,
-        TemperatureUnit = true,
-        TemperatureDecimals = true,
+        ["RAM.MemoryUsagePrecisions"] = true,
         ["Disk.Partitions"] = true,
-        ["Network.Interface"] = true,
-        ["Network.DownloadMaxBytesPerSecond"] = true,
-        ["Network.UploadMaxBytesPerSecond"] = true,
-        ["GPU.Driver"] = true,
-        ["GPU.UtilizationPrecision"] = true,
-        ["GPU.MemoryUsagePrecision"] = true,
-        ["Disk.ShowTemperature"] = true,
-        ["Disk.ShowModel"] = true,
-        ["Disk.ShowType"] = true,
         ["Disk.PartitionUsagePrecision"] = true,
-        ["Disk.UsageUpdateInterval"] = true,
-        ["Disk.TemperatureUpdateInterval"] = true,
-        ["Disk.DeviceUpdateInterval"] = true,
         ["Processes.MemoryPrecisions"] = true,
         ["Network.SpeedPrecision"] = true,
         ["Network.TrafficPrecision"] = true,
-        CPU = true,
-        ["CPU.UseConkyNative"] = true,
+        ["GPU.MemoryUsagePrecision"] = true,
     },
     overrides = {
-        AMDGPUAddress = "string?",
+        ["LogPrefix"] = "string?",
+        ["Language"] = "string",
+        ["Theme"] = "string",
+        ["Clock.Enabled"] = "boolean?",
+        ["System.Enabled"] = "boolean?",
+        ["CPU.Enabled"] = "boolean?",
+        ["CPU.CoreUsageDecimals"] = "integer?",
+        ["CPU.TotalUsageDecimals"] = "integer?",
+        ["CPU.TemperatureDecimals"] = "integer?",
+        ["CPU.UseConkyNative"] = "boolean?",
+        ["RAM.Enabled"] = "boolean?",
+        ["RAM.MemoryUsagePrecisions"] = dataSizePrecisionUnion,
+        ["RAM.MemoryPercentagePrecision"] = "integer?",
+        ["Disk.Enabled"] = "boolean?",
+        ["Disk.Partitions"] = { ["$array"] = "string" },
+        ["Disk.ShowTemperature"] = "boolean?",
+        ["Disk.ShowModel"] = "boolean?",
+        ["Disk.ShowType"] = "boolean?",
+        ["Disk.PartitionUsagePrecision"] = dataSizePrecisionUnion,
+        ["Disk.PartitionUsagePercentPrecisions"] = "integer?",
+        ["Disk.TemperaturePrecision"] = "integer?",
+        ["Disk.UsageUpdateInterval"] = "integer?",
+        ["Disk.TemperatureUpdateInterval"] = "integer?",
+        ["Disk.DeviceUpdateInterval"] = "integer?",
+        ["Disk.FallbackMaxHDD"] = "number?",
+        ["Disk.FallbackCriticalHDD"] = "number?",
+        ["Disk.FallbackMaxSSD"] = "number?",
+        ["Disk.FallbackCriticalSSD"] = "number?",
+        ["Disk.FallbackMaxNVMe"] = "number?",
+        ["Disk.FallbackCriticalNVMe"] = "number?",
+        ["Disk.TemperatureWarningMargin"] = "number?",
+        ["Processes.Enabled"] = "boolean?",
+        ["Processes.UseConkyNative"] = "boolean?",
+        ["Processes.UpdateInterval"] = "integer?",
+        ["Processes.MaxProcesses"] = "integer?",
+        ["Processes.SortBy"] = "string?",
+        ["Processes.Descending"] = "boolean?",
+        ["Processes.TrimPaths"] = "boolean?",
+        ["Processes.CPUPrecisions"] = "integer?",
+        ["Processes.MemoryPrecisions"] = dataSizePrecisionUnion,
+        ["Network.Enabled"] = "boolean?",
+        ["Network.Interface"] = "string?",
+        ["Network.DownloadMaxBytesPerSecond"] = "integer?",
+        ["Network.UploadMaxBytesPerSecond"] = "integer?",
+        ["Network.SpeedPrecision"] = dataSizePrecisionUnion,
+        ["Network.TrafficPrecision"] = dataSizePrecisionUnion,
+        ["GPU.Enabled"] = "boolean?",
+        ["GPU.UtilizationPrecision"] = "integer?",
+        ["GPU.MemoryUsagePrecision"] = dataSizePrecisionUnion,
+        ["GPU.MemoryTemperaturePrecision"] = "integer?",
+        ["GPU.PowerConsumptionPrecision"] = "integer?",
+        ["GPU.PowerConsumptionPercentagePrecision"] = "integer?",
+        ["GPU.FanSpeedPrecision"] = "integer?",
+        ["GPU.Driver"] = "string?",
         ["GPU.VideoCardName"] = "string?",
-        ["GPU.MemoryUsagePrecision"] = dataSizePrecisionConfig,
-        ["Processes.MemoryPrecisions"] = dataSizePrecisionConfig,
-        ["Disk.PartitionUsagePrecision"] = dataSizePrecisionConfig,
-        ["Network.SpeedPrecision"] = dataSizePrecisionConfig,
-        ["Network.TrafficPrecision"] = dataSizePrecisionConfig,
-        ["CPU.PartitionUsagePercentPrecisions"] = "boolean?",
+        ["GPU.AMDGPUAddress"] = "string?",
+        ["TemperatureUnit"] = "string?",
+        ["DataSizePrecision"] = dataSizePrecisionConfig,
     },
 }
-for _, definition in ipairs(require("loader.widget_definitions")) do
-    Rules.schema.config.optionalPaths[definition.Name .. ".Enabled"] = true
-end
+
+-- Preserve existing theme bands and allow explicit thermal state colors.
 for _, graph in ipairs({ "LineGraph", "PieGraph", "BarGraph" }) do
     local paths = Rules.schema.theme.optionalPaths
     for _, field in ipairs({ "Background", "Border", "Grid", "Graph.Scale" }) do
@@ -375,26 +333,90 @@ for _, name in ipairs({ "Blue", "Cyan", "GridLine", "Muted", "Text", "Violet" })
     Rules.schema.theme.optionalPaths["Colors." .. name] = true
 end
 
+--- Validates semantic constraints that cannot be expressed as simple schema types.
 Rules.config = {
     validate = function(config)
+        if config.TemperatureUnit ~= nil and config.TemperatureUnit ~= "C" and config.TemperatureUnit ~= "F" and config.TemperatureUnit ~= "K" then
+            return false, "Config.TemperatureUnit: expected C, F or K"
+        end
+
         local gpu = config.GPU
-        if gpu and gpu.Enabled ~= false and gpu.Driver and gpu.Driver ~= "nvidia" and gpu.Driver ~= "amd" then
+        if gpu and gpu.Enabled ~= false and gpu.Driver ~= nil and gpu.Driver ~= "nvidia" and gpu.Driver ~= "amd" then
             return false, "Config.GPU.Driver: expected nvidia or amd"
         end
-        local disk = config.Disk
-        if disk then
-            for _, key in ipairs({ "UsageUpdateInterval", "TemperatureUpdateInterval", "DeviceUpdateInterval" }) do
-                local value = disk[key]
-                if value ~= nil and (type(value) ~= "number" or value ~= value
-                        or value == math.huge or value < 1 or value % 1 ~= 0) then
-                    return false, "Config.Disk." .. key .. ": expected a positive integer in seconds"
+
+        -- Validate precision fields consistently, including scalar and per-unit forms.
+        local function validatePrecision(value, path)
+            if value == nil then
+                return true
+            end
+            if type(value) == "table" then
+                for _, unit in ipairs({ "B", "KiB", "MiB", "GiB", "TiB", "PiB" }) do
+                    local ok, err = validatePrecision(value[unit], path .. "." .. unit)
+                    if not ok then
+                        return false, err
+                    end
+                end
+                return true
+            end
+            if type(value) ~= "number" or value ~= value or value < 0 or value > 20 or value % 1 ~= 0 then
+                return false, path .. ": expected an integer from 0 to 20"
+            end
+            return true
+        end
+
+        local ok, err = validatePrecision(config.DataSizePrecision, "Config.DataSizePrecision")
+        if not ok then
+            return false, err
+        end
+        local precisionFields = {
+            CPU = { "CoreUsageDecimals", "TotalUsageDecimals", "TemperatureDecimals" },
+            RAM = { "MemoryUsagePrecisions", "MemoryPercentagePrecision" },
+            Disk = { "PartitionUsagePrecision", "PartitionUsagePercentPrecisions", "TemperaturePrecision" },
+            Processes = { "CPUPrecisions", "MemoryPrecisions" },
+            Network = { "SpeedPrecision", "TrafficPrecision" },
+            GPU = { "UtilizationPrecision", "MemoryUsagePrecision", "MemoryTemperaturePrecision", "PowerConsumptionPrecision", "PowerConsumptionPercentagePrecision", "FanSpeedPrecision" },
+        }
+        for group, names in pairs(precisionFields) do
+            for _, name in ipairs(names) do
+                ok, err = validatePrecision(config[group] and config[group][name], "Config." .. group .. "." .. name)
+                if not ok then
+                    return false, err
                 end
             end
-            for _, key in ipairs({ "FallbackMaxHDD", "FallbackMaxSSD" }) do
-                local value = disk[key]
-                if value ~= nil and (type(value) ~= "number" or value ~= value
-                        or value == math.huge or value <= 0) then
-                    return false, "Config.Disk." .. key .. ": expected a positive finite Celsius temperature"
+        end
+
+        local positiveFields = {
+            Disk = { "UsageUpdateInterval", "TemperatureUpdateInterval", "DeviceUpdateInterval" },
+            Processes = { "UpdateInterval", "MaxProcesses" },
+            Network = { "DownloadMaxBytesPerSecond", "UploadMaxBytesPerSecond" },
+        }
+        for group, names in pairs(positiveFields) do
+            for _, name in ipairs(names) do
+                local value = config[group] and config[group][name]
+                if value ~= nil and (type(value) ~= "number" or value ~= value or value == math.huge or value < 1 or value % 1 ~= 0) then
+                    return false, "Config." .. group .. "." .. name .. ": expected a positive integer"
+                end
+            end
+        end
+
+        local disk = config.Disk
+        if disk then
+            if disk.TemperatureWarningMargin ~= nil and (type(disk.TemperatureWarningMargin) ~= "number" or disk.TemperatureWarningMargin ~= disk.TemperatureWarningMargin or disk.TemperatureWarningMargin <= 0 or disk.TemperatureWarningMargin > 150) then
+                return false, "Config.Disk.TemperatureWarningMargin: expected a positive Celsius difference up to 150"
+            end
+            for _, kind in ipairs({ "HDD", "SSD", "NVMe" }) do
+                local maxKey = "FallbackMax" .. kind
+                local criticalKey = "FallbackCritical" .. kind
+                for _, key in ipairs({ maxKey, criticalKey }) do
+                    local value = disk[key]
+                    if value ~= nil and (type(value) ~= "number" or value ~= value or value <= 0 or value > 150) then
+                        return false, "Config.Disk." .. key .. ": expected a positive Celsius temperature up to 150"
+                    end
+                end
+                local defaults = { HDD = { 55, 60 }, SSD = { 70, 80 }, NVMe = { 75, 85 } }
+                if (disk[maxKey] or defaults[kind][1]) > (disk[criticalKey] or defaults[kind][2]) then
+                    return false, "Config.Disk." .. maxKey .. ": must not exceed " .. criticalKey
                 end
             end
         end

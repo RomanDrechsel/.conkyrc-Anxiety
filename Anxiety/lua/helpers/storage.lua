@@ -89,15 +89,22 @@ function Storage:UsageForMount(mount)
     return self.Usage[mount]
 end
 
---- Returns the highest available device temperature for a mount point.
+--- Returns the most thermally stressed device for a mount point.
 --- @param mount string Mount point.
 --- @return Temperature|nil temperature
 function Storage:TemperatureForMount(mount)
     local highest = nil
+    local highestRank = -1
+    local ranks = { invalid = 0, normal = 1, warning = 2, high = 3, critical = 4 }
 
     for _, device in ipairs(self:ForMount(mount)) do
-        if device.Temperature and (not highest or device.Temperature.Value > highest.Value) then
-            highest = device.Temperature
+        local temperature = device.Temperature
+        if temperature then
+            local rank = ranks[temperature:GetState()]
+            if not highest or rank > highestRank or (rank == highestRank and (temperature.Value or -math.huge) > (highest.Value or -math.huge)) then
+                highest = temperature
+                highestRank = rank
+            end
         end
     end
 
@@ -322,61 +329,77 @@ function Storage:_associate(devices, output)
     end
 end
 
---- Reads the drive temperature and its operating limits.
+--- Checks upper drive limits, excluding unavailable NVMe sentinel values.
+--- @param value number|nil
+--- @return boolean
+local function validDriveLimit(value)
+    return type(value) == "number" and value == value and value > 0 and value <= 150
+end
+
+--- Reads the drive temperature and keeps warning and critical limits separate.
 --- @private
 --- @param sensor string The path to the sensor.
---- @param fallbackMax number Fallback upper temperature bound.
+--- @param fallbackMax number Estimated upper operating threshold.
+--- @param fallbackCritical number Estimated critical threshold.
+--- @param warningMargin number Early warning margin below Max in Celsius.
 --- @return Temperature|nil temperature
-function Storage:_readTemperature(sensor, fallbackMax)
+function Storage:_readTemperature(sensor, fallbackMax, fallbackCritical, warningMargin)
     local current = self.Hwmon:ReadTemperature(sensor .. "/temp1_input")
-
-    if current == nil then
+    if type(current) ~= "number" or current ~= current or current <= -273.15 or current >= 1000 then
         return nil
     end
 
-    local min = self.Hwmon:ReadTemperature(sensor .. "/temp1_min")
     local max = self.Hwmon:ReadTemperature(sensor .. "/temp1_max")
     local critical = self.Hwmon:ReadTemperature(sensor .. "/temp1_crit")
-
-    if max and max <= 0 then
+    if not validDriveLimit(max) then
         max = nil
     end
-
-    if critical and critical > 0 then
-        max = math.min(max or critical, critical)
+    if not validDriveLimit(critical) then
+        critical = nil
     end
 
-    max = max or fallbackMax
-
-    min = min or 0
-
-    if min >= max then
-        min = 0
+    -- Prefer hardware limits. A missing critical limit uses the configured
+    -- estimate, but must not contradict a reported upper operating limit.
+    if not max then
+        max = math.min(fallbackMax, critical or fallbackMax)
     end
+    --- @cast max number
 
-    if not Temperature then
-        require("helpers.temperature")
+    if not critical then
+        critical = math.max(max, fallbackCritical)
     end
+    --- @cast critical number
 
-    -- Font and color profile can be set by the caller.
-    return Temperature:new(current, nil, max, min, nil)
+    max = math.min(max, critical)
+    local warning = math.max(max * 0.5, max - warningMargin)
+    --- @cast warning number
+
+    -- temp1_min is a cold operating limit, not a heat-warning baseline.
+    return Temperature:new(current, nil, max, 0, nil, Config.Disk.TemperaturePrecision, warning, critical)
 end
 
 --- Samples each selected physical sensor once, even for shared mount points.
 --- @private
 function Storage:_updateTemperatures()
     local sampled = {}
+    local config = Config.Disk
 
     for _, device in pairs(self.Devices) do
         if device.Sensor then
             if sampled[device.Sensor] == nil then
-                local fallbackMax = 70
-
+                local fallbackMax, fallbackCritical
                 if device.Rotational == true then
-                    fallbackMax = 55
+                    fallbackMax = config.FallbackMaxHDD or 55
+                    fallbackCritical = config.FallbackCriticalHDD or 60
+                elseif device.Kind == "NVMe SSD" then
+                    fallbackMax = config.FallbackMaxNVMe or 75
+                    fallbackCritical = config.FallbackCriticalNVMe or 85
+                else
+                    fallbackMax = config.FallbackMaxSSD or 70
+                    fallbackCritical = config.FallbackCriticalSSD or 80
                 end
 
-                sampled[device.Sensor] = self:_readTemperature(device.Sensor, fallbackMax) or false
+                sampled[device.Sensor] = self:_readTemperature(device.Sensor, fallbackMax, fallbackCritical, config.TemperatureWarningMargin or 10) or false
             end
 
             device.Temperature = sampled[device.Sensor] or nil

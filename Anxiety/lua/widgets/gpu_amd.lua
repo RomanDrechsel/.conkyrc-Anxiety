@@ -1,3 +1,5 @@
+require("helpers.temperature")
+
 --- Contains normalized GPU memory statistics.
 --- @class GPU_MemoryInfo
 --- @field Used number|nil Used bytes.
@@ -24,19 +26,6 @@
 --- @field Power number|nil Power draw in microwatts.
 --- @field PowerLimit number|nil Power limit in microwatts.
 
---- Contains AMD temperature readings in Celsius and formatted text.
---- @class GPU_AMD_Temperature
---- @field GPU_Temperature number|nil Edge temperature.
---- @field GPU_Hotspot number|nil Junction temperature.
---- @field GPU_Max number|nil Edge maximum.
---- @field GPU_Critical number|nil Edge critical limit.
---- @field GPU_HotspotCritical number|nil Junction critical limit.
---- @field VRAM_Temperature number|nil VRAM temperature.
---- @field VRAM_MaxTemperature number|nil VRAM maximum.
---- @field VRAM_Critical number|nil VRAM critical limit.
---- @field GPU_Temperature_Str string Formatted GPU temperature.
---- @field VRAM_Temperature_Str string Formatted VRAM temperature.
-
 --- Monitors AMD GPUs through DRM and hwmon sysfs interfaces.
 --- @class GPU_AMD
 --- @field Path string|nil Selected DRM device path.
@@ -47,6 +36,9 @@
 --- @field CardName string|nil Graphics card name.
 --- @field LineGraph LineGraph|nil Utilization history.
 --- @field private _timerEveryMin Timer Device discovery timer.
+--- @field private _showHotspot boolean|nil Whether the displayed reading is the hotspot.
+--- @field private _gpuTemperature Temperature|nil Cached GPU temperature.
+--- @field private _memoryTemperature Temperature|nil Cached VRAM temperature.
 --- @field private _data GPU_AMD_Data Cached hardware readings.
 GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil }
 GPU_AMD.__index = GPU_AMD
@@ -62,6 +54,7 @@ function GPU_AMD:new()
     if gpu.Path then
         gpu:_runOncePerMin()
         gpu:_readMeasurements()
+        gpu:_updateTemperatures()
     else
         Log("No AMD-GPU Device found!")
     end
@@ -141,7 +134,8 @@ function GPU_AMD:_readMeasurements()
 end
 
 --- Refreshes current GPU measurements and scheduled hardware information.
-function GPU_AMD:Update()
+--- @param cr cairo_t|nil
+function GPU_AMD:Update(cr)
     if self._timerEveryMin:Ready() then
         local path, address, driver = self:_findDevice()
         if path ~= self.Path or address ~= self.PCIAddress or driver ~= self.Driver then
@@ -154,6 +148,7 @@ function GPU_AMD:Update()
         self:_runOncePerMin()
     end
     self:_readMeasurements()
+    self:_updateTemperatures()
 end
 
 --- Draws the AMD GPU measurements widget and returns the next vertical position.
@@ -177,7 +172,6 @@ function GPU_AMD:Display(cr, y)
     y = math.max(nameY, driverY or nameY) + 5
 
     -- GPU and VRAM utilization history.
-    local temp = self:_formatTemperature()
     local utilization = self:_formatUtilization()
     local memory = self:_formatVRAM()
     if utilization.Value ~= nil or memory.Percent ~= nil then
@@ -202,7 +196,7 @@ function GPU_AMD:Display(cr, y)
 
     --- Draws a label, temperature and measurement, advancing the enclosing Y position.
     --- @param label string|nil Text to display.
-    --- @param temperature string Text to display.
+    --- @param temperature Temperature|nil Temperature indicator.
     --- @param measurement string Text to display.
     --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
@@ -210,7 +204,12 @@ function GPU_AMD:Display(cr, y)
         local _, y2 = Draw:LeftText(cr, label, y)
 
         Draw:Font(cr, Config.Text.Info)
-        local _, y3 = Draw:CenterText(cr, temperature, y, centerOffset)
+        local y3
+        if temperature then
+            y3 = select(2, temperature:CenterDraw(cr, y, centerOffset))
+        else
+            y3 = select(2, Draw:CenterText(cr, Locale.NA, y, centerOffset))
+        end
 
         Draw:Font(cr, measurementFont)
         local _, y4 = Draw:RightText(cr, measurement, y)
@@ -219,8 +218,8 @@ function GPU_AMD:Display(cr, y)
     end
 
     -- GPU temperature and utilization.
-    drawMeasurementRow(Locale.Utilization, temp.GPU_Temperature_Str, utilization.String, Config.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.Memory, temp.VRAM_Temperature_Str, memory.String, Config.GPU.MemoryFont)
+    drawMeasurementRow(self._showHotspot and (Locale.Utilization .. " (Hotspot)") or Locale.Utilization, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
 
     y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
     y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
@@ -254,36 +253,37 @@ function GPU_AMD:_formatVRAM()
     return result
 end
 
---- Formats the current GPU and VRAM temperatures and available thermal details.
+--- Builds temperature indicators using channel-specific hardware limits.
 --- @private
---- @return GPU_AMD_Temperature temperature
-function GPU_AMD:_formatTemperature()
-    --- Converts millidegrees Celsius to degrees Celsius.
-    --- @param value number|nil Temperature in millidegrees Celsius.
-    --- @return number|nil temperature
-    local function celsius(value)
-        if value ~= nil then
+function GPU_AMD:_updateTemperatures()
+    local profile = Config.GPU and Config.GPU.TemperatureColors
+    local function limit(name)
+        local value = self:_readHwmon(name)
+        if value and value > 0 and value <= 250000 then
             return value / 1000
         end
+        return nil
     end
 
-    local result = {
-        GPU_Temperature = celsius(self._data.Edge),
-        GPU_Hotspot = celsius(self._data.Junction),
+    local function indicator(raw, channel, fallbackMax, fallbackCritical)
+        local prefix = "temp" .. channel
+        local critical = limit(prefix .. "_crit") or limit(prefix .. "_emergency")
+        local maximum = limit(prefix .. "_max") or (critical and critical - 5) or fallbackMax
+        critical = critical or math.max(maximum, fallbackCritical)
+        return Temperature:new(raw and raw / 1000 or nil, Config.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+    end
 
-        GPU_Max = celsius(self:_readHwmon("temp1_max")),
-        GPU_Critical = celsius(self:_readHwmon("temp1_crit")),
-        GPU_HotspotCritical = celsius(self:_readHwmon("temp2_crit")),
-
-        VRAM_Temperature = celsius(self._data.MemoryTemperature),
-        VRAM_MaxTemperature = celsius(self:_readHwmon("temp3_max")),
-        VRAM_Critical = celsius(self:_readHwmon("temp3_crit")),
-    }
-
-    result.GPU_Temperature_Str = FormatTemperature(result.GPU_Temperature) or Locale.NA
-    result.VRAM_Temperature_Str = FormatTemperature(result.VRAM_Temperature) or Locale.NA
-
-    return result
+    self._showHotspot = false
+    self._gpuTemperature = indicator(self._data.Edge, 1, 85, 95)
+    if self._data.Junction then
+        local hotspot = indicator(self._data.Junction, 2, 100, 110)
+        local severity = { invalid = -1, normal = 0, warning = 1, high = 2, critical = 3 }
+        if severity[hotspot:GetState()] > severity[self._gpuTemperature:GetState()] then
+            self._gpuTemperature = hotspot
+            self._showHotspot = true
+        end
+    end
+    self._memoryTemperature = indicator(self._data.MemoryTemperature, 3, 90, 100)
 end
 
 --- Returns the GPU utilization and its formatted percentage.
