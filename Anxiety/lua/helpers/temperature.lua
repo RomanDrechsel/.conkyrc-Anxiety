@@ -6,7 +6,7 @@
 --- @field Critical number Critical threshold in Celsius.
 --- @field Min number Legacy lower bound; not used for heat warnings.
 --- @field Font FontStyle|nil Font style.
---- @field Colors TemperatureProfile|nil Temperature color profile.
+--- @field Colors TemperatureColorsProfile|nil Temperature color profile.
 --- @field Decimals integer|nil Number of decimal places to display.
 --- @field private _formatedTemperature string|nil Formatted temperature string
 Temperature = {}
@@ -31,7 +31,7 @@ end
 --- @param font FontStyle|nil Font style; nil leaves the current font unchanged.
 --- @param max number|string|nil Upper operating threshold in Celsius.
 --- @param min number|string|nil Legacy lower bound; ignored for heat warnings.
---- @param colors TemperatureProfile|nil Temperature color profile.
+--- @param colors TemperatureColorsProfile|nil Temperature color profile.
 --- @param decimals integer|nil Number of decimal places to display.
 --- @param warning number|string|nil Early warning threshold in Celsius.
 --- @param critical number|string|nil Critical threshold in Celsius.
@@ -85,6 +85,125 @@ function Temperature:GetState()
     return "normal"
 end
 
+--- Formats Celsius input in the selected unit and limits decimal precision.
+--- @param value number|string|nil Temperature in degrees Celsius.
+--- @param unit SupportedTemperatureUnit|nil Output unit; nil uses configuration.
+--- @param precision integer|nil number of decimal places, if not specified or < 0, default value is 0
+--- @return string text
+function Temperature:FormatValue(value, unit, precision)
+    if self._formatedTemperature then
+        return self._formatedTemperature
+    end
+
+    if not value or validTemperature(self.Value) == false then
+        return Locale.NA
+    end
+
+    precision = precision and precision >= 0 and precision or 0
+
+    unit = unit or Config.TemperatureUnit
+    if unit ~= "F" and unit ~= "K" then
+        unit = "C"
+    end
+
+    local unitinfo = {
+        C = { Unit = "°C", Calc = function(val) return val end },
+        F = { Unit = "°F", Calc = function(val) return (val * 1.8) + 32 end },
+        K = { Unit = "K", Calc = function(val) return val + 273.15 end },
+    }
+
+    for key, info in pairs(unitinfo) do
+        if key == unit then
+            local number = info.Calc(value)
+            return string.format("%." .. precision .. "f %s", number, info.Unit)
+        end
+    end
+
+    return string.format("%." .. precision .. "f °C", value)
+end
+
+local stateColors = { normal = "NormalColor", warning = "WarningColor", high = "HighColor", critical = "CriticalColor" }
+--- Selects the explicit color for the current thermal state.
+--- @private
+--- @return string|nil color
+function Temperature:_getColor()
+    local profile = self.Colors
+    if not profile then
+        return Config.Text.Info.FontColor
+    end
+
+    local state = self:GetState()
+    if state == "nil" then
+        return profile.NilColor
+    elseif state == "invalid" then
+        return profile.InvalidColor
+    end
+
+    local color = profile[stateColors[state]]
+    if color and IsHexColor(color) then
+        return color
+    end
+    return profile.DefaultColor
+end
+
+--- Returns the FontStyle for displaying the temperature
+--- @private
+--- @param font FontStyle? optional font to overwrite the temperature.Font
+--- @return FontStyle
+function Temperature:_getFont(font)
+    local baseFont = font or self.Font or Draw:CurrentFont() or Config.Text.Info
+    local color = self:_getColor()
+    if not color then
+        return baseFont
+    end
+    return TableMerge(baseFont, { FontColor = color })
+end
+
+--- returns the formatted temperature as a string.
+--- @return string
+function Temperature:GetText()
+    local value = tonumber(self.Value)
+    if value ~= nil and validTemperature(value) then
+        return self:FormatValue(value, nil, self.Decimals)
+    end
+
+    return Locale.NA
+end
+
+--- returns the height and the width of the text in pixels.
+--- @private
+--- @param cr cairo_t Cairo drawing context.
+--- @return cairo_text_extents_t extents
+function Temperature:_extents(cr, font)
+    local prev_font = Draw:Font(cr, self:_getFont(font or Draw:CurrentFont()))
+
+    local extents = cairo_text_extents_t:create()
+    cairo_text_extents(cr, self:GetText(), extents)
+
+    if prev_font then
+        Draw:Font(cr, prev_font)
+    end
+
+    return extents
+end
+
+--- Draws the formatted temperature at the specified point.
+--- @private
+--- @param cr cairo_t Cairo drawing context.
+--- @param x number Horizontal coordinate in pixels.
+--- @param y number Vertical coordinate in pixels.
+--- @return number x, number y
+function Temperature:_draw(cr, x, y)
+    local prev_font = Draw:Font(cr, self:_getFont())
+
+    x, y = Draw:Text(cr, self:GetText(), x, y)
+
+    if prev_font then
+        Draw:Font(cr, prev_font)
+    end
+    return x, y
+end
+
 --- draw the temperature at the left margin
 --- @param cr cairo_t Cairo drawing context.
 --- @param y number upper edge coordinate in pixels.
@@ -122,122 +241,10 @@ function Temperature:RightDraw(cr, y, right_x)
     return self:_draw(cr, x, y)
 end
 
---- draw the temperature at the given point
---- @param cr cairo_t Cairo drawing context.
---- @param cx number x coordinate of the center of the text in pixels.
---- @param cy number y coordinate of the center of the text in pixels.
 function Temperature:PointDraw(cr, cx, cy)
     local extents = self:_extents(cr)
 
     local x = cx - extents.width / 2
     local y = cy - GetFontHeight(cr, self:_getFont()) / 2
     return self:_draw(cr, x, y)
-end
-
-local stateColors = { normal = "NormalColor", warning = "WarningColor", high = "HighColor", critical = "CriticalColor" }
---- Selects the explicit color for the current thermal state.
---- @private
---- @return string|nil color
-function Temperature:_getColor()
-    local profile = self.Colors
-    if not profile then
-        return nil
-    end
-
-    local state = self:GetState()
-    if state == "nil" then
-        return profile.NilColor
-    elseif state == "invalid" then
-        return profile.InvalidColor
-    end
-
-    local color = profile[stateColors[state]]
-    if color and IsHexColor(color) then
-        return color
-    end
-    return profile.DefaultColor
-end
-
---- Returns the FontStyle for displaying the temperature
---- @private
---- @param font FontStyle? optional font to overwrite the temperature.Font
---- @return FontStyle
-function Temperature:_getFont(font)
-    local baseFont = font or self.Font or Draw:CurrentFont() or Config.Text.Info
-    local color = self:_getColor()
-    if not color then
-        return baseFont
-    end
-    return TableMerge(baseFont, { FontColor = color })
-end
-
---- returns the height and the width of the text in pixels.
---- @private
---- @param cr cairo_t Cairo drawing context.
---- @return cairo_text_extents_t extents
-function Temperature:_extents(cr, font)
-    local prev_font = Draw:Font(cr, self:_getFont(font or Draw:CurrentFont()))
-
-    local extents = cairo_text_extents_t:create()
-    cairo_text_extents(cr, self:FormatValue(self.Value, nil, self.Decimals), extents)
-
-    if prev_font then
-        Draw:Font(cr, prev_font)
-    end
-
-    return extents
-end
-
---- Draws the formatted temperature at the specified point.
---- @private
---- @param cr cairo_t Cairo drawing context.
---- @param x number Horizontal coordinate in pixels.
---- @param y number Vertical coordinate in pixels.
---- @return number x, number y
-function Temperature:_draw(cr, x, y)
-    local prev_font = Draw:Font(cr, self:_getFont())
-
-    x, y = Draw:Text(cr, self:FormatValue(self.Value, nil, self.Decimals), x, y)
-
-    if prev_font then
-        Draw:Font(cr, prev_font)
-    end
-    return x, y
-end
-
---- Formats Celsius input in the selected unit and limits decimal precision.
---- @param value number|string|nil Temperature in degrees Celsius.
---- @param unit SupportedTemperatureUnit|nil Output unit; nil uses configuration.
---- @param precision integer|nil number of decimal places, if not specified or < 0, default value is 0
---- @return string text
-function Temperature:FormatValue(value, unit, precision)
-    if self._formatedTemperature then
-        return self._formatedTemperature
-    end
-
-    if not value or validTemperature(self.Value) == false then
-        return Locale.NA
-    end
-
-    precision = precision and precision >= 0 and precision or 0
-
-    unit = unit or Config.TemperatureUnit
-    if unit ~= "F" and unit ~= "K" then
-        unit = "C"
-    end
-
-    local unitinfo = {
-        C = { Unit = "°C", Calc = function(val) return val end },
-        F = { Unit = "°F", Calc = function(val) return (val * 1.8) + 32 end },
-        K = { Unit = "K", Calc = function(val) return val + 273.15 end },
-    }
-
-    for key, info in pairs(unitinfo) do
-        if key == unit then
-            local number = info.Calc(value)
-            return string.format("%." .. precision .. "f %s", number, info.Unit)
-        end
-    end
-
-    return string.format("%." .. precision .. "f °C", value)
 end

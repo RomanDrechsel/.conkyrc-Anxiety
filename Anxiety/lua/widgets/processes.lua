@@ -1,3 +1,5 @@
+local CPUStats = require("helpers.cpu_stats")
+
 --- @diagnostic disable: unused-local
 --- ProcessInfos
 --- @class ProcessInfo
@@ -22,8 +24,8 @@
 --- Displays the highest-ranked processes reported by Conky.
 --- @class Processes
 --- @field _processes ProcessInfo[] List of process-data if Config.Processes.UseConkyNative is false
+--- @field private _lastSnapshot ProcessInfo[]|nil Last processed sample.
 --- @field _columns Columns|nil X-Coordinate and width of columns
---- @field _updateTimer Timer|nil Timer to update process-data if Config.Processes.UseConkyNative is false
 --- @field _dataFont FontStyle|nil FontStyle to use for process-data
 --- @field _numProcesses integer|nil Number of processes to show
 Processes = {}
@@ -38,7 +40,6 @@ function Processes:new()
         _dataFont = Config.Text.Info,
         _numProcesses = nil,
     }, self)
-    p._updateTimer = (not Config.Processes.UseConkyNative and Timer:new(Config.Processes.UpdateInterval)) or nil
     return p
 end
 
@@ -47,11 +48,9 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function Processes:Display(cr, y)
-    local p_config = Config.Processes
-
     y = Draw:Header(cr, Locale.Processes, y)
 
-    if not self._processes or #self._processes <= 0 then
+    if not Config.Processes.UseConkyNative and #self._processes == 0 then
         -- no data...
         return y
     end
@@ -80,10 +79,13 @@ function Processes:Display(cr, y)
         local txt_mem = ""
 
         if Config.Processes.UseConkyNative then
-            txt_name = Trim(conky_parse("${top name " .. i .. " }"))
+            txt_name = Trim(conky_parse("${top name " .. i .. " }")) or ""
             txt_name = (self._columns.Name.MaxChars and txt_name:sub(1, self._columns.Name.MaxChars)) or TrimTextToWidth(cr, txt_name, self._columns.Name.X2 - self._columns.Name.X1)
 
             txt_pid = Trim(conky_parse("${top pid " .. i .. " }")) or ""
+            if txt_pid == "" or not tonumber(txt_pid) or tonumber(txt_pid) == 0 then
+                break
+            end
             txt_cpu = Trim(conky_parse("${top cpu " .. i .. " }")) or ""
             if txt_cpu and txt_cpu ~= "" then
                 txt_cpu = txt_cpu .. "%"
@@ -91,6 +93,9 @@ function Processes:Display(cr, y)
             txt_mem = Trim(conky_parse("${top mem_res " .. i .. " }")) or ""
         else
             local process = self._processes[i]
+            if not process then
+                break
+            end
             txt_name = process.Name
             if Config.Processes.TrimPaths == false then
                 if self._columns.Name.MaxChars then
@@ -125,47 +130,35 @@ function Processes:Update(cr)
         self._columns = self:_calcColumns(cr, self._dataFont)
     end
 
-    if not self._updateTimer or not self._updateTimer:Ready() then
+    if Config.Processes.UseConkyNative then
         return
     end
 
-    local sort_fields = {
-        CPU = "pcpu",
-        Memory = "rss",
-        PID = "pid",
-        Name = "comm",
-    }
-
-    local sort = sort_fields[Config.Processes.SortBy] or "pcpu"
-
-    if Config.Processes.Descending then
-        sort = "-" .. sort
+    if self._lastSnapshot == CPUStats.Processes then
+        return
     end
+    self._lastSnapshot = CPUStats.Processes
 
+    local sortFields = { CPU = "CPU", pcpu = "CPU", Memory = "Memory", rss = "Memory", PID = "PID", pid = "PID", Name = "Name", comm = "Name" }
+    local sort = sortFields[Config.Processes.SortBy or "CPU"] or "CPU"
+    local descending = Config.Processes.Descending ~= false
+    local multiplier = (Config.Processes.NormalizeCPUUsage ~= false) and 1 or CPUStats.CPUCount
+    local processes = {}
+    for _, process in ipairs(CPUStats.Processes) do
+        processes[#processes+1] = { PID = process.PID, Name = process.Name, Memory = process.Memory, CPU = process.CPU * multiplier }
+    end
+    table.sort(processes, function(a, b)
+        if a[sort] == b[sort] then
+            return a.PID < b.PID
+        end
+        if descending then
+            return a[sort] > b[sort]
+        end
+        return a[sort] < b[sort]
+    end)
     self._processes = {}
-
-    local output = ReadCli("LC_ALL=C ps -ww -eo pid=,pcpu=,rss=,comm=,exe= --sort=" .. sort .. " --delimiter '|' | head -n " .. self:_maxProcesses(cr))
-    if not output or output == "" then
-        return
-    end
-
-    for line in output:gmatch("[^\n]+") do
-        local pid, cpu, rss, comm, exe = Trim(line):match("^%s*(%d+)%s*|%s*([%d.]+)%s*|%s*(%d+)%s*|([^|]*)|(.+)$")
-        if exe and exe ~= "-" and exe ~= "" then
-            comm = exe
-            if Config.Processes.TrimPaths ~= false then
-                comm = comm:match("([^/]+)$") or comm
-            end
-        end
-
-        if pid and cpu and rss and comm then
-            self._processes[#self._processes+1] = {
-                PID = tonumber(pid) or 0,
-                CPU = tonumber(cpu) or 0,
-                Memory = tonumber(rss) * 1024,
-                Name = comm,
-            }
-        end
+    for i = 1, math.min(#processes, Config.Processes.MaxProcesses or 10) do
+        self._processes[i] = processes[i]
     end
 end
 
@@ -175,11 +168,11 @@ end
 --- @param y integer? y coordinate of the top edge of the conky window, if nil, the self._numProccesses is returned until y is set
 --- @return integer
 function Processes:_maxProcesses(cr, y)
-    if self._numProcesses == nil and y then
+    if y then
         local font_line = GetFontHeight(cr, self._dataFont)
         local remainingSpace = conky_window.height - y
         local remaining_lines = math.floor(remainingSpace / font_line)
-        self._numProcesses = math.min(Config.Processes.MaxProcesses or 10, remaining_lines)
+        self._numProcesses = math.max(0, math.min(Config.Processes.MaxProcesses or 10, remaining_lines))
     end
 
     return self._numProcesses or Config.Processes.MaxProcesses or 10
@@ -201,7 +194,11 @@ function Processes:_calcColumns(cr, font)
         local maxPID = ReadNumberFromFile("/proc/sys/kernel/pid_max") or 4194304
         local pidWidth = TextWidth(cr, tostring(maxPID))
         -- width of the longest CPU usage (100.0%)
-        local cpuWidth = TextWidth(cr, FormatPercentage(100, Config.Processes.CPUPrecisions))
+        local maxCPU = 100
+        if Config.Processes.UseConkyNative or Config.Processes.NormalizeCPUUsage == false then
+            maxCPU = 100 * CPUStats.CPUCount
+        end
+        local cpuWidth = TextWidth(cr, FormatPercentage(maxCPU, Config.Processes.CPUPrecisions))
         -- width of the longest memory usage (5000.0GiB)
         local memWidth = TextWidth(cr, FormatBytes(1000 * 1024 ^ 3, 1))
         -- width of the process Name

@@ -98,13 +98,13 @@
 --- @field LineGraph { Utilization: LineStyle, Memory: LineStyle }
 --- @field UtilizationFont FontStyle
 --- @field MemoryFont FontStyle
---- @field TemperatureColors TemperatureProfile
+--- @field TemperatureColors TemperatureColorsProfile
 
 --- @class DiskTheme
---- @field TemperatureColors TemperatureProfile
+--- @field TemperatureColors TemperatureColorsProfile
 
 --- @class CPUTheme
---- @field TemperatureColors TemperatureProfile
+--- @field TemperatureColors TemperatureColorsProfile
 
 --- @class ProcessesTheme
 --- @field ColumnsGap number gap between columns in processes list
@@ -115,7 +115,7 @@
 --- @field Background string Area fill color.
 --- @field Text FontStyle Text style.
 
---- @class TemperatureProfile
+--- @class TemperatureColorsProfile
 --- @field NilColor string Color for nil readings.
 --- @field DefaultColor string Default temperature color.
 --- @field InvalidColor string Color for invalid readings.

@@ -23,7 +23,8 @@
 --- @class ProcessesConfig
 --- @field Enabled? boolean -- Proccesses widget enabled?
 --- @field UseConkyNative? boolean -- use the native conky values for processes
---- @field UpdateInterval? integer -- how often to update processes (in seconds)
+--- @field NormalizeCPUUsage? boolean -- normalize process CPU usage to total CPU capacity, true = CPU-Usage realtive to all cpu cores, false = CPU-Usage relative to the single cpu core, only available with UseConkyNative = false, default is false
+--- @field UpdateInterval? integer -- shared CPU and process sampling interval in seconds when custom process monitoring is enabled
 --- @field MaxProcesses? integer -- how many processes to show in maximum -- default is 10
 --- @field SortBy? string -- how to sort the processes? ("CPU" or "pcpu" - CPU, "rss" - Memory, "pid" - process id, "comm" - process name), only available with UseConkyNative = false
 --- @field Descending? boolean -- sort processes in descending or ascending order? Only available with UseConkyNative = false
@@ -133,6 +134,7 @@ return {
     Processes = {
         Enabled = true,
         UseConkyNative = false,
+        NormalizeCPUUsage = false,
         UpdateInterval = 2,
         MaxProcesses = 10,
         SortBy = "CPU",

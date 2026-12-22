@@ -4,7 +4,7 @@ return {
         ["CPU"] = {
             ["CoreUsageDecimals"] = "integer?",
             ["Enabled"] = "boolean?",
-            ["TemperatureDecimals"] = "integer?",
+            ["TemperaturePrecision"] = "integer?",
             ["TotalUsageDecimals"] = "integer?",
             ["UseConkyNative"] = "boolean?",
         },

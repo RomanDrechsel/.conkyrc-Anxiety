@@ -1,0 +1,165 @@
+--- Shared interval-based Linux CPU and process measurements.
+--- @class CPUStats
+--- @field Usage table<integer, number> CPU utilization; index 0 is aggregate.
+--- @field Processes ProcessInfo[] Process readings normalized to total CPU capacity.
+--- @field CPUCount integer Number of online logical CPUs.
+--- @field CoreIndices integer[] Online logical CPU indices.
+--- @field private _previous table|nil Previous CPU counters.
+--- @field private _previousProcesses table Previous process counters by PID.
+--- @field private _timer Timer|nil Shared sampling timer.
+--- @field private _sampleProcesses boolean Whether process sampling is enabled.
+local CPUStats = { Usage = {}, Processes = {}, CPUCount = 1, CoreIndices = {}, _previousProcesses = {}, _sampleProcesses = false }
+
+--- Reads aggregate and per-CPU counters without counting guest time twice.
+local function readCPUs()
+    local file = io.open("/proc/stat", "r")
+    if not file then
+        return nil, 0
+    end
+
+    local samples, count = {}, 0
+    for line in file:lines() do
+        local id, user, nice, system, idle, iowait, irq, softirq, steal = line:match("^cpu(%d*)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)")
+        if not id then
+            break
+        end
+        local index = id == "" and 0 or (tonumber(id) or 0) + 1
+        samples[index] = {
+            Total = tonumber(user) + tonumber(nice) + tonumber(system) + tonumber(idle) + tonumber(iowait) + tonumber(irq) + tonumber(softirq) + tonumber(steal),
+            Idle = tonumber(idle) + tonumber(iowait),
+        }
+        if index ~= 0 then
+            count = count + 1
+        end
+    end
+    file:close()
+    return samples, count
+end
+
+--- Reads cumulative process CPU ticks and start time from /proc/PID/stat.
+local function readProcess(pid)
+    local file = io.open("/proc/" .. pid .. "/stat", "r")
+    if not file then
+        return nil
+    end
+    local line = file:read("*a")
+    file:close()
+    -- The command may contain spaces and parentheses; match the last closing parenthesis.
+    local name, tail = (line or ""):match("^%d+ %((.*)%) (.+)$")
+    if not tail then
+        return nil
+    end
+    local fields = {}
+    for value in tail:gmatch("%S+") do
+        fields[#fields + 1] = value
+    end
+    -- The tail begins at field 3 (state).
+    local user, system, start = tonumber(fields[12]), tonumber(fields[13]), fields[20]
+    if not user or not system or not start then
+        return nil
+    end
+    return { Ticks = user + system, Start = start, Name = name }
+end
+
+--- Enumerates processes once; ps supplies names and RSS, not CPU percentages.
+local function readProcesses(trimPaths)
+    local output = ReadCli("LC_ALL=C ps -ww -eo pid=,rss=,exe= 2>/dev/null")
+    if type(output) ~= "string" or output == "" then
+        return nil
+    end
+    local samples = {}
+    for line in output:gmatch("[^\n]+") do
+        local pid, rss, exe = line:match("^%s*(%d+)%s+(%d+)%s*(.*)$")
+        if pid and rss then
+            local sample = readProcess(pid)
+            if sample then
+                exe = (exe or ""):match("^%s*(.-)%s*$")
+                -- /proc supplies the name if the executable path is unavailable.
+                local name = exe ~= "" and exe ~= "-" and exe or sample.Name
+                if trimPaths then
+                    name = name:match("([^/]+)$") or name
+                end
+                sample.Name = name
+                sample.Memory = tonumber(rss) * 1024
+                samples[tonumber(pid)] = sample
+            end
+        end
+    end
+    return samples
+end
+
+--- Configure once after loading the configuration.
+function CPUStats:Configure(config)
+    local cpu, processes = config.CPU or {}, config.Processes or {}
+    self._sampleProcesses = processes.Enabled ~= false and processes.UseConkyNative ~= true
+    local sampleCPU = cpu.Enabled ~= false and cpu.UseConkyNative ~= true
+    self._enabled = sampleCPU or self._sampleProcesses
+    self._timer = self._sampleProcesses and Timer:new(processes.UpdateInterval or 2, true) or nil
+    self._trimPaths = processes.TrimPaths ~= false
+    local _, count = readCPUs()
+    self.CPUCount = math.max(1, count)
+    self._previous = nil
+    self._previousProcesses = {}
+    self.Usage = {}
+    self.Processes = {}
+end
+
+--- Samples both widgets together before their Update methods run.
+function CPUStats:Update()
+    if not self._enabled then
+        return
+    end
+    if self._previous and self._timer and not self._timer:Ready() then
+        return
+    end
+    if not self._previous and self._timer then
+        self._timer:Ready()
+    end
+
+    local samples, count = readCPUs()
+    if not samples or not samples[0] or count == 0 then
+        self._previous = nil
+        self._previousProcesses = {}
+        self.Usage = {}
+        self.Processes = {}
+        return
+    end
+    local processes = self._sampleProcesses and readProcesses(self._trimPaths) or nil
+    local previous = self._previous
+    local usage, ranked = {}, {}
+    if previous and count == self.CPUCount then
+        for index, sample in pairs(samples) do
+            local old = previous[index]
+            if old then
+                local totalDelta = sample.Total - old.Total
+                local idleDelta = sample.Idle - old.Idle
+                if totalDelta > 0 then
+                    usage[index] = math.max(0, math.min(100, 100 * (totalDelta - idleDelta) / totalDelta))
+                end
+            end
+        end
+        local totalDelta = samples[0].Total - previous[0].Total
+        if totalDelta > 0 and processes then
+            for pid, sample in pairs(processes) do
+                local old = self._previousProcesses[pid]
+                if old and old.Start == sample.Start and sample.Ticks >= old.Ticks then
+                    ranked[#ranked + 1] = { PID = pid, Name = sample.Name, Memory = sample.Memory, CPU = 100 * (sample.Ticks - old.Ticks) / totalDelta }
+                end
+            end
+        end
+    end
+    self.CoreIndices = {}
+    for index in pairs(samples) do
+        if index ~= 0 then
+            self.CoreIndices[#self.CoreIndices + 1] = index
+        end
+    end
+    table.sort(self.CoreIndices)
+    self.CPUCount = count
+    self.Usage = usage
+    self.Processes = ranked
+    self._previous = samples
+    self._previousProcesses = processes or {}
+end
+
+return CPUStats

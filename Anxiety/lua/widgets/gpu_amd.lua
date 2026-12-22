@@ -256,7 +256,6 @@ end
 --- Builds temperature indicators using channel-specific hardware limits.
 --- @private
 function GPU_AMD:_updateTemperatures()
-    local profile = Config.GPU and Config.GPU.TemperatureColors
     local function limit(name)
         local value = self:_readHwmon(name)
         if value and value > 0 and value <= 250000 then
@@ -270,7 +269,7 @@ function GPU_AMD:_updateTemperatures()
         local critical = limit(prefix .. "_crit") or limit(prefix .. "_emergency")
         local maximum = limit(prefix .. "_max") or (critical and critical - 5) or fallbackMax
         critical = critical or math.max(maximum, fallbackCritical)
-        return Temperature:new(raw and raw / 1000 or nil, Config.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+        return Temperature:new(raw and raw / 1000 or nil, Config.Text.Info, maximum, nil, Config.GPU and Config.GPU.TemperatureColors, Config.GPU.MemoryTemperaturePrecision, nil, critical)
     end
 
     self._showHotspot = false

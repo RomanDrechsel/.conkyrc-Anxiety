@@ -5,10 +5,7 @@
 --- @field Max number|nil Upper limit.
 --- @field Critical number|nil Critical limit.
 
---- CPU time counters read from /proc/stat.
---- @class CPU_TimeSample
---- @field Total number Total CPU time in ticks.
---- @field Idle number Idle and I/O wait time in ticks.
+local CPUStats = require("helpers.cpu_stats")
 
 --- Displays processor utilization and temperature.
 --- @class CPU
@@ -19,8 +16,6 @@
 --- @field GraphLine LineGraph|nil CPU utilization history.
 --- @field GraphsSmall PieGraph[]|nil Per-core rings.
 --- @field private _configSmallGraph table|nil Per-core graph configuration.
---- @field private _previousSamples table<integer, CPU_TimeSample> Previous CPU time counters.
---- @field private _usage table<integer, number> Cached CPU utilization percentages.
 --- @field private _temperatureSensors? { Input: string, Prefix: string|nil, Priority: integer }[] Cached CPU sensor paths.
 --- @field private _temperatureDiscoveryTime? integer Last sensor discovery time.
 CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, _configSmallGraph = nil }
@@ -30,8 +25,6 @@ CPU.__index = CPU
 --- @return CPU instance
 function CPU:new()
     local cpu = setmetatable({}, self)
-    cpu._previousSamples = {}
-    cpu._usage = {}
     cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or cpu.CPUName
     cpu.CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or cpu.CPUCount
 
@@ -55,7 +48,7 @@ end
 --- Updates CPU utilization before drawing the widget.
 function CPU:Update()
     if Config.CPU.UseConkyNative ~= true then
-        self:_updateUtilization()
+        self.CPUCount = CPUStats.CPUCount
     end
 
     if self.GraphMain and Config.PieGraph.Graph.Label then
@@ -107,7 +100,8 @@ function CPU:Display(cr, y)
         self.GraphsSmall = self.GraphsSmall or {}
         if showCores then
             for i = 1, self.CPUCount do
-                local usage = self:Utilization(i)
+                local index = Config.CPU.UseConkyNative == true and i or CPUStats.CoreIndices[i]
+                local usage = index and self:Utilization(index)
                 if usage then
                     if not self.GraphsSmall[i] then
                         self.GraphsSmall[i] = PieGraph:new(self._configSmallGraph, smallGraphWidth, smallGraphHeight)
@@ -131,72 +125,12 @@ function CPU:Display(cr, y)
     return y
 end
 
---- Updates all CPU utilization values from a single /proc/stat snapshot.
---- The first snapshot establishes the baseline for the next measurement.
---- @private
-function CPU:_updateUtilization()
-    local file = io.open("/proc/stat", "r")
-    if not file then
-        return
-    end
-
-    --- @type table<integer, CPU_TimeSample>
-    local samples = {}
-
-    for line in file:lines() do
-        local id, user, nice, system, idle, iowait, irq, softirq, steal = line:match("^cpu(%d*)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%d+)")
-        if not id then
-            break
-        end
-
-        -- Conky uses index 0 for the aggregate and index 1 for Linux cpu0.
-        local index = id == "" and 0 or (tonumber(id) or 0) + 1
-        local idleTime = tonumber(idle) + tonumber(iowait)
-
-        -- Guest and guest_nice are already included in user and nice.
-        local totalTime = tonumber(user) + tonumber(nice) + tonumber(system) + idleTime + tonumber(irq) + tonumber(softirq) + tonumber(steal)
-        samples[index] = { Total = totalTime, Idle = idleTime }
-    end
-
-    file:close()
-
-    if not samples[0] then
-        return
-    end
-
-    for index, sample in pairs(samples) do
-        local previous = self._previousSamples[index]
-        if previous then
-            local totalDelta = sample.Total - previous.Total
-            local idleDelta = sample.Idle - previous.Idle
-
-            if totalDelta > 0 then
-                self._usage[index] = math.max(0, math.min(100, 100 * (totalDelta - idleDelta) / totalDelta))
-            elseif totalDelta < 0 then
-                -- A reset counter requires a new baseline.
-                self._usage[index] = nil
-            end
-        else
-            self._usage[index] = nil
-        end
-    end
-
-    -- Discard cached readings for CPUs that are no longer online.
-    for index in pairs(self._usage) do
-        if not samples[index] then
-            self._usage[index] = nil
-        end
-    end
-
-    self._previousSamples = samples
-end
-
 --- Returns the utilization of a CPU index using the configured backend.
 --- @param cpu integer CPU index; zero denotes aggregate utilization.
 --- @return number|nil utilization
 function CPU:Utilization(cpu)
     if Config.CPU.UseConkyNative ~= true then
-        return self._usage[cpu]
+        return CPUStats.Usage[cpu]
     end
 
     return tonumber(conky_parse("${cpu cpu" .. cpu .. "}"))

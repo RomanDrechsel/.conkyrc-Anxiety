@@ -272,6 +272,7 @@ Rules.schema.config = {
         ["Disk.TemperatureWarningMargin"] = "number?",
         ["Processes.Enabled"] = "boolean?",
         ["Processes.UseConkyNative"] = "boolean?",
+        ["Processes.NormalizeCPUUsage"] = "boolean?",
         ["Processes.UpdateInterval"] = "integer?",
         ["Processes.MaxProcesses"] = "integer?",
         ["Processes.SortBy"] = "string?",

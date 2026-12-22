@@ -57,6 +57,9 @@ require("helpers.timer")
 require("helpers.draw")
 require("graphs.graphstyle")
 
+local CPUStats = require("helpers.cpu_stats")
+CPUStats:Configure(Config)
+
 local widgetLoader = require("loader.widget_loader"):new()
 widgetLoader:Load(require("loader.widget_definitions"), Config)
 
@@ -77,6 +80,7 @@ function conky_pre()
         return
     end
 
+    CPUStats:Update()
     widgetLoader:Update(cr)
     Draw:WindowBackground(cr, conky_window)
     widgetLoader:Display(cr, Config.MarginY, conky_window.height)
