@@ -142,7 +142,7 @@ function Processes:Update(cr)
     local sortFields = { CPU = "CPU", pcpu = "CPU", Memory = "Memory", rss = "Memory", PID = "PID", pid = "PID", Name = "Name", comm = "Name" }
     local sort = sortFields[Config.Processes.SortBy or "CPU"] or "CPU"
     local descending = Config.Processes.Descending ~= false
-    local multiplier = (Config.Processes.NormalizeCPUUsage ~= false) and 1 or CPUStats.CPUCount
+    local multiplier = Config.Processes and Config.Processes.NormalizeCPUUsage ~= false and 1 or CPUStats.CPUCount
     local processes = {}
     for _, process in ipairs(CPUStats.Processes) do
         processes[#processes+1] = { PID = process.PID, Name = process.Name, Memory = process.Memory, CPU = process.CPU * multiplier }
