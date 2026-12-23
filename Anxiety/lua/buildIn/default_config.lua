@@ -24,7 +24,7 @@
 --- @field Enabled? boolean -- Proccesses widget enabled?
 --- @field UseConkyNative? boolean -- use the native conky values for processes, default is false
 --- @field NormalizeCPUUsage? boolean -- normalize process CPU usage to total CPU capacity, true = CPU-Usage realtive to all cpu cores, false = CPU-Usage relative to the single cpu core, only available with UseConkyNative = false, default is false
---- @field UpdateInterval? integer -- shared CPU and process sampling interval in seconds when custom process monitoring is enabled
+--- @field UpdateInterval? integer -- shared CPU and process sampling interval in seconds when custom process monitoring is enabled, default is 2
 --- @field MaxProcesses? integer -- how many processes to show in maximum -- default is 10
 --- @field SortBy? string -- how to sort the processes? ("CPU" or "pcpu" - CPU, "rss" - Memory, "pid" - process id, "comm" - process name), only available with UseConkyNative = false
 --- @field Descending? boolean -- sort processes in descending or ascending order? Only available with UseConkyNative = false
@@ -48,7 +48,7 @@
 --- @class RAMConfig
 --- @field Enabled? boolean -- display RAM widget?
 --- @field MemoryUsagePrecisions? DataSizePrecisionConfig|integer -- number of decimals to display memory usage
---- @field MemoryPercentagePrecision? integer -- number of decimals to display the memory usage percentage
+--- @field MemoryPercentagePrecision? integer -- number of decimals to display the memory usage percentage, default is 1
 
 --- @class NetworkConfig
 --- @field Enabled? boolean -- display Network widget?
@@ -64,8 +64,8 @@
 --- @field UtilizationPrecision? integer -- number of decimals to display GPU utilization, default is 2
 --- @field MemoryUsagePrecision? DataSizePrecisionConfig|integer -- number of decimals to display memory usage, overrides global DataSizePrecision
 --- @field MemoryTemperaturePrecision? integer -- number of decimals to display temperature, default is 2
---- @field PowerConsumptionPrecision? integer -- number of decimals to display power consumption, default is 3
---- @field PowerConsumptionPercentagePrecision? integer -- number of decimals to display power consumption percentage, default is 2
+--- @field PowerConsumptionPrecision? integer -- number of decimals to display power consumption, default is 2
+--- @field PowerConsumptionPercentagePrecision? integer -- number of decimals to display power consumption percentage, default is 1
 --- @field FanSpeedPrecision? integer -- number of decimals to display fan speed (in percent), default is 2
 --- @field Driver? string -- 'nvidia' or 'amd', other manufacturers are not supported
 --- @field VideoCardName? string display as video card name, if nil or empty, an attempt will be made to determine the name
@@ -92,6 +92,8 @@
 --- @field Network NetworkConfig -- network widget configuration
 --- @field GPU GPUConfig -- gpu widget configuration
 --- @field TemperatureUnit? SupportedTemperatureUnit -- unit for temperature, 'C' for Celsius, 'F' for Fahrenheit, 'K' for Kelvin
+--- @field DecimalSeparator? string -- overrides Locale.DecimalSeparator if set
+--- @field ThousandsSeparator? string -- overrides Locale.ThousandsSeparator if set
 --- @field DataSizePrecision DataSizePrecisionConfig -- number of decimals for data size
 
 return {
@@ -158,7 +160,7 @@ return {
         UploadMaxBytesPerSecond = 19660800,
         SpeedPrecision = nil,
         TrafficPrecision = nil,
-        PingPrecision = 3,
+        PingPrecision = 1,
     },
     GPU = {
         Enabled = true,
@@ -166,12 +168,14 @@ return {
         UtilizationPrecision = 2,
         MemoryUsagePrecision = nil,
         MemoryTemperaturePrecision = 2,
-        PowerConsumptionPrecision = 3,
+        PowerConsumptionPrecision = 2,
         PowerConsumptionPercentagePrecision = 2,
         FanSpeedPrecision = 2,
         VideoCardName = nil,
     },
     TemperatureUnit = "C",
+    DecimalSeparator = nil,
+    ThousandsSeparator = nil,
     DataSizePrecision = {
         B = 0,
         KiB = 0,

@@ -296,6 +296,14 @@ Theme = {
         },
     },
     CPU = {
+        LineGraph = {
+            Utilization = {
+                Scale = 100,
+                LineColor = colors.Cyan,
+                LineWidth = 2,
+                Background = "#55E6FF30",
+            },
+        },
         TemperatureColors = {
             NilColor = "#A8A8A8",
             DefaultColor = colors.Text,

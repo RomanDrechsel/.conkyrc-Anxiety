@@ -51,12 +51,25 @@ function RAM:Display(cr, y)
 
     local usage = self:Usage()
     if usage then
-        y = Draw:Row(cr, y, Locale.RAMWidget_Memory, Config.Text.Label, usage, Config.Text.Info, self:Percentage(), nil)
+        Draw:Font(cr, Config.Text.Label)
+        local y1 = select(2, Draw:LeftText(cr, Locale.RAMWidget_Memory, y))
+
+        Draw:Font(cr, Config.Text.Info)
+        local y2 = select(2, Draw:CenterText(cr, usage, y))
+        local y3 = select(2, Draw:RightText(cr, self:Percentage(), y))
+
+        y = math.max(y1, y2, y3)
     end
 
     local swap = self:UsageSwap()
     if swap then
-        y = Draw:Row(cr, y, Locale.RAMWidget_Swap, Config.Text.Label, swap, Config.Text.Info, self:PercentageSwap(), nil)
+        Draw:Font(cr, Config.Text.Label)
+        local y1 = select(2, Draw:LeftText(cr, Locale.RAMWidget_Swap, y))
+
+        Draw:Font(cr, Config.Text.Info)
+        local y2 = select(2, Draw:CenterText(cr, swap, y))
+        local y3 = select(2, Draw:RightText(cr, self:PercentageSwap(), y))
+        y = math.max(y1, y2, y3)
     end
 
     return y
@@ -88,7 +101,7 @@ end
 --- @return string text
 function RAM:Percentage()
     if self.MemTotal and self.MemTotal > 0 and self.MemUsed and self.MemUsed >= 0 then
-        return FormatPercentage(self.MemUsed / self.MemTotal * 100, Config.RAM.MemoryPercentagePrecision)
+        return FormatPercentage(self.MemUsed / self.MemTotal * 100, Config.RAM.MemoryPercentagePrecision or 1)
     end
     return ""
 end
@@ -119,7 +132,7 @@ end
 --- @return string text
 function RAM:PercentageSwap()
     if self.SwapTotal and self.SwapTotal > 0 and self.SwapUsed and self.SwapUsed >= 0 then
-        return string.format("%.2f", self.SwapUsed / self.SwapTotal * 100) .. "%"
+        return FormatNumber(self.SwapUsed / self.SwapTotal * 100, Config.RAM.MemoryPercentagePrecision or 1) .. "%"
     end
     return ""
 end

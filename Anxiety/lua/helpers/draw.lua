@@ -214,19 +214,21 @@ function Draw:PointText(cr, text, cx, cy)
     return self:Text(cr, text, x, y)
 end
 
---- Draws rotated text horizontally centered with a fixed top edge.
+--- Draws rotated text using either bounding box edges or center coordinates.
 --- @param cr cairo_t Cairo drawing context.
 --- @param text string Text to draw.
---- @param cx number Horizontal center of the bounding box in pixels. This is also the x-coordinate of the rotation center.
---- @param y number Top edge of the rotated bounding box in pixels.
+--- @param x number|nil Left edge of the rotated bounding box.
+--- @param y number|nil Top edge of the rotated bounding box.
 --- @param angle number Rotation angle in degrees.
+--- @param cx? number Horizontal center if x is nil.
+--- @param cy? number Vertical center if y is nil.
 --- @return number x Right edge of the rotated bounding box.
 --- @return number y Bottom edge of the rotated bounding box.
-function Draw:RotateText(cr, text, cx, y, angle)
+function Draw:RotateText(cr, text, x, y, angle, cx, cy)
     text = tostring(text or "")
 
     if text == "" then
-        return cx, y + GetFontHeight(cr)
+        return x or cx or 0, y or cy or 0
     end
 
     local extents = cairo_text_extents_t:create()
@@ -241,8 +243,19 @@ function Draw:RotateText(cr, text, cx, y, angle)
     local width = extents.width * cos + extents.height * sin
     local height = extents.width * sin + extents.height * cos
 
-    -- Calculate the vertical center from the top edge.
-    local cy = y + height / 2
+    -- Resolve the horizontal rotation center.
+    if x ~= nil then
+        cx = x + width / 2
+    else
+        cx = cx or 0
+    end
+
+    -- Resolve the vertical rotation center.
+    if y ~= nil then
+        cy = y + height / 2
+    else
+        cy = cy or 0
+    end
 
     cairo_save(cr)
     cairo_translate(cr, cx, cy)
@@ -253,7 +266,7 @@ function Draw:RotateText(cr, text, cx, y, angle)
 
     cairo_restore(cr)
 
-    return cx + width / 2, y + height
+    return cx + width / 2, cy + height / 2
 end
 
 --- Draws up to three aligned text columns and returns the next row position.
@@ -377,13 +390,13 @@ end
 --- @param basefont FontStyle|nil Base FontStyle object. Values can be overwritten by the following parameters. Default is self._currentFont or Config.Text.Info
 --- @param bold boolean|nil Whether to use bold font weight, default is true
 --- @param color string|nil Color of the font. Default is Config.Colors.Invalid
---- @param sizeFactor number|nil Factor to multiply the font size by. Default is 1.5
+--- @param sizeFactor number|nil Factor to multiply the font size by. Default is 1.2
 --- @return FontStyle|nil prev_font previous loaded font style.
 function Draw:InvalidFont(cr, basefont, bold, color, sizeFactor)
     basefont = basefont or self._currentFont or Config.Text.Info
     local font = {
         FontFamily = basefont.FontFamily,
-        FontSize = basefont.FontSize * (sizeFactor or 1.5),
+        FontSize = basefont.FontSize * (sizeFactor or 1.2),
         FontColor = color or Config.Colors.Invalid,
         Bold = bold or true,
     }

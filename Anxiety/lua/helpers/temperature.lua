@@ -95,7 +95,8 @@ function Temperature:FormatValue(value, unit, precision)
         return self._formatedTemperature
     end
 
-    if not value or validTemperature(self.Value) == false then
+    value = tonumber(value)
+    if not value or validTemperature(value) == false then
         return Locale.NA
     end
 
@@ -115,11 +116,11 @@ function Temperature:FormatValue(value, unit, precision)
     for key, info in pairs(unitinfo) do
         if key == unit then
             local number = info.Calc(value)
-            return string.format("%." .. precision .. "f %s", number, info.Unit)
+            return FormatNumber(number, precision) .. info.Unit
         end
     end
 
-    return string.format("%." .. precision .. "f °C", value)
+    return FormatNumber(value, precision) .. " °C"
 end
 
 local stateColors = { normal = "NormalColor", warning = "WarningColor", high = "HighColor", critical = "CriticalColor" }

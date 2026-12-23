@@ -1,37 +1,37 @@
 --- Stores and renders scrolling histories for one or more data series.
----@class LineGraph
----@field Data table<string|number, number[]> Sample histories by series key.
----@field Lines table<string|number, table|number> Per-series style overrides or numeric scales.
----@field CompleteSeriesStyles boolean|nil Use per-series styles without inheriting optional visual fields.
----@field Width number|nil Explicit graph width.
----@field Height number|nil Explicit graph height.
----@field Config table Merged graph configuration.
+--- @class LineGraph
+--- @field Data table<string|number, number[]> Sample histories by series key.
+--- @field Lines table<string|number, table|number> Per-series style overrides or numeric scales.
+--- @field CompleteSeriesStyles boolean|nil Use per-series styles without inheriting optional visual fields.
+--- @field Width number|nil Explicit graph width.
+--- @field Height number|nil Explicit graph height.
+--- @field Config table Merged graph configuration.
 LineGraph = { Data = {}, Lines = {}, Width = nil, Height = nil, Config = {} }
 LineGraph.__index = LineGraph
 
 --- Creates a history graph with independent configuration.
----@param config table|nil Optional graph overrides.
----@param width number|nil Graph width; nil uses available width.
----@param height number|nil Graph height; nil uses the configured default.
----@return LineGraph instance
+--- @param config table|nil Optional graph overrides.
+--- @param width number|nil Graph width; nil uses available width.
+--- @param height number|nil Graph height; nil uses the configured default.
+--- @return LineGraph instance
 function LineGraph:new(config, width, height)
     local o = setmetatable({
         Data = {},
         Lines = {},
         Width = width,
         Height = height,
-        Config = TableMerge(Config.LineGraph, config)
+        Config = TableMerge(Config.LineGraph, config),
     }, self)
 
     return o
 end
 
 --- Appends samples to the history and renders all configured series.
----@param cr cairo_t Cairo drawing context.
----@param x number Horizontal coordinate in pixels.
----@param y number Vertical coordinate in pixels.
----@param data number|string|table<string|number, number|string>|nil Single sample or named series samples.
----@return number y
+--- @param cr cairo_t Cairo drawing context.
+--- @param x number Horizontal coordinate in pixels.
+--- @param y number Vertical coordinate in pixels.
+--- @param data number|string|table<string|number, number|string>|nil Single sample or named series samples.
+--- @return number y
 function LineGraph:Draw(cr, x, y, data)
     if data == nil and next(self.Data) == nil then
         return y
@@ -53,7 +53,7 @@ function LineGraph:Draw(cr, x, y, data)
     local count = math.max(2, math.min(120, math.floor(width), math.floor(GraphStyle.number(self.Config.HistoryCount, 10))))
     if data == nil then
         data = {}
-    elseif type(data) ~= 'table' then
+    elseif type(data) ~= "table" then
         data = { line = data }
     end
 
@@ -63,9 +63,9 @@ function LineGraph:Draw(cr, x, y, data)
 
     local keys = {}
     for key, history in pairs(self.Data) do
-        history[#history + 1] = GraphStyle.number(data[key], 0)
+        history[#history+1] = GraphStyle.number(data[key], 0)
         while #history > count do table.remove(history, 1) end
-        keys[#keys + 1] = key
+        keys[#keys+1] = key
     end
 
     -- Sort series keys by their string representations for deterministic drawing order.
@@ -109,14 +109,15 @@ function LineGraph:Draw(cr, x, y, data)
             points[i] = { right - (#history - i) * step, bottom - (bottom - top) * Clamp(value / scale, 0, 1) }
         end
 
-        series[#series + 1] = { points = points, style = style, lw = lw, dot = dot }
+        series[#series+1] = { points = points, style = style, lw = lw, dot = dot }
         if style.Background and #points > 1 then
             cairo_new_path(cr)
             cairo_move_to(cr, points[1][1], y + height)
             for _, p in ipairs(points) do
                 cairo_line_to(cr, p[1], p[2])
             end
-            cairo_line_to(cr, points[#points][1], y + height); cairo_close_path(cr)
+            cairo_line_to(cr, points[#points][1], y + height)
+            cairo_close_path(cr)
             if self.Config.Gradient == true and style.Gradient ~= false then
                 GraphStyle.gradient(cr, x, y, x, y + height, style.Background, nil, true)
             else

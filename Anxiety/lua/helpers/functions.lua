@@ -93,6 +93,41 @@ local function getDataSizePrecision(bytes, precisionConfig)
     return precision
 end
 
+--- Formats a number using configurable separators.
+--- @param value number Number to format.
+--- @param decimals? integer Number of decimal places.
+--- @return string
+function FormatNumber(value, decimals)
+    decimals = decimals or 0
+    local decimalSeparator = Config.DecimalSeparator or Locale.DecimalSeparator or ","
+    local thousandsSeparator = Config.ThousandsSeparator or Locale.ThousandsSeparator or ""
+
+    local formatted = string.format("%." .. decimals .. "f", value)
+    local integer, fraction = formatted:match("^([%-]?%d+)[.,]?(%d*)$")
+
+    if not integer then
+        return formatted
+    end
+
+    if thousandsSeparator ~= "" then
+        integer = integer:reverse():gsub("(%d%d%d)", "%1" .. thousandsSeparator):reverse()
+
+        if integer:sub(1, #thousandsSeparator) == thousandsSeparator then
+            integer = integer:sub(#thousandsSeparator + 1)
+        end
+
+        if integer:sub(1, 1 + #thousandsSeparator) == "-" .. thousandsSeparator then
+            integer = "-" .. integer:sub(2 + #thousandsSeparator)
+        end
+    end
+
+    if fraction ~= "" then
+        return integer .. decimalSeparator .. fraction
+    end
+
+    return integer
+end
+
 --- Formats a byte count using localized binary units.
 --- @param bytes integer|string|nil Numeric byte count to format.
 --- @param decimals integer|DataSizePrecisionConfig|nil Number of decimal places to use, default is Config.DataSizePrecision
@@ -112,7 +147,7 @@ function FormatBytes(bytes, decimals)
     if not decimals then
         decimals = getDataSizePrecision(bytes, precisionConfig or Config.DataSizePrecision)
     end
-    local str_size = "%." .. decimals .. "f %s"
+    --- @cast decimals integer
 
     local dataSizeUnits = {
         { Divisor = 1024 ^ 5, Label = Locale.DataSize_PiB },
@@ -125,8 +160,7 @@ function FormatBytes(bytes, decimals)
 
     for _, unit in ipairs(dataSizeUnits) do
         if bytes >= unit.Divisor or unit.Divisor == 1 then
-            local format = unit.Divisor == 1 and "%.0f %s" or str_size
-            return string.format(format, bytes / unit.Divisor, unit.Label)
+            return FormatNumber(bytes / unit.Divisor, unit.Divisor == 1 and 0 or decimals) .. " " .. unit.Label
         end
     end
     return Locale.NA
@@ -144,8 +178,7 @@ function FormatPercentage(percentage, decimals)
     if not decimals then
         decimals = 0
     end
-
-    return string.format("%." .. decimals .. "f%%", percentage)
+    return FormatNumber(percentage, decimals) .. "%"
 end
 
 --- format a watt value wit ha given number of decimals
@@ -160,7 +193,7 @@ function FormatWatts(value, decimals)
     if not decimals then
         decimals = 1
     end
-    return string.format("%." .. decimals .. "f W", value)
+    return FormatNumber(value, decimals) .. " W"
 end
 
 --- Returns the home directory with a trailing slash, or an empty string.

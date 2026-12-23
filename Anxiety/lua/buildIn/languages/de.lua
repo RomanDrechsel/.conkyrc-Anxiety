@@ -12,6 +12,8 @@ return {
     SystemWidget_Processes = "Prozesse",
 
     CPUWidget = "CPU",
+    CPUWidget_NoData = "Keine Daten!",
+    CPUWidget_Loading = "Wird geladen ...",
 
     RAMWidget = "RAM",
     RAMWidget_Memory = "Speicher",
@@ -37,6 +39,7 @@ return {
     ProcessesWidget_PID = "PID",
     ProcessesWidget_MEM = "MEM",
     ProcessesWidget_NoData = "Keine Daten!",
+    ProcessesWidget_Loading = "Wird geladen...",
 
     NA = "N/A",
 
@@ -46,4 +49,7 @@ return {
     DataSize_GiB = "GiB",
     DataSize_TiB = "TiB",
     DataSize_PiB = "PiB",
+
+    DecimalSeparator = ",",
+    ThousandsSeparator = "",
 }

@@ -5,6 +5,8 @@
 --- @field Max number|nil Upper limit.
 --- @field Critical number|nil Critical limit.
 
+--- @alias CPUStatus "ready"|"loading"|"error"
+
 local CPUStats = require("helpers.cpu_stats")
 
 --- Displays processor utilization and temperature.
@@ -18,15 +20,19 @@ local CPUStats = require("helpers.cpu_stats")
 --- @field private _configSmallGraph table|nil Per-core graph configuration.
 --- @field private _temperatureSensors? { Input: string, Prefix: string|nil, Priority: integer }[] Cached CPU sensor paths.
 --- @field private _temperatureDiscoveryTime? integer Last sensor discovery time.
-CPU = { CPUName = "", GraphMain = nil, CPUCount = 1, _configSmallGraph = nil }
+--- @field private _initializationTime_Utilization integer Initialization timestamp
+--- @field private _initializationTimeout_Utilization integer Maximum initialization time in seconds, after that, an error message will be displayed instead of loading message
+CPU = {}
 CPU.__index = CPU
 
 --- Initializes the CPU name, utilization and temperature widget.
 --- @return CPU instance
 function CPU:new()
     local cpu = setmetatable({}, self)
-    cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or cpu.CPUName
-    cpu.CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or cpu.CPUCount
+    cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or ""
+    cpu.CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or 1
+    cpu._initializationTime_Utilization = os.time()
+    cpu._initializationTimeout_Utilization = 5
 
     if Config.PieGraph and Config.PieGraph.Graph and Config.PieGraph.Graph.StartColor then
         local configMainGraph = TableCopy(Config.PieGraph)
@@ -37,6 +43,9 @@ function CPU:new()
             cpu._configSmallGraph.Graph.Label.FontSize = 12
         end
         cpu._configSmallGraph.PaddingPercent = 20
+    else
+        cpu.GraphMain = nil
+        cpu._configSmallGraph = nil
     end
 
     if Config.LineGraph and Config.LineGraph.Graph and Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
@@ -52,7 +61,7 @@ function CPU:Update()
     end
 
     if self.GraphMain and Config.PieGraph.Graph.Label then
-        local temp = self:GetTemperature()
+        local temp = self:_getTemperature()
         local maximum = temp.Max or (temp.Critical and temp.Critical - 5) or 90
         local critical = temp.Critical or math.max(maximum, 95)
         self._temperature = Temperature:new(temp.Current, Config.PieGraph.Graph.Label, maximum, nil, Config.CPU and Config.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
@@ -72,6 +81,9 @@ function CPU:Display(cr, y)
     y = select(2, Draw:LeftText(cr, self.CPUName, y))
     y = y + (Config.Padding * 2)
 
+    -- total CPU utilization
+    local util = self.GraphMain and self.GraphLine and self:_utilizationValue(0) or 0
+
     if self.GraphMain then
         -- Calculate the core grid dimensions
         local smallGraphWidth = 25
@@ -88,9 +100,6 @@ function CPU:Display(cr, y)
 
         Draw:FillRect(cr, Config.MarginX, y, conky_window.width - (2 * Config.MarginX), height, "#00000060")
 
-        -- Draw total CPU utilization
-        local util = self:Utilization(0) or 0
-
         --- @type (string|Temperature)[]
         local labels = { FormatPercentage(util, Config.CPU.TotalUsageDecimals or 1) }
         if self._temperature then
@@ -101,7 +110,7 @@ function CPU:Display(cr, y)
         if showCores then
             for i = 1, self.CPUCount do
                 local index = Config.CPU.UseConkyNative == true and i or CPUStats.CoreIndices[i]
-                local usage = index and self:Utilization(index)
+                local usage = index and self:_utilizationValue(index)
                 if usage then
                     if not self.GraphsSmall[i] then
                         self.GraphsSmall[i] = PieGraph:new(self._configSmallGraph, smallGraphWidth, smallGraphHeight)
@@ -114,21 +123,35 @@ function CPU:Display(cr, y)
                     self.GraphsSmall[i]:Draw(cr, dx, dy, usage, FormatPercentage(usage, Config.CPU.CoreUsageDecimals or 0))
                 end
             end
+
+            local status = self:_getUtilizationStatus()
+            if status ~= "ready" then
+                local rotate_msg = status == "loading" and Locale.CPUWidget_Loading or Locale.CPUWidget_NoData
+                Draw:InvalidFont(cr, Config.Text.Special)
+                local cx = ((conky_window.width - Config.MarginX - rx) / 2) + rx
+                local cy = y + (height / 2)
+                Draw:RotateText(cr, rotate_msg, nil, nil, -25, cx, cy)
+            end
         end
 
         y = y + height + spacingY
     end
     if self.GraphLine then
-        y = self.GraphLine:Draw(cr, Config.MarginX, y, self:Utilization(0) or 0)
+        y = self.GraphLine:Draw(cr, Config.MarginX, y, util)
+    end
+
+    if util > 0 then
+        self._initializationTime_Utilization = os.time()
     end
 
     return y
 end
 
 --- Returns the utilization of a CPU index using the configured backend.
+--- @private
 --- @param cpu integer CPU index; zero denotes aggregate utilization.
 --- @return number|nil utilization
-function CPU:Utilization(cpu)
+function CPU:_utilizationValue(cpu)
     if Config.CPU.UseConkyNative ~= true then
         return CPUStats.Usage[cpu]
     end
@@ -238,8 +261,9 @@ function CPU:_discoverTemperatureSensors()
 end
 
 --- Returns the hottest valid reading among the best available CPU sensor type.
+--- @private
 --- @return CPU_Temperature temperature
-function CPU:GetTemperature()
+function CPU:_getTemperature()
     local now = os.time()
     if not self._temperatureSensors or not self._temperatureDiscoveryTime or now < self._temperatureDiscoveryTime or now - self._temperatureDiscoveryTime >= 60 then
         self:_discoverTemperatureSensors()
@@ -277,6 +301,40 @@ function CPU:GetTemperature()
         Max = maximum,
         Critical = critical,
     }
+end
+
+--- Creates the linegraph for cpu usage
+--- @private
+function CPU:_configureLineGraph()
+    self.GraphLine = nil
+    local graph = Config.LineGraph and Config.LineGraph.Graph
+    if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
+        local styles = Config.GPU.LineGraph or {}
+        local lines = {}
+        for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
+            if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
+        end
+        if next(lines) then
+            self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+            self.LineGraph.Lines = lines
+            self.LineGraph.CompleteSeriesStyles = true
+        end
+    end
+end
+
+--- Returns the current CPU measurement status.
+--- @private
+--- @return CPUStatus status
+function CPU:_getUtilizationStatus()
+    if self:_utilizationValue(0) ~= nil then
+        return "ready"
+    end
+
+    if os.time() - self._initializationTime_Utilization < self._initializationTimeout_Utilization then
+        return "loading"
+    end
+
+    return "error"
 end
 
 CPU = CPU:new()

@@ -28,6 +28,8 @@ local CPUStats = require("helpers.cpu_stats")
 --- @field _columns Columns|nil X-Coordinate and width of columns
 --- @field _dataFont FontStyle|nil FontStyle to use for process-data
 --- @field _numProcesses integer|nil Number of processes to show
+--- @field private _initializationTime integer Initialization timestamp
+--- @field private _initializationTimeout integer Maximum initialization time in seconds, after that, an error message will be displayed instead of loading message
 Processes = {}
 Processes.__index = Processes
 
@@ -40,6 +42,8 @@ function Processes:new()
         _dataFont = Config.Text.Info,
         _numProcesses = nil,
     }, self)
+    p._initializationTime = os.time()
+    p._initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3)
     return p
 end
 
@@ -50,12 +54,15 @@ end
 function Processes:Display(cr, y)
     y = Draw:Header(cr, Locale.ProcessesWidget, y)
 
-    if Config.Processes and Config.Processes.UseConkyNative ~= true and #self._processes == 0 then
-        -- no data...
+    local status = self:_getStatus()
+    if status ~= "ready" then
+        local rotate_msg = status == "loading" and Locale.ProcessesWidget_Loading or Locale.ProcessesWidget_NoData
+
         y = y + (Config.Padding * 5)
-        Draw:InvalidFont(cr, self._dataFont)
-        return select(2, Draw:RotateText(cr, Locale.ProcessesWidget_NoData, conky_window.width / 2, y, -25))
+        Draw:InvalidFont(cr, Config.Text.Special)
+        return select(2, Draw:RotateText(cr, rotate_msg, nil, y, -25, conky_window.width / 2))
     end
+
 
     if not self._columns then
         self._columns = self:_calcColumnsProportionalFont()
@@ -120,6 +127,10 @@ function Processes:Display(cr, y)
         local y2 = select(2, Draw:RightText(cr, txt_cpu, y, Config.MarginX + self._columns.CPU.X2))
         local y3 = select(2, Draw:RightText(cr, txt_mem, y, Config.MarginX + self._columns.Mem.X2))
         y = math.max(y1, y2, y3)
+    end
+
+    if #self._processes > 0 then
+        self._initializationTime_Utilization = os.time()
     end
 
     return y
@@ -260,6 +271,21 @@ function Processes:_calcColumnsProportionalFont()
             X2 = Config.MarginX + column_width_processes + (4 * column_width),
         },
     }
+end
+
+--- Returns the current CPU measurement status.
+--- @private
+--- @return CPUStatus status
+function Processes:_getStatus()
+    if #self._processes > 0 then
+        return "ready"
+    end
+
+    if os.time() - self._initializationTime < self._initializationTimeout then
+        return "loading"
+    end
+
+    return "error"
 end
 
 Processes = Processes:new()

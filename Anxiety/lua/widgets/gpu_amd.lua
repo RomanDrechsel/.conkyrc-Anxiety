@@ -326,10 +326,10 @@ function GPU_AMD:_formatPower()
 
     if maximum and maximum > 0 then
         local percent = current / maximum * 100
-        return string.format("%s / %s (%s)", FormatWatts(current / 1000000, Config.GPU.PowerConsumptionPrecision or 1), FormatWatts(maximum / 1000000, Config.GPU.PowerConsumptionPrecision or 1), FormatPercentage(percent, Config.GPU.PowerConsumptionPercentagePrecision or 1))
+        return string.format("%s / %s (%s)", FormatWatts(current / 1000000, Config.GPU.PowerConsumptionPrecision or 2), FormatWatts(maximum / 1000000, Config.GPU.PowerConsumptionPrecision or 2), FormatPercentage(percent, Config.GPU.PowerConsumptionPercentagePrecision or 1))
     end
 
-    return FormatWatts(current / 1000000, Config.GPU.PowerConsumptionPrecision or 1)
+    return FormatWatts(current / 1000000, Config.GPU.PowerConsumptionPrecision or 2)
 end
 
 --- Reads and trims a sysfs file.

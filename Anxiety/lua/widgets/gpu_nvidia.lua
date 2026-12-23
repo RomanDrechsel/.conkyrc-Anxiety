@@ -185,10 +185,10 @@ function GPU_Nvidia:_formatPower()
 
     if maximum and maximum > 0 then
         local percent = current / maximum * 100
-        return string.format("%s / %s (%s)", FormatWatts(current, Config.GPU.PowerConsumptionPrecision or 1), FormatWatts(maximum, Config.GPU.PowerConsumptionPrecision or 1), FormatPercentage(percent, Config.GPU.PowerConsumptionPercentagePrecision or 1))
+        return string.format("%s / %s (%s)", FormatWatts(current, Config.GPU.PowerConsumptionPrecision or 2), FormatWatts(maximum, Config.GPU.PowerConsumptionPrecision or 2), FormatPercentage(percent, Config.GPU.PowerConsumptionPercentagePrecision or 1))
     end
 
-    return FormatWatts(current, Config.GPU.PowerConsumptionPrecision or 1)
+    return FormatWatts(current, Config.GPU.PowerConsumptionPrecision or 2)
 end
 
 --- Builds indicators from the cached absolute temperature limits.

@@ -125,7 +125,7 @@ end
 --- @return string text
 function NET:Ping()
     if self.CurrentPing and self.CurrentPing >= 0 then
-        return string.format("%." .. (Config.Network.PingPrecision or 1) .. "f ms", self.CurrentPing)
+        return FormatNumber(self.CurrentPing, Config.Network.PingPrecision or 1) .. " ms"
     end
 
     local ret = Locale.NetworkWidget_NoNetwork
