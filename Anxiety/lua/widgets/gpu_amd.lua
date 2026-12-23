@@ -134,8 +134,7 @@ function GPU_AMD:_readMeasurements()
 end
 
 --- Refreshes current GPU measurements and scheduled hardware information.
---- @param cr cairo_t|nil
-function GPU_AMD:Update(cr)
+function GPU_AMD:Update()
     if self._timerEveryMin:Ready() then
         local path, address, driver = self:_findDevice()
         if path ~= self.Path or address ~= self.PCIAddress or driver ~= self.Driver then
@@ -160,7 +159,7 @@ function GPU_AMD:Display(cr, y)
         return y
     end
 
-    y = Draw:Header(cr, Locale.GraphicsCard, y)
+    y = Draw:Header(cr, Locale.GPUWidget_AMD, y)
     local yStart = y
 
     -- Card name and kernel driver version share one row.
@@ -218,11 +217,11 @@ function GPU_AMD:Display(cr, y)
     end
 
     -- GPU temperature and utilization.
-    drawMeasurementRow(self._showHotspot and (Locale.Utilization .. " (Hotspot)") or Locale.Utilization, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
+    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
 
-    y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
-    y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
 
     return y
 end
@@ -302,13 +301,13 @@ function GPU_AMD:_formatFan()
     local current = self._data.Fan
 
     if current ~= nil and current >= 0 then
-        return FormatPercentage(current, Config.GPU.FanSpeedPrecision or 0) .. " " .. Locale.RPM
+        return FormatPercentage(current, Config.GPU.FanSpeedPrecision)
     end
 
     -- PWM is a control level, not a measured rotational speed.
     local pwm, maximum = self._data.PWM, self._data.PWMMaximum
     if pwm and maximum and maximum > 0 then
-        return FormatPercentage(pwm / maximum * 100, Config.GPU.FanSpeedPrecision or 0) .. " PWM"
+        return FormatPercentage(pwm / maximum * 100, Config.GPU.FanSpeedPrecision)
     end
 
     return Locale.NA

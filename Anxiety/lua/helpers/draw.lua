@@ -99,13 +99,20 @@ end
 --- @return number y
 function Draw:Text(cr, text, x, y)
     text = tostring(text or "")
+
+    y = y + GetFontHeight(cr)
+
+    if text == "" then
+        return x, y
+    end
+
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
-    y = y + GetFontHeight(cr)
-    cairo_new_path(cr)
+
+    cairo_save(cr)
     cairo_move_to(cr, x, y)
     cairo_show_text(cr, text)
-    cairo_new_path(cr)
+    cairo_restore(cr)
     return x + extents.x_advance, y
 end
 
@@ -121,6 +128,10 @@ function Draw:LeftText(cr, text, y)
     end
 
     text = tostring(text or "")
+    if text == "" then
+        return Config.MarginX, y + GetFontHeight(cr)
+    end
+
     return self:Text(cr, text, Config.MarginX, y)
 end
 
@@ -136,9 +147,13 @@ function Draw:CenterText(cr, text, y, offset_x)
         return text:CenterDraw(cr, y, offset_x)
     end
 
-    text = tostring(text or "")
     if not offset_x then
         offset_x = 0
+    end
+    text = tostring(text or "")
+
+    if text == "" then
+        return (conky_window.width / 2) + offset_x, y + GetFontHeight(cr)
     end
 
     local extents = cairo_text_extents_t:create()
@@ -159,14 +174,17 @@ function Draw:RightText(cr, text, y, right_x)
         return text:RightDraw(cr, y, right_x)
     end
 
-    text = tostring(text or "")
-
-    local extents = cairo_text_extents_t:create()
-    cairo_text_extents(cr, text, extents)
-
     if not right_x then
         right_x = conky_window.width - Config.MarginX
     end
+
+    text = tostring(text or "")
+    if text == "" then
+        return right_x, y + GetFontHeight(cr)
+    end
+
+    local extents = cairo_text_extents_t:create()
+    cairo_text_extents(cr, text, extents)
 
     local x = right_x - extents.width
     return self:Text(cr, text, x, y)
@@ -185,11 +203,57 @@ function Draw:PointText(cr, text, cx, cy)
     end
 
     text = tostring(text or "")
+    if text == "" then
+        return cx, cy + (GetFontHeight(cr) / 2)
+    end
+
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
     local x = cx - extents.width / 2
     local y = cy - GetFontHeight(cr) / 2
     return self:Text(cr, text, x, y)
+end
+
+--- Draws rotated text horizontally centered with a fixed top edge.
+--- @param cr cairo_t Cairo drawing context.
+--- @param text string Text to draw.
+--- @param cx number Horizontal center of the bounding box in pixels. This is also the x-coordinate of the rotation center.
+--- @param y number Top edge of the rotated bounding box in pixels.
+--- @param angle number Rotation angle in degrees.
+--- @return number x Right edge of the rotated bounding box.
+--- @return number y Bottom edge of the rotated bounding box.
+function Draw:RotateText(cr, text, cx, y, angle)
+    text = tostring(text or "")
+
+    if text == "" then
+        return cx, y + GetFontHeight(cr)
+    end
+
+    local extents = cairo_text_extents_t:create()
+    cairo_text_extents(cr, text, extents)
+
+    angle = math.rad(angle)
+
+    -- Calculate the rotated bounding box.
+    local cos = math.abs(math.cos(angle))
+    local sin = math.abs(math.sin(angle))
+
+    local width = extents.width * cos + extents.height * sin
+    local height = extents.width * sin + extents.height * cos
+
+    -- Calculate the vertical center from the top edge.
+    local cy = y + height / 2
+
+    cairo_save(cr)
+    cairo_translate(cr, cx, cy)
+    cairo_rotate(cr, angle)
+
+    cairo_move_to(cr, -extents.x_bearing - extents.width / 2, -extents.y_bearing - extents.height / 2)
+    cairo_show_text(cr, text)
+
+    cairo_restore(cr)
+
+    return cx + width / 2, y + height
 end
 
 --- Draws up to three aligned text columns and returns the next row position.
@@ -206,16 +270,16 @@ function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_ri
     local bottom = y
     if text_left then
         if font_left then
-            Draw:Font(cr, font_left)
+            self:Font(cr, font_left)
         end
-        _, bottom = Draw:LeftText(cr, text_left, y)
+        _, bottom = self:LeftText(cr, text_left, y)
     end
 
     if text_center then
         if font_center then
-            Draw:Font(cr, font_center)
+            self:Font(cr, font_center)
         end
-        local _, b = Draw:CenterText(cr, text_center, y, -30)
+        local _, b = self:CenterText(cr, text_center, y, -30)
         if b > bottom then
             bottom = b
         end
@@ -223,9 +287,9 @@ function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_ri
 
     if text_right then
         if font_right then
-            Draw:Font(cr, font_right)
+            self:Font(cr, font_right)
         end
-        local _, b = Draw:RightText(cr, text_right, y)
+        local _, b = self:RightText(cr, text_right, y)
         if b > bottom then
             bottom = b
         end
@@ -268,7 +332,7 @@ function Draw:IsMonospaceFont(cr, font)
     if not font then
         font = self._currentFont
     else
-        prev_font = Draw:Font(cr, font)
+        prev_font = self:Font(cr, font)
     end
 
     local extents = cairo_text_extents_t:create()
@@ -283,14 +347,14 @@ function Draw:IsMonospaceFont(cr, font)
 
         if math.abs(extents.x_advance - width) > 0.000001 then
             if prev_font then
-                Draw:Font(cr, prev_font)
+                self:Font(cr, prev_font)
             end
             return false
         end
     end
 
     if prev_font then
-        Draw:Font(cr, prev_font)
+        self:Font(cr, prev_font)
     end
 
     return width > 0
@@ -306,6 +370,25 @@ function Draw:Color(cr, color)
             cairo_set_source_rgba(cr, r, g, b, a)
         end
     end
+end
+
+--- applies a font as invalid font
+--- @param cr cairo_t Cairo drawing context.
+--- @param basefont FontStyle|nil Base FontStyle object. Values can be overwritten by the following parameters. Default is self._currentFont or Config.Text.Info
+--- @param bold boolean|nil Whether to use bold font weight, default is true
+--- @param color string|nil Color of the font. Default is Config.Colors.Invalid
+--- @param sizeFactor number|nil Factor to multiply the font size by. Default is 1.5
+--- @return FontStyle|nil prev_font previous loaded font style.
+function Draw:InvalidFont(cr, basefont, bold, color, sizeFactor)
+    basefont = basefont or self._currentFont or Config.Text.Info
+    local font = {
+        FontFamily = basefont.FontFamily,
+        FontSize = basefont.FontSize * (sizeFactor or 1.5),
+        FontColor = color or Config.Colors.Invalid,
+        Bold = bold or true,
+    }
+
+    return self:Font(cr, font)
 end
 
 --- Draws a section title with decorative accent and gradient.

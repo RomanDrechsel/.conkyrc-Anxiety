@@ -1,45 +1,49 @@
 --- English localization strings and date formats.
 
 return {
-
     Locale = "en_US",
 
-    Clock = "%I:%M:%S%p",
-    Date = "%A, %B %d. %Y",
+    ClockFormat = "%I:%M:%S%p",
+    DateFormat = "%A, %B %d. %Y",
 
-    System = "System",
-    Host = "Host / User",
-    Uptime = "Uptime",
-    Processes = "Processes",
+    SystemWidget = "System",
+    SystemWidget_Host = "Host / User",
+    SystemWidget_Uptime = "Uptime",
+    SystemWidget_Processes = "Processes",
 
-    CPU = "CPU",
+    CPUWidget = "CPU",
 
-    RAM = "RAM",
-    Swap = "SWAP",
+    RAMWidget = "RAM",
+    RAMWidget_Memory = "Memory",
+    RAMWidget_Swap = "SWAP",
 
-    GraphicsCard = "Graphics card",
-    GPU = "Usage",
-    Utilization = "Load",
-    Memory = "Memory",
-    Fan = "Fan",
-    RPM = "rpm",
-    Power = "Power",
+    GPUWidget_Nvidia = "Nvidia Graphics card",
+    GPUWidget_AMD = "AMD Graphics card",
+    GPUWidget_Usage = "Usage",
+    GPUWidget_Memory = "Memory",
+    GPUWidget_Fan = "Fan",
+    GPUWidget_Power = "Power",
 
-    Disk = "Hard disk",
+    DiskWidget = "Hard disk",
 
-    Network = "Network",
-    ExternIP = "External IP",
-    Ping = "Ping",
-    NoNetwork = "No internet!",
+    NetworkWidget = "Network",
+    NetworkWidget_ExternalIP = "External IP",
+    NetworkWidget_Ping = "Ping",
+    NetworkWidget_NoNetwork = "No internet!",
 
-    Name = "Name",
-    PID = "PID",
-    MEM = "MEM",
+    ProcessesWidget = "Processes",
+    ProcessesWidget_CPU = "CPU",
+    ProcessesWidget_Name = "Name",
+    ProcessesWidget_PID = "PID",
+    ProcessesWidget_MEM = "MEM",
+    ProcessesWidget_NoData = "No data!",
 
     NA = "N/A",
 
-    GiB = "GiB",
-    MiB = "MiB",
-    KiB = "KiB",
-    Byte = "B",
+    DataSize_B = "B",
+    DataSize_KiB = "KiB",
+    DataSize_MiB = "MiB",
+    DataSize_GiB = "GiB",
+    DataSize_TiB = "TiB",
+    DataSize_PiB = "PiB",
 }

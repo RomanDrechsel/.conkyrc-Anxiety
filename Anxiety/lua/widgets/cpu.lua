@@ -66,7 +66,7 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function CPU:Display(cr, y)
-    y = Draw:Header(cr, Locale.CPU, y)
+    y = Draw:Header(cr, Locale.CPUWidget, y)
 
     Draw:Font(cr, Config.Text.Special)
     y = select(2, Draw:LeftText(cr, self.CPUName, y))

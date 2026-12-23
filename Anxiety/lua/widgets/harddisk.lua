@@ -16,7 +16,7 @@ function Disk:Display(cr, y)
 
     local config = Config.Disk or {}
 
-    y = Draw:Header(cr, Locale.Disk, y)
+    y = Draw:Header(cr, Locale.DiskWidget, y)
     Draw:Font(cr, Config.Text.Label)
 
     local barOnNewLine = false

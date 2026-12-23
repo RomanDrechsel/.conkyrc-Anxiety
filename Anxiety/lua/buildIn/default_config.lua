@@ -22,7 +22,7 @@
 
 --- @class ProcessesConfig
 --- @field Enabled? boolean -- Proccesses widget enabled?
---- @field UseConkyNative? boolean -- use the native conky values for processes
+--- @field UseConkyNative? boolean -- use the native conky values for processes, default is false
 --- @field NormalizeCPUUsage? boolean -- normalize process CPU usage to total CPU capacity, true = CPU-Usage realtive to all cpu cores, false = CPU-Usage relative to the single cpu core, only available with UseConkyNative = false, default is false
 --- @field UpdateInterval? integer -- shared CPU and process sampling interval in seconds when custom process monitoring is enabled
 --- @field MaxProcesses? integer -- how many processes to show in maximum -- default is 10
@@ -57,6 +57,7 @@
 --- @field UploadMaxBytesPerSecond? integer -- maximum upload speed in bytes per second
 --- @field SpeedPrecision? DataSizePrecisionConfig|integer -- number of decimals to display the current speed of up- and download, overrides global DataSizePrecision
 --- @field TrafficPrecision? DataSizePrecisionConfig|integer -- number of decimals to display amount of up- and downloaded traffic, overrides global DataSizePrecision
+--- @field PingPrecision? integer -- number of decimals to display ping, default is 1
 
 --- @class GPUConfig
 --- @field Enabled? boolean -- display GPU widget?
@@ -157,6 +158,7 @@ return {
         UploadMaxBytesPerSecond = 19660800,
         SpeedPrecision = nil,
         TrafficPrecision = nil,
+        PingPrecision = 3,
     },
     GPU = {
         Enabled = true,

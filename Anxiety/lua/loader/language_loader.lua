@@ -1,15 +1,15 @@
 local customization = require("loader.customization")
 
 --- Loads localized strings and validates date formats.
----@class LanguageLoader: CustomizationLoader
+--- @class LanguageLoader: CustomizationLoader
 local LanguageLoader = {
     setting = "Config.Language",
     objectName = "Locale",
     schema = require("loader.customization_schema").language,
-    dateFormats = { ["Locale.Clock"] = true, ["Locale.Date"] = true },
+    dateFormats = { ["Locale.ClockFormat"] = true, ["Locale.DateFormat"] = true },
     customDirectory = "customizable/languages",
     builtInDirectory = "lua/buildIn/languages",
-    fallback = "en"
+    fallback = "en",
 }
 
 LanguageLoader.load = customization.load

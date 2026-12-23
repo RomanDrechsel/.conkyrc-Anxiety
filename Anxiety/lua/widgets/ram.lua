@@ -44,19 +44,19 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function RAM:Display(cr, y)
-    y = Draw:Header(cr, Locale.RAM, y)
+    y = Draw:Header(cr, Locale.RAMWidget, y)
     if self.GraphLine and self.MemUsed and self.MemTotal and self.MemTotal > 0 then
         y = self.GraphLine:Draw(cr, Config.MarginX, y, self.MemUsed / self.MemTotal * 100)
     end
 
     local usage = self:Usage()
     if usage then
-        y = Draw:Row(cr, y, Locale.RAM, Config.Text.Label, usage, Config.Text.Info, self:Percentage(), nil)
+        y = Draw:Row(cr, y, Locale.RAMWidget_Memory, Config.Text.Label, usage, Config.Text.Info, self:Percentage(), nil)
     end
 
     local swap = self:UsageSwap()
     if swap then
-        y = Draw:Row(cr, y, Locale.Swap, Config.Text.Label, swap, Config.Text.Info, self:PercentageSwap(), nil)
+        y = Draw:Row(cr, y, Locale.RAMWidget_Swap, Config.Text.Label, swap, Config.Text.Info, self:PercentageSwap(), nil)
     end
 
     return y

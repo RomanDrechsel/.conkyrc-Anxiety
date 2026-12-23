@@ -12,7 +12,7 @@
 --- @field Date FontStyle Date font style.
 --- @field Header { Text: FontStyle, Line: { Color: string, Width: number } } Section header style.
 --- @field Text { Label: FontStyle, Info: FontStyle, Special: FontStyle, Large: FontStyle } General text styles.
---- @field Colors { Cyan: string, Blue: string, Violet: string, Text: string, Muted: string, GridLine: string } Shared palette.
+--- @field Colors { Cyan: string, Blue: string, Violet: string, Text: string, Muted: string, GridLine: string, Invalid: string } Shared palette.
 --- @field LineGraph LineGraphTheme Line graph defaults.
 --- @field PieGraph PieGraphTheme Pie graph defaults.
 --- @field BarGraph BarGraphTheme Bar graph defaults.
@@ -132,6 +132,7 @@ local colors = {
     Text = "#F0F6FF",
     Muted = "#8FA6BC",
     GridLine = "#3D5874",
+    Invalid = "#FF6B6B",
 }
 -- Default font families for headings and data.
 local headerFont = "DejaVu Sans"
@@ -276,7 +277,7 @@ Theme = {
         TemperatureColors = {
             NilColor = "#A8A8A8",
             DefaultColor = colors.Text,
-            InvalidColor = "#FF3957",
+            InvalidColor = colors.Invalid,
             NormalColor = colors.Text,
             WarningColor = "#FFE08A",
             HighColor = "#FFAC55",
@@ -287,7 +288,7 @@ Theme = {
         TemperatureColors = {
             NilColor = "#A8A8A8",
             DefaultColor = colors.Text,
-            InvalidColor = "#FF3957",
+            InvalidColor = colors.Invalid,
             NormalColor = colors.Text,
             WarningColor = "#FFE08A",
             HighColor = "#FFAC55",
@@ -298,7 +299,7 @@ Theme = {
         TemperatureColors = {
             NilColor = "#A8A8A8",
             DefaultColor = colors.Text,
-            InvalidColor = "#FF3957",
+            InvalidColor = colors.Invalid,
             NormalColor = colors.Text,
             WarningColor = "#FFE08A",
             HighColor = "#FFAC55",

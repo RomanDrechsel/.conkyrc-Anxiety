@@ -70,9 +70,9 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function NET:Display(cr, y)
-    y = Draw:Header(cr, Locale.Network, y)
+    y = Draw:Header(cr, Locale.NetworkWidget, y)
 
-    y = Draw:Row(cr, y, Locale.ExternIP, Config.Text.Label, nil, nil, Locale.Ping, nil)
+    y = Draw:Row(cr, y, Locale.NetworkWidget_ExternalIP, Config.Text.Label, nil, nil, Locale.NetworkWidget_Ping, nil)
     y = Draw:Row(cr, y, self.CurrentIP, Config.Text.Large, nil, nil, self:Ping(), nil)
 
     if self._json then
@@ -125,10 +125,10 @@ end
 --- @return string text
 function NET:Ping()
     if self.CurrentPing and self.CurrentPing >= 0 then
-        return string.format("%.1f ms", self.CurrentPing)
+        return string.format("%." .. (Config.Network.PingPrecision or 1) .. "f ms", self.CurrentPing)
     end
 
-    local ret = Locale.NoNetwork
+    local ret = Locale.NetworkWidget_NoNetwork
     if not self._lastInet then
         self._lastInet = tonumber(ReadFromCacheFile("inet"))
     end
@@ -160,10 +160,7 @@ end
 --- Measures network latency and caches the last successful connection time.
 --- @private
 function NET:_getPing()
-    local ping = tonumber(ReadCli(
-        "LC_ALL=C ping -c 1 -q -w 1 google.com"
-        .. " 2>/dev/null | awk -F'/' '/^rtt/ {print $5}'"
-    ))
+    local ping = tonumber(ReadCli("LC_ALL=C ping -c 1 -q -w 1 google.com 2>/dev/null | awk -F'/' '/^rtt/ {print $5}'"))
 
     if ping and ping >= 0 then
         self.CurrentPing = ping

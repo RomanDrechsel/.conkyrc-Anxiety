@@ -44,8 +44,7 @@ function GPU_Nvidia:new()
 end
 
 --- Refreshes current GPU measurements and scheduled hardware information.
---- @param cr cairo_t|nil
-function GPU_Nvidia:Update(cr)
+function GPU_Nvidia:Update()
     local staticReady = self._timerStatic:Ready()
     local refreshStatic = staticReady or not self._data.UUID
 
@@ -64,7 +63,7 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function GPU_Nvidia:Display(cr, y)
-    y = Draw:Header(cr, Locale.GraphicsCard, y)
+    y = Draw:Header(cr, Locale.GPUWidget_Nvidia, y)
     local yStart = y
     local utilization = self:_formatUtilization()
     local memory = self:_formatVRAM()
@@ -117,10 +116,10 @@ function GPU_Nvidia:Display(cr, y)
         y = math.max(y2, y3, y4)
     end
 
-    drawMeasurementRow(self._showHotspot and (Locale.GPU .. " (Hotspot)") or Locale.GPU, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
-    y = Draw:Row(cr, y, Locale.Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
-    y = Draw:Row(cr, y, Locale.Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
+    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
     return y
 end
 

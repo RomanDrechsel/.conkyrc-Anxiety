@@ -75,11 +75,6 @@ local function getDataSizePrecision(bytes, precisionConfig)
         GiB = 3,
         TiB = 4,
         PiB = 5,
-        EiB = 6,
-        ZiB = 7,
-        YiB = 8,
-        RiB = 9,
-        QiB = 10,
     }
     local precision = 2
     local bestExponent = -1
@@ -103,10 +98,7 @@ end
 --- @param decimals integer|DataSizePrecisionConfig|nil Number of decimal places to use, default is Config.DataSizePrecision
 --- @return string text
 function FormatBytes(bytes, decimals)
-    if type(bytes) == "string" then
-        bytes = tonumber(bytes)
-    end
-
+    bytes = tonumber(bytes)
     if not bytes then
         return Locale.NA
     end
@@ -120,18 +112,21 @@ function FormatBytes(bytes, decimals)
     if not decimals then
         decimals = getDataSizePrecision(bytes, precisionConfig or Config.DataSizePrecision)
     end
-    local str_size = "%." .. decimals .. "f"
+    local str_size = "%." .. decimals .. "f %s"
 
-    if bytes then
-        bytes = tonumber(Trim(bytes))
-        if bytes > 1073741824 then
-            return string.format(str_size, bytes / 1073741824) .. " " .. Locale.GiB
-        elseif bytes > 1048576 then
-            return string.format(str_size, bytes / 1048576) .. " " .. Locale.MiB
-        elseif bytes > 1024 then
-            return string.format(str_size, bytes / 1024) .. " " .. Locale.KiB
-        else
-            return string.format("%.0f", bytes) .. " " .. Locale.Byte
+    local dataSizeUnits = {
+        { Divisor = 1024 ^ 5, Label = Locale.DataSize_PiB },
+        { Divisor = 1024 ^ 4, Label = Locale.DataSize_TiB },
+        { Divisor = 1024 ^ 3, Label = Locale.DataSize_GiB },
+        { Divisor = 1024 ^ 2, Label = Locale.DataSize_MiB },
+        { Divisor = 1024 ^ 1, Label = Locale.DataSize_KiB },
+        { Divisor = 1, Label = Locale.DataSize_B },
+    }
+
+    for _, unit in ipairs(dataSizeUnits) do
+        if bytes >= unit.Divisor or unit.Divisor == 1 then
+            local format = unit.Divisor == 1 and "%.0f %s" or str_size
+            return string.format(format, bytes / unit.Divisor, unit.Label)
         end
     end
     return Locale.NA

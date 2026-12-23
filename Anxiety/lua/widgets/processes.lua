@@ -48,11 +48,13 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function Processes:Display(cr, y)
-    y = Draw:Header(cr, Locale.Processes, y)
+    y = Draw:Header(cr, Locale.ProcessesWidget, y)
 
-    if not Config.Processes.UseConkyNative and #self._processes == 0 then
+    if Config.Processes and Config.Processes.UseConkyNative ~= true and #self._processes == 0 then
         -- no data...
-        return y
+        y = y + (Config.Padding * 5)
+        Draw:InvalidFont(cr, self._dataFont)
+        return select(2, Draw:RotateText(cr, Locale.ProcessesWidget_NoData, conky_window.width / 2, y, -25))
     end
 
     if not self._columns then
@@ -60,10 +62,10 @@ function Processes:Display(cr, y)
     end
 
     Draw:Font(cr, Config.Text.Label)
-    Draw:LeftText(cr, Locale.Name, y)
-    Draw:RightText(cr, Locale.PID, y, Config.MarginX + self._columns.PID.X2)
-    Draw:RightText(cr, Locale.CPU, y, Config.MarginX + self._columns.CPU.X2)
-    y = select(2, Draw:RightText(cr, Locale.MEM, y, Config.MarginX + self._columns.Mem.X2))
+    Draw:LeftText(cr, Locale.ProcessesWidget_Name, y)
+    Draw:RightText(cr, Locale.ProcessesWidget_PID, y, Config.MarginX + self._columns.PID.X2)
+    Draw:RightText(cr, Locale.ProcessesWidget_CPU, y, Config.MarginX + self._columns.CPU.X2)
+    y = select(2, Draw:RightText(cr, Locale.ProcessesWidget_MEM, y, Config.MarginX + self._columns.Mem.X2))
 
     Draw:Font(cr, self._dataFont)
 
