@@ -28,11 +28,12 @@ CPU.__index = CPU
 --- Initializes the CPU name, utilization and temperature widget.
 --- @return CPU instance
 function CPU:new()
-    local cpu = setmetatable({}, self)
-    cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or ""
-    cpu.CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or 1
-    cpu._initializationTime_Utilization = os.time()
-    cpu._initializationTimeout_Utilization = 5
+    local cpu = setmetatable({
+        CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or "",
+        CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or 1,
+        _initializationTime_Utilization = os.time(),
+        _initializationTimeout_Utilization = 5,
+    }, self)
 
     if Config.PieGraph and Config.PieGraph.Graph and Config.PieGraph.Graph.StartColor then
         local configMainGraph = TableCopy(Config.PieGraph)

@@ -4,7 +4,16 @@ local Storage = require("helpers.storage")
 --- @class Disk
 --- @field Graphs table<string, BarGraph> Partition usage graphs.
 --- @field Storage Storage Cached physical device data.
-local Disk = { Graphs = {}, Storage = Storage:new() }
+Disk = {}
+Disk.__index = Disk
+
+function Disk:new()
+    local disk = setmetatable({
+        Graphs = {},
+        Storage = Storage:new(),
+    }, Disk)
+    return disk
+end
 
 --- Draws configured filesystems and their physical drive details.
 --- @param cr cairo_t
@@ -121,5 +130,7 @@ function Disk:_drawDevice(cr, y, device, config)
 
     return y
 end
+
+Disk = Disk:new()
 
 return Disk

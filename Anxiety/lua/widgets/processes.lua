@@ -41,9 +41,9 @@ function Processes:new()
         _columns = nil,
         _dataFont = Config.Text.Info,
         _numProcesses = nil,
+        _initializationTime = os.time(),
+        _initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3),
     }, self)
-    p._initializationTime = os.time()
-    p._initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3)
     return p
 end
 

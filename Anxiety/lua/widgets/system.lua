@@ -6,39 +6,46 @@
 --- @field User string|nil Current user.
 --- @field Processes string|nil Reserved process information.
 --- @field Uptime string|nil Reserved uptime information.
-System = { System = nil, Host = nil, Kernel = nil, User = nil, Processes = nil, Uptime = nil }
+System = {}
+System.__index = System
 
 --- Initializes the host and system information widget.
 --- @return System instance
 function System:new()
+    local system = setmetatable({
+        System = nil,
+        Host = nil,
+        Kernel = nil,
+        User = ReadCli("whoami"),
+        Processes = nil,
+        Uptime = nil,
+    }, System)
     local sys = ReadCli("hostnamectl | grep \"Operating System:\"")
     if sys then
-        self.System = sys:match("Operating System:%s+(.-)%s+%(")
+        system.System = sys:match("Operating System:%s+(.-)%s+%(")
     end
 
     if IsEmpty(self.System) then
-        self.System = ReadCli("cat /etc/os-release | grep PRETTY_NAME | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
+        system.System = ReadCli("cat /etc/os-release | grep PRETTY_NAME | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
     end
 
     local version = ReadCli("cat /etc/lsb-release | grep DISTRIB_RELEASE | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
     if version then
-        self.System = self.System .. " " .. version
+        system.System = system.System .. " " .. version
     end
 
     local uname = ReadCli("uname -a")
     if uname then
         local _, host, kernel = uname:match("(%S+)%s+(%S+)%s+(%S+)")
         if host then
-            self.Host = Trim(host)
+            system.Host = Trim(host)
         end
         if kernel then
-            self.Kernel = Trim(kernel)
+            system.Kernel = Trim(kernel)
         end
     end
 
-    self.User = ReadCli("whoami")
-
-    return self
+    return system
 end
 
 --- Draws the host and system information widget and returns the next vertical position.
@@ -119,6 +126,6 @@ function System:_processes()
     return Locale.NA
 end
 
-System:new()
+System = System:new()
 
 return System

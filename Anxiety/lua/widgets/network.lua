@@ -22,7 +22,7 @@
 --- @field private _timerPing Timer Latency refresh timer.
 --- @field private _json NetworkTraffic|nil Latest traffic statistics.
 --- @field private _lastTraffic NetworkCounterSample|nil Previous counter sample.
-NET = { CurrentIP = Locale.NA, CurrentPing = -1, _lastInet = nil, _json = nil, Graph = nil }
+NET = {}
 NET.__index = NET
 
 --- Initializes the network traffic and connectivity widget.
@@ -34,14 +34,12 @@ function NET:new()
         _lastInet = nil,
         _json = nil,
         Graph = nil,
+        _timerIP = Timer:new(60),
+        _timerPing = Timer:new(5),
     }, self)
-
-    net._timerIP = Timer:new(60)
-    net._timerPing = Timer:new(5)
     net:_getIP()
     net:_getPing()
 
-    net._json = nil
     local styles = Config.NetworkLineGraph or {}
     if Config.LineGraph and Config.LineGraph.Graph and Config.Network.Interface then
         local lines = {}

@@ -1,6 +1,12 @@
 --- Displays the localized clock and date.
 --- @class Clock
 Clock = {}
+Clock.__index = Clock
+
+function Clock:new()
+    local c = setmetatable({}, self)
+    return c
+end
 
 --- Draws the clock and date widget and returns the next vertical position.
 --- @param cr cairo_t Cairo drawing context.
@@ -21,5 +27,7 @@ function Clock:Display(cr, y)
 
     return y
 end
+
+Clock:new()
 
 return Clock
