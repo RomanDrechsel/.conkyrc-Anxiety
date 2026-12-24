@@ -1,18 +1,19 @@
-local Storage = require("helpers.storage")
-
 --- Tracks configured filesystem usage and renders storage bars.
 --- @class Disk
 --- @field Graphs table<string, BarGraph> Partition usage graphs.
 --- @field Storage Storage Cached physical device data.
-Disk = {}
+local Disk = {}
 Disk.__index = Disk
 
-function Disk:new()
-    local disk = setmetatable({
+--- Initializes the Disk name, utilization and temperature widget.
+--- @param sercices table Disk statistics service.
+--- @return Disk instance
+function Disk:new(sercices)
+    local o = setmetatable({
         Graphs = {},
-        Storage = Storage:new(),
-    }, Disk)
-    return disk
+        Storage = sercices.Storage,
+    }, self)
+    return o
 end
 
 --- Draws configured filesystems and their physical drive details.
@@ -26,15 +27,15 @@ function Disk:Display(cr, y)
     local config = Config.Disk or {}
 
     y = Draw:Header(cr, Locale.DiskWidget, y)
-    Draw:Font(cr, Config.Text.Label)
+    Draw:Font(cr, Theme.Text.Label)
 
     local barOnNewLine = false
-    local barX = TextWidth(cr, partitions) + Config.MarginX + 15
-    if barX > (conky_window.width - (2 * Config.MarginX)) * 0.6 then
+    local barX = TextWidth(cr, partitions) + Theme.MarginX + 15
+    if barX > (conky_window.width - (2 * Theme.MarginX)) * 0.6 then
         -- the names of the partitions are too long, so the bar would not have at least 40% of the width
         -- so we draw the bar on the next line
         barOnNewLine = true
-        barX = Config.MarginX
+        barX = Theme.MarginX
     end
 
     for _, part in ipairs(partitions) do
@@ -45,24 +46,24 @@ function Disk:Display(cr, y)
                 local yt = select(2, Draw:LeftText(cr, part, y))
                 local yb = yt;
 
-                local graph = Config.BarGraph and Config.BarGraph.Graph
+                local graph = Theme.BarGraph and Theme.BarGraph.Graph
                 if graph and graph.StartColor then
                     local barY = y
                     -- draw the bar on the next line
                     if barOnNewLine then
-                        barY = yt + Config.Padding
+                        barY = yt + Theme.Padding
                     end
-                    self.Graphs[part] = self.Graphs[part] or BarGraph:new(Config.BarGraph)
+                    self.Graphs[part] = self.Graphs[part] or BarGraph:new(Theme.BarGraph)
                     yb = self.Graphs[part]:Draw(cr, barX, barY + 6, data.percent)
                 end
 
-                y = math.max(yt, yb) + Config.Padding
+                y = math.max(yt, yb) + Theme.Padding
 
                 local temperature = config.ShowTemperature == true and self.Storage:TemperatureForMount(part) or nil
-                local y1 = Draw:Row(cr, y, usage, Config.Text.Info, nil, nil, data.percentStr, nil)
+                local y1 = Draw:Row(cr, y, usage, Theme.Text.Info, nil, nil, data.percentStr, nil)
                 if temperature then
-                    temperature.Font = Config.Text.Info
-                    temperature.Colors = Config.Disk and Config.Disk.TemperatureColors
+                    temperature.Font = Theme.Text.Info
+                    temperature.Colors = Theme.Disk and Theme.Disk.TemperatureColors
 
                     local right_x = conky_window.width - TextWidth(cr, FormatPercentage(100, Config.Disk.PartitionUsagePercentPrecisions or 2) or Locale.NA) - 20
                     local y2 = select(2, temperature:RightDraw(cr, y, right_x))
@@ -75,7 +76,7 @@ function Disk:Display(cr, y)
                     y = self:_drawDevice(cr, y, device, config)
                 end
 
-                y = y + Config.Padding
+                y = y + Theme.Padding
             end
         end
     end
@@ -83,11 +84,11 @@ function Disk:Display(cr, y)
 end
 
 --- Refreshes capacity and device data independently of the drawing cycle.
-function Disk:Update()
+--[[function Disk:Update()
     --- @type string[]
     local partitions = Config.Disk.Partitions or {}
     if #partitions > 0 then self.Storage:Update(partitions, Config.Disk) end
-end
+end]]
 
 --- Formats used and total storage capacity, including an empty filesystem.
 --- @private
@@ -115,22 +116,20 @@ function Disk:_drawDevice(cr, y, device, config)
 
     if not showModel and not showType then return y end
 
-    Draw:Font(cr, Config.Text.Info)
+    Draw:Font(cr, Theme.Text.Info)
 
     if showType then
         y = select(2, Draw:LeftText(cr, device.Name .. " · " .. device.Kind, y))
     end
 
     if showModel then
-        y = y + Config.Padding
+        y = y + Theme.Padding
         y = select(2, Draw:LeftText(cr, device.Model, y))
     end
 
-    y = y + Config.Padding
+    y = y + Theme.Padding
 
     return y
 end
-
-Disk = Disk:new()
 
 return Disk

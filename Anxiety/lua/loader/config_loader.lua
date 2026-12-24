@@ -28,7 +28,7 @@ end
 
 --- Loads defaults and merges valid user configuration overrides.
 ---@param filename string|nil Optional custom configuration filename.
----@return table config
+---@return DefaultConfig config
 function ConfigLoader:load(filename)
     filename = filename or self.CustomFile
 
@@ -57,7 +57,7 @@ function ConfigLoader:load(filename)
             error("[ConfigLoader] Invalid custom configuration: " .. tostring(customError), 0)
         end
         Log("[ConfigLoader] Using default configuration: " .. tostring(customError))
-        return self:_copy(defaults)
+        return self:_copy(defaults) --[[@as DefaultConfig]]
     end
 
     local merged = Customization.merge(defaults, custom, schema)
@@ -68,7 +68,7 @@ function ConfigLoader:load(filename)
         error("[ConfigLoader] Invalid configuration: " .. tostring(err), 0)
     end
     self:_log("Loaded configuration: " .. customPath)
-    return merged
+    return merged --[[@as DefaultConfig]]
 end
 
 --- Writes a loader message when debugging is enabled.

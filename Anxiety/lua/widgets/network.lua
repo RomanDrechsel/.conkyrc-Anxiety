@@ -37,11 +37,13 @@ function NET:new()
         _timerIP = Timer:new(60),
         _timerPing = Timer:new(5),
     }, self)
+
     net:_getIP()
     net:_getPing()
 
-    local styles = Config.NetworkLineGraph or {}
-    if Config.LineGraph and Config.LineGraph.Graph and Config.Network.Interface then
+    net._json = nil
+    local styles = Theme.NetworkLineGraph or {}
+    if Theme.LineGraph and Theme.LineGraph.Graph and Config.Network.Interface then
         local lines = {}
         for key, style in pairs({ down = styles.Download, up = styles.Upload }) do
             local scale
@@ -70,8 +72,8 @@ end
 function NET:Display(cr, y)
     y = Draw:Header(cr, Locale.NetworkWidget, y)
 
-    y = Draw:Row(cr, y, Locale.NetworkWidget_ExternalIP, Config.Text.Label, nil, nil, Locale.NetworkWidget_Ping, nil)
-    y = Draw:Row(cr, y, self.CurrentIP, Config.Text.Large, nil, nil, self:Ping(), nil)
+    y = Draw:Row(cr, y, Locale.NetworkWidget_ExternalIP, Theme.Text.Label, nil, nil, Locale.NetworkWidget_Ping, nil)
+    y = Draw:Row(cr, y, self.CurrentIP, Theme.Text.Large, nil, nil, self:Ping(), nil)
 
     if self._json then
         local down = self._json["speed_down"]
@@ -80,7 +82,7 @@ function NET:Display(cr, y)
         local totalDown = self._json["total_down"]
         local totalUp = self._json["total_up"]
 
-        local styles = Config.NetworkLineGraph or {}
+        local styles = Theme.NetworkLineGraph or {}
         local downFont = styles.Download and styles.Download.Text
         local upFont = styles.Upload and styles.Upload.Text
 
@@ -99,7 +101,7 @@ function NET:Display(cr, y)
             for key in pairs(data) do
                 if not self.Graph.Lines[key] then data[key] = nil end
             end
-            y = self.Graph:Draw(cr, Config.MarginX, y + 5, data)
+            y = self.Graph:Draw(cr, Theme.MarginX, y + 5, data)
         end
     end
 
@@ -271,7 +273,5 @@ function NET:_getTraffic()
         total_up = transmitted,
     }
 end
-
-NET = NET:new()
 
 return NET

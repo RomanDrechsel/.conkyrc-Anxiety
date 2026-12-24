@@ -61,7 +61,7 @@ function Temperature:new(value, font, max, min, colors, decimals, warning, criti
         Min = tonumber(min) or 0,
         Warning = warning,
         Critical = critical,
-        Font = font or Draw:CurrentFont() or Config.Text.Info,
+        Font = font or Draw:CurrentFont() or Theme.Text.Info,
         Colors = colors,
         Decimals = decimals,
         _formatedTemperature = nil,
@@ -130,7 +130,7 @@ local stateColors = { normal = "NormalColor", warning = "WarningColor", high = "
 function Temperature:_getColor()
     local profile = self.Colors
     if not profile then
-        return Config.Text.Info.FontColor
+        return Theme.Text.Info.FontColor
     end
 
     local state = self:GetState()
@@ -152,7 +152,7 @@ end
 --- @param font FontStyle? optional font to overwrite the temperature.Font
 --- @return FontStyle
 function Temperature:_getFont(font)
-    local baseFont = font or self.Font or Draw:CurrentFont() or Config.Text.Info
+    local baseFont = font or self.Font or Draw:CurrentFont() or Theme.Text.Info
     local color = self:_getColor()
     if not color then
         return baseFont
@@ -210,7 +210,7 @@ end
 --- @param y number upper edge coordinate in pixels.
 --- @return number x, number y
 function Temperature:LeftDraw(cr, y)
-    return self:_draw(cr, Config.MarginX, y)
+    return self:_draw(cr, Theme.MarginX, y)
 end
 
 --- draw the temperature at the center of current row
@@ -235,7 +235,7 @@ function Temperature:RightDraw(cr, y, right_x)
     local extents = self:_extents(cr)
 
     if not right_x then
-        right_x = conky_window.width - Config.MarginX
+        right_x = conky_window.width - Theme.MarginX
     end
 
     local x = right_x - extents.width

@@ -45,19 +45,17 @@ function Storage:new()
 end
 
 --- Updates filesystem usage, device information and temperatures.
---- @param partitions string[] Configured mount points.
---- @param config DiskConfig Storage configuration.
-function Storage:Update(partitions, config)
-    if #partitions == 0 then
+function Storage:Update()
+    if #Config.Disk.Partitions == 0 then
         return
     end
 
     if self.UsageTimer:Ready() then
-        self:_updateUsage(partitions)
+        self:_updateUsage(Config.Disk.Partitions)
     end
 
-    local showTemperature = config.ShowTemperature == true
-    local showDetails = showTemperature or config.ShowModel == true or config.ShowType == true
+    local showTemperature = Config.Disk.ShowTemperature == true
+    local showDetails = showTemperature or Config.Disk.ShowModel == true or Config.Disk.ShowType == true
 
     if not showDetails then
         return
@@ -68,7 +66,7 @@ function Storage:Update(partitions, config)
     if self.DiscoveryTimer:Ready() then
         local previousDevices = self.Devices
 
-        if self:_discover(partitions) and showTemperature then
+        if self:_discover(Config.Disk.Partitions) and showTemperature then
             newSensors = self:_discoverSensors(previousDevices)
         end
     end

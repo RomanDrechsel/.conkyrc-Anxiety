@@ -1,27 +1,20 @@
 --- Displays physical memory and swap usage.
 --- @class RAM
---- @field private _memTotal number|nil Total RAM bytes.
---- @field private _memUsed number|nil Used RAM bytes.
---- @field private _swapTotal number|nil Total swap bytes.
---- @field private _swapUsed number|nil Used swap bytes.
---- @field private _gGraphLine LineGraph|nil RAM utilization history.
-RAM = {}
-RAM.__index = RAM
+--- @field MemTotal number|nil Total RAM bytes.
+--- @field MemUsed number|nil Used RAM bytes.
+--- @field SwapTotal number|nil Total swap bytes.
+--- @field SwapUsed number|nil Used swap bytes.
+--- @field GraphLine LineGraph|nil RAM utilization history.
+RAM = { MemTotal = -1, MemUsed = -1, SwapTotal = -1, SwapUsed = -1 }
 
 --- Initializes the memory and swap usage widget.
 --- @return RAM instance
 function RAM:new()
-    local ram = setmetatable({
-        _memTotal = -1,
-        _memUsed = -1,
-        _swapTotal = -1,
-        _swapUsed = -1,
-    }, self)
-
-    if Config.LineGraph and Config.LineGraph.Graph and Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
-        ram._gGraphLine = LineGraph:new(Config.LineGraph, nil, 70)
+    if Theme.LineGraph and Theme.LineGraph.Graph and Theme.LineGraph.Graph.LineColor
+        and Theme.LineGraph.Graph.LineWidth and Theme.LineGraph.Graph.LineWidth > 0 then
+        self.GraphLine = LineGraph:new(Theme.LineGraph, nil, 70)
     end
-    return ram
+    return self
 end
 
 --- Refreshes RAM and swap byte counts using free.
@@ -32,16 +25,16 @@ function RAM:Update()
         local swap_total, swap_used, _ = pipe:match("Swap:%s+(%d+)%s+(%d+)%s+(%d+)")
 
         if mem_total then
-            self._memTotal = tonumber(mem_total)
+            self.MemTotal = tonumber(mem_total)
         end
         if mem_used then
-            self._memUsed = tonumber(mem_used)
+            self.MemUsed = tonumber(mem_used)
         end
         if swap_total then
-            self._swapTotal = tonumber(swap_total)
+            self.SwapTotal = tonumber(swap_total)
         end
         if swap_used then
-            self._swapUsed = tonumber(swap_used)
+            self.SwapUsed = tonumber(swap_used)
         end
     end
 end
@@ -52,16 +45,16 @@ end
 --- @return number y
 function RAM:Display(cr, y)
     y = Draw:Header(cr, Locale.RAMWidget, y)
-    if self._gGraphLine and self._memUsed and self._memTotal and self._memTotal > 0 then
-        y = self._gGraphLine:Draw(cr, Config.MarginX, y, self._memUsed / self._memTotal * 100)
+    if self.GraphLine and self.MemUsed and self.MemTotal and self.MemTotal > 0 then
+        y = self.GraphLine:Draw(cr, Theme.MarginX, y, self.MemUsed / self.MemTotal * 100)
     end
 
     local usage = self:Usage()
     if usage then
-        Draw:Font(cr, Config.Text.Label)
+        Draw:Font(cr, Theme.Text.Label)
         local y1 = select(2, Draw:LeftText(cr, Locale.RAMWidget_Memory, y))
 
-        Draw:Font(cr, Config.Text.Info)
+        Draw:Font(cr, Theme.Text.Info)
         local y2 = select(2, Draw:CenterText(cr, usage, y))
         local y3 = select(2, Draw:RightText(cr, self:Percentage(), y))
 
@@ -70,10 +63,10 @@ function RAM:Display(cr, y)
 
     local swap = self:UsageSwap()
     if swap then
-        Draw:Font(cr, Config.Text.Label)
+        Draw:Font(cr, Theme.Text.Label)
         local y1 = select(2, Draw:LeftText(cr, Locale.RAMWidget_Swap, y))
 
-        Draw:Font(cr, Config.Text.Info)
+        Draw:Font(cr, Theme.Text.Info)
         local y2 = select(2, Draw:CenterText(cr, swap, y))
         local y3 = select(2, Draw:RightText(cr, self:PercentageSwap(), y))
         y = math.max(y1, y2, y3)
@@ -87,11 +80,11 @@ end
 function RAM:Usage()
     local used = nil
     local size = nil
-    if self._memUsed and self._memUsed > 0 then
-        used = FormatBytes(self._memUsed, Config.RAM.MemoryUsagePrecisions)
+    if self.MemUsed and self.MemUsed > 0 then
+        used = FormatBytes(self.MemUsed, Config.RAM.MemoryUsagePrecisions)
     end
-    if used and self._memTotal and self._memTotal > 0 then
-        size = FormatBytes(self._memTotal, Config.RAM.MemoryUsagePrecisions)
+    if used and self.MemTotal and self.MemTotal > 0 then
+        size = FormatBytes(self.MemTotal, Config.RAM.MemoryUsagePrecisions)
     end
 
     if used and size then
@@ -107,8 +100,8 @@ end
 --- Formats the RAM usage percentage or an empty string.
 --- @return string text
 function RAM:Percentage()
-    if self._memTotal and self._memTotal > 0 and self._memUsed and self._memUsed >= 0 then
-        return FormatPercentage(self._memUsed / self._memTotal * 100, Config.RAM.MemoryPercentagePrecision or 1)
+    if self.MemTotal and self.MemTotal > 0 and self.MemUsed and self.MemUsed >= 0 then
+        return FormatPercentage(self.MemUsed / self.MemTotal * 100, Config.RAM.MemoryPercentagePrecision or 1)
     end
     return ""
 end
@@ -118,11 +111,11 @@ end
 function RAM:UsageSwap()
     local used = nil
     local size = nil
-    if self._swapTotal and self._swapTotal > 0 then
-        size = FormatBytes(self._swapTotal, Config.RAM.MemoryUsagePrecisions)
+    if self.SwapTotal and self.SwapTotal > 0 then
+        size = FormatBytes(self.SwapTotal, Config.RAM.MemoryUsagePrecisions)
     end
-    if size and self._swapUsed and self._swapUsed > 0 then
-        used = FormatBytes(self._swapUsed, Config.RAM.MemoryUsagePrecisions)
+    if size and self.SwapUsed and self.SwapUsed > 0 then
+        used = FormatBytes(self.SwapUsed, Config.RAM.MemoryUsagePrecisions)
     end
 
     if used and size then
@@ -138,12 +131,12 @@ end
 --- Formats the swap usage percentage or an empty string.
 --- @return string text
 function RAM:PercentageSwap()
-    if self._swapTotal and self._swapTotal > 0 and self._swapUsed and self._swapUsed >= 0 then
-        return FormatNumber(self._swapUsed / self._swapTotal * 100, Config.RAM.MemoryPercentagePrecision or 1) .. "%"
+    if self.SwapTotal and self.SwapTotal > 0 and self.SwapUsed and self.SwapUsed >= 0 then
+        return FormatNumber(self.SwapUsed / self.SwapTotal * 100, Config.RAM.MemoryPercentagePrecision or 1) .. "%"
     end
     return ""
 end
 
-RAM = RAM:new()
+RAM:new()
 
 return RAM

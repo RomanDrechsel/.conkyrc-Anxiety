@@ -1,15 +1,15 @@
---- @class WidgetServiceDefinition
---- @field Module string Lua module name.
---- @field When (fun(config: table): any)|nil Optional service predicate.
-
 --- @class WidgetDefinition
 --- @field Name string Configuration section name.
 --- @field Module string Default Lua module name.
 --- @field Modules table<string, string>|nil Alternative modules by driver.
---- @field Update boolean Whether to call the update method, if present.
---- @field Display boolean Whether to call the display method, if present.
+--- @field Update boolean Whether to call the update method.
+--- @field Display boolean Whether to call the display method.
 --- @field Dependencies string[]|nil Shared helper modules.
---- @field Services WidgetServiceDefinition[]|nil Shared update services.
+--- @field Services table<string, string>|nil Named service dependencies.
+
+--- @class WidgetRegistry
+--- @field Dependencies string[] Global helper modules loaded even without active widgets.
+--- @field Widgets WidgetDefinition[] Ordered widget definitions.
 
 --- @class ActiveWidget
 --- @field Name string Widget name.
@@ -21,6 +21,7 @@
 --- @class WidgetLoader
 --- @field Widgets ActiveWidget[] Active widgets in display order.
 --- @field Services table[] Active update services.
+--- @field private _loadedServices table<string, table> Cached service instances.
 local WidgetLoader = {}
 WidgetLoader.__index = WidgetLoader
 
@@ -29,33 +30,39 @@ function WidgetLoader:new()
 end
 
 --- Missing Enabled inherits the enabled default; false disables the widget.
---- @param definitions WidgetDefinition[] Ordered widget registry.
---- @param config table Effective configuration.
-function WidgetLoader:Load(definitions, config)
+--- @param registry WidgetRegistry Widget registry.
+--- @param config DefaultConfig Application configuration.
+function WidgetLoader:Load(registry, config)
     self.Widgets = {}
     self.Services = {}
-    local loadedServices = {}
-    for _, definition in ipairs(definitions) do
+    self._loadedServices = {}
+    for _, module in ipairs(registry.Dependencies) do
+        require(module)
+    end
+
+    for _, definition in ipairs(registry.Widgets) do
         local settings = config[definition.Name]
         if not settings or settings.Enabled ~= false then
-            for _, service in ipairs(definition.Services or {}) do
-                if not loadedServices[service.Module] and (not service.When or service.When(config)) then
-                    local instance = require(service.Module)
-                    loadedServices[service.Module] = true
-                    if type(instance.Update) == "function" then
-                        self.Services[#self.Services+1] = instance
-                    end
-                end
+            for _, dependency in ipairs(definition.Dependencies or {}) do
+                require(dependency)
             end
-            for _, module in ipairs(definition.Dependencies or {}) do
-                require(module)
+
+            local services = {}
+
+            for name, serviceModule in pairs(definition.Services or {}) do
+                services[name] = self:_loadService(serviceModule)
             end
             local module = definition.Module
             if definition.Modules then
                 module = assert(definition.Modules[settings and settings.Driver or "nvidia"], "Unsupported GPU driver")
             end
-            local instance = require(module)
-            assert(type(instance) == "table", module .. " must return a widget table")
+            local widget = require(module)
+            assert(type(widget) == "table", module .. " must return a widget table")
+            local instance = widget
+            if type(widget.new) == "function" then
+                instance = widget:new(services)
+            end
+
             self.Widgets[#self.Widgets+1] = {
                 Name = definition.Name,
                 Instance = instance,
@@ -84,12 +91,44 @@ end
 --- @return number y
 function WidgetLoader:Display(cr, y, height)
     for _, widget in ipairs(self.Widgets) do
-        if y >= height then break end
+        if y >= height then
+            break
+        end
         if widget.Display then
             y = widget.Display(widget.Instance, cr, y) or y
         end
     end
     return y
+end
+
+--- Loads and initializes a shared service.
+--- @private
+--- @param module string
+--- @return table
+function WidgetLoader:_loadService(module)
+    if self._loadedServices[module] then
+        return self._loadedServices[module]
+    end
+
+    local service = require(module)
+
+    assert(type(service) == "table", module .. " must return a service table")
+
+    if type(service.new) == "function" then
+        service = service:new()
+    end
+
+    if type(service.Configure) == "function" then
+        service:Configure()
+    end
+
+    self._loadedServices[module] = service
+
+    if type(service.Update) == "function" then
+        self.Services[#self.Services+1] = service
+    end
+
+    return service
 end
 
 return WidgetLoader

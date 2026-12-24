@@ -7,8 +7,6 @@
 
 --- @alias CPUStatus "ready"|"loading"|"error"
 
-local CPUStats = require("helpers.cpu_stats")
-
 --- Displays processor utilization and temperature.
 --- @class CPU
 --- @field CPUName string Processor name.
@@ -17,6 +15,7 @@ local CPUStats = require("helpers.cpu_stats")
 --- @field GraphMain PieGraph|nil Aggregate CPU ring.
 --- @field GraphLine LineGraph|nil CPU utilization history.
 --- @field GraphsSmall PieGraph[]|nil Per-core rings.
+--- @field private _cpuStats CPUStats Cached CPU statistics service.
 --- @field private _configSmallGraph table|nil Per-core graph configuration.
 --- @field private _temperatureSensors? { Input: string, Prefix: string|nil, Priority: integer }[] Cached CPU sensor paths.
 --- @field private _temperatureDiscoveryTime? integer Last sensor discovery time.
@@ -26,19 +25,21 @@ CPU = {}
 CPU.__index = CPU
 
 --- Initializes the CPU name, utilization and temperature widget.
+--- @param sercices table CPU statistics service.
 --- @return CPU instance
-function CPU:new()
+function CPU:new(sercices)
     local cpu = setmetatable({
-        CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or "",
-        CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or 1,
+        _cpuStats = sercices.CPUStats,
         _initializationTime_Utilization = os.time(),
         _initializationTimeout_Utilization = 5,
     }, self)
+    cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or ""
+    cpu.CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or 1
 
-    if Config.PieGraph and Config.PieGraph.Graph and Config.PieGraph.Graph.StartColor then
-        local configMainGraph = TableCopy(Config.PieGraph)
+    if Theme.PieGraph and Theme.PieGraph.Graph and Theme.PieGraph.Graph.StartColor then
+        local configMainGraph = TableCopy(Theme.PieGraph)
         cpu.GraphMain = PieGraph:new(configMainGraph, 90, 170)
-        cpu._configSmallGraph = TableCopy(Config.PieGraph)
+        cpu._configSmallGraph = TableCopy(Theme.PieGraph)
         cpu._configSmallGraph.Graph.BarWidthPercent = 75
         if cpu._configSmallGraph.Graph.Label then
             cpu._configSmallGraph.Graph.Label.FontSize = 12
@@ -49,8 +50,8 @@ function CPU:new()
         cpu._configSmallGraph = nil
     end
 
-    if Config.LineGraph and Config.LineGraph.Graph and Config.LineGraph.Graph.LineColor and Config.LineGraph.Graph.LineWidth and Config.LineGraph.Graph.LineWidth > 0 then
-        cpu.GraphLine = LineGraph:new(Config.LineGraph, nil, 70)
+    if Theme.LineGraph and Theme.LineGraph.Graph and Theme.LineGraph.Graph.LineColor and Theme.LineGraph.Graph.LineWidth and Theme.LineGraph.Graph.LineWidth > 0 then
+        cpu.GraphLine = LineGraph:new(Theme.LineGraph, nil, 70)
     end
     return cpu
 end
@@ -58,14 +59,14 @@ end
 --- Updates CPU utilization before drawing the widget.
 function CPU:Update()
     if Config.CPU.UseConkyNative ~= true then
-        self.CPUCount = CPUStats.CPUCount
+        self.CPUCount = self._cpuStats.CPUCount  -- WIP: remove self.CPUCount
     end
 
-    if self.GraphMain and Config.PieGraph.Graph.Label then
+    if self.GraphMain and Theme.PieGraph.Graph.Label then
         local temp = self:_getTemperature()
         local maximum = temp.Max or (temp.Critical and temp.Critical - 5) or 90
         local critical = temp.Critical or math.max(maximum, 95)
-        self._temperature = Temperature:new(temp.Current, Config.PieGraph.Graph.Label, maximum, nil, Config.CPU and Config.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
+        self._temperature = Temperature:new(temp.Current, Theme.PieGraph.Graph.Label, maximum, nil, Theme.CPU and Theme.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
     else
         self._temperature = nil
     end
@@ -78,9 +79,9 @@ end
 function CPU:Display(cr, y)
     y = Draw:Header(cr, Locale.CPUWidget, y)
 
-    Draw:Font(cr, Config.Text.Special)
+    Draw:Font(cr, Theme.Text.Special)
     y = select(2, Draw:LeftText(cr, self.CPUName, y))
-    y = y + (Config.Padding * 2)
+    y = y + (Theme.Padding * 2)
 
     -- total CPU utilization
     local util = self.GraphMain and self.GraphLine and self:_utilizationValue(0) or 0
@@ -91,26 +92,26 @@ function CPU:Display(cr, y)
         local smallGraphHeight = 40
         local spacingX = 7
         local spacingY = 7
-        local rx = Config.MarginX + self.GraphMain.Width + 10
-        local availableWidth = conky_window.width - rx - Config.MarginX
+        local rx = Theme.MarginX + self.GraphMain.Width + 10
+        local availableWidth = conky_window.width - rx - Theme.MarginX
         local graphsPerRow = math.max(1, math.floor((availableWidth + spacingX) / (smallGraphWidth + spacingX)))
         local showCores = self._configSmallGraph and self.CPUCount > 1
         local cpuRows = showCores and math.ceil(self.CPUCount / graphsPerRow) or 0
         local coresHeight = math.max(0, cpuRows * (smallGraphHeight + spacingY) - spacingY)
         local height = math.max(self.GraphMain.Height, coresHeight) + spacingY
 
-        Draw:FillRect(cr, Config.MarginX, y, conky_window.width - (2 * Config.MarginX), height, "#00000060")
+        Draw:FillRect(cr, Theme.MarginX, y, conky_window.width - (2 * Theme.MarginX), height, "#00000060")
 
         --- @type (string|Temperature)[]
         local labels = { FormatPercentage(util, Config.CPU.TotalUsageDecimals or 1) }
         if self._temperature then
             labels[#labels+1] = self._temperature
         end
-        self.GraphMain:Draw(cr, Config.MarginX, y, util, labels)
+        self.GraphMain:Draw(cr, Theme.MarginX, y, util, labels)
         self.GraphsSmall = self.GraphsSmall or {}
         if showCores then
             for i = 1, self.CPUCount do
-                local index = Config.CPU.UseConkyNative == true and i or CPUStats.CoreIndices[i]
+                local index = Config.CPU.UseConkyNative == true and i or self._cpuStats.CoreIndices[i]
                 local usage = index and self:_utilizationValue(index)
                 if usage then
                     if not self.GraphsSmall[i] then
@@ -128,8 +129,8 @@ function CPU:Display(cr, y)
             local status = self:_getUtilizationStatus()
             if status ~= "ready" then
                 local rotate_msg = status == "loading" and Locale.CPUWidget_Loading or Locale.CPUWidget_NoData
-                Draw:InvalidFont(cr, Config.Text.Special)
-                local cx = ((conky_window.width - Config.MarginX - rx) / 2) + rx
+                Draw:InvalidFont(cr, Theme.Text.Special)
+                local cx = ((conky_window.width - Theme.MarginX - rx) / 2) + rx
                 local cy = y + (height / 2)
                 Draw:RotateText(cr, rotate_msg, nil, nil, -25, cx, cy)
             end
@@ -138,7 +139,7 @@ function CPU:Display(cr, y)
         y = y + height + spacingY
     end
     if self.GraphLine then
-        y = self.GraphLine:Draw(cr, Config.MarginX, y, util)
+        y = self.GraphLine:Draw(cr, Theme.MarginX, y, util)
     end
 
     if util > 0 then
@@ -154,7 +155,7 @@ end
 --- @return number|nil utilization
 function CPU:_utilizationValue(cpu)
     if Config.CPU.UseConkyNative ~= true then
-        return CPUStats.Usage[cpu]
+        return self._cpuStats.Usage[cpu]
     end
 
     return tonumber(conky_parse("${cpu cpu" .. cpu .. "}"))
@@ -308,15 +309,15 @@ end
 --- @private
 function CPU:_configureLineGraph()
     self.GraphLine = nil
-    local graph = Config.LineGraph and Config.LineGraph.Graph
+    local graph = Theme.LineGraph and Theme.LineGraph.Graph
     if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        local styles = Config.GPU.LineGraph or {}
+        local styles = Theme.GPU and Theme.GPU.LineGraph or {}
         local lines = {}
         for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
             if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
         end
         if next(lines) then
-            self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+            self.LineGraph = LineGraph:new(Theme.LineGraph, nil, 60)
             self.LineGraph.Lines = lines
             self.LineGraph.CompleteSeriesStyles = true
         end
@@ -337,7 +338,5 @@ function CPU:_getUtilizationStatus()
 
     return "error"
 end
-
-CPU = CPU:new()
 
 return CPU

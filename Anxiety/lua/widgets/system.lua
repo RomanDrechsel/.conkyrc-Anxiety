@@ -6,46 +6,39 @@
 --- @field User string|nil Current user.
 --- @field Processes string|nil Reserved process information.
 --- @field Uptime string|nil Reserved uptime information.
-System = {}
-System.__index = System
+System = { System = nil, Host = nil, Kernel = nil, User = nil, Processes = nil, Uptime = nil }
 
 --- Initializes the host and system information widget.
 --- @return System instance
 function System:new()
-    local system = setmetatable({
-        System = nil,
-        Host = nil,
-        Kernel = nil,
-        User = ReadCli("whoami"),
-        Processes = nil,
-        Uptime = nil,
-    }, System)
     local sys = ReadCli("hostnamectl | grep \"Operating System:\"")
     if sys then
-        system.System = sys:match("Operating System:%s+(.-)%s+%(")
+        self.System = sys:match("Operating System:%s+(.-)%s+%(")
     end
 
     if IsEmpty(self.System) then
-        system.System = ReadCli("cat /etc/os-release | grep PRETTY_NAME | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
+        self.System = ReadCli("cat /etc/os-release | grep PRETTY_NAME | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
     end
 
     local version = ReadCli("cat /etc/lsb-release | grep DISTRIB_RELEASE | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
     if version then
-        system.System = system.System .. " " .. version
+        self.System = self.System .. " " .. version
     end
 
     local uname = ReadCli("uname -a")
     if uname then
         local _, host, kernel = uname:match("(%S+)%s+(%S+)%s+(%S+)")
         if host then
-            system.Host = Trim(host)
+            self.Host = Trim(host)
         end
         if kernel then
-            system.Kernel = Trim(kernel)
+            self.Kernel = Trim(kernel)
         end
     end
 
-    return system
+    self.User = ReadCli("whoami")
+
+    return self
 end
 
 --- Draws the host and system information widget and returns the next vertical position.
@@ -56,16 +49,16 @@ function System:Display(cr, y)
     y = Draw:Header(cr, Locale.SystemWidget, y)
 
     -- System + Kernel
-    y = Draw:Row(cr, y, self.System, Config.Text.Label, nil, nil, self.Kernel, Config.Text.Info)
+    y = Draw:Row(cr, y, self.System, Theme.Text.Label, nil, nil, self.Kernel, Theme.Text.Info)
 
     -- Host + User
-    y = Draw:Row(cr, y, Locale.SystemWidget_Host, Config.Text.Label, nil, nil, self.Host .. " / " .. self.User, Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Host, Theme.Text.Label, nil, nil, self.Host .. " / " .. self.User, Theme.Text.Info)
 
     -- Uptime
-    y = Draw:Row(cr, y, Locale.SystemWidget_Uptime, Config.Text.Label, nil, nil, self:_uptime(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Uptime, Theme.Text.Label, nil, nil, self:_uptime(), Theme.Text.Info)
 
     -- processes
-    y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Config.Text.Label, nil, nil, self:_processes(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_processes(), Theme.Text.Info)
 
     return y
 end
@@ -126,6 +119,6 @@ function System:_processes()
     return Locale.NA
 end
 
-System = System:new()
+System:new()
 
 return System

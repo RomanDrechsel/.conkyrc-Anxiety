@@ -11,12 +11,12 @@ Draw = { _backgroundImage = nil, _currentFont = nil }
 --- @param cr cairo_t Cairo drawing context.
 --- @param conky_window table Conky window geometry and drawing information.
 function Draw:WindowBackground(cr, conky_window)
-    if not cr or not conky_window or (not Config.WindowBackgroundImage and not Config.WindowBackgroundColor) then
+    if not cr or not conky_window or (not Theme.WindowBackgroundImage and not Theme.WindowBackgroundColor) then
         return
     end
 
-    if Config.WindowBackgroundImage and not self._backgroundImage then
-        self._backgroundImage = cairo_image_surface_create_from_png(Config.WindowBackgroundImage)
+    if Theme.WindowBackgroundImage and not self._backgroundImage then
+        self._backgroundImage = cairo_image_surface_create_from_png(Theme.WindowBackgroundImage)
     end
 
     cairo_save(cr)
@@ -31,8 +31,8 @@ function Draw:WindowBackground(cr, conky_window)
             cairo_set_source_surface(cr, self._backgroundImage, 0, 0)
             cairo_paint(cr)
         end
-    elseif Config.WindowBackgroundColor then
-        self:FillRect(cr, 0, 0, conky_window.width, conky_window.height, Config.WindowBackgroundColor)
+    elseif Theme.WindowBackgroundColor then
+        self:FillRect(cr, 0, 0, conky_window.width, conky_window.height, Theme.WindowBackgroundColor)
     end
 
     cairo_restore(cr)
@@ -42,7 +42,7 @@ end
 --- @param cr cairo_t Cairo drawing context.
 --- @param conky_window table Conky window geometry and drawing information.
 function Draw:WindowBorder(cr, conky_window)
-    if not cr or not conky_window or not Config.WindowBorder then
+    if not cr or not conky_window or not Theme.WindowBorder then
         return
     end
 
@@ -50,8 +50,8 @@ function Draw:WindowBorder(cr, conky_window)
     --- @param edge string Window border edge name.
     --- @return boolean valid
     local function isValidBorder(edge)
-        if (Config.WindowBorder and Config.WindowBorder[edge]) then
-            local border = Config.WindowBorder[edge]
+        if (Theme.WindowBorder and Theme.WindowBorder[edge]) then
+            local border = Theme.WindowBorder[edge]
             return type(border) == "table" and type(border.Width) == "number" and border.Width > 0 and IsHexColor(border.Color)
         else
             return false
@@ -60,7 +60,7 @@ function Draw:WindowBorder(cr, conky_window)
 
     for _, edge in ipairs({ "Top", "Right", "Bottom", "Left" }) do
         if isValidBorder(edge) then
-            local border = Config.WindowBorder[edge]
+            local border = Theme.WindowBorder[edge]
             local x, y, w, h = -1, -1, -1, -1
             if edge == "Top" then
                 x = 0
@@ -129,10 +129,10 @@ function Draw:LeftText(cr, text, y)
 
     text = tostring(text or "")
     if text == "" then
-        return Config.MarginX, y + GetFontHeight(cr)
+        return Theme.MarginX, y + GetFontHeight(cr)
     end
 
-    return self:Text(cr, text, Config.MarginX, y)
+    return self:Text(cr, text, Theme.MarginX, y)
 end
 
 --- Centers text horizontally with an optional offset.
@@ -175,7 +175,7 @@ function Draw:RightText(cr, text, y, right_x)
     end
 
     if not right_x then
-        right_x = conky_window.width - Config.MarginX
+        right_x = conky_window.width - Theme.MarginX
     end
 
     text = tostring(text or "")
@@ -308,7 +308,7 @@ function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_ri
         end
     end
 
-    return bottom + Config.Padding
+    return bottom + Theme.Padding
 end
 
 --- Applies the configured Cairo font family, size, weight and color.
@@ -387,17 +387,17 @@ end
 
 --- applies a font as invalid font
 --- @param cr cairo_t Cairo drawing context.
---- @param basefont FontStyle|nil Base FontStyle object. Values can be overwritten by the following parameters. Default is self._currentFont or Config.Text.Info
+--- @param basefont FontStyle|nil Base FontStyle object. Values can be overwritten by the following parameters. Default is self._currentFont or Theme.Text.Info
 --- @param bold boolean|nil Whether to use bold font weight, default is true
---- @param color string|nil Color of the font. Default is Config.Colors.Invalid
+--- @param color string|nil Color of the font. Default is Theme.Colors.Invalid
 --- @param sizeFactor number|nil Factor to multiply the font size by. Default is 1.2
 --- @return FontStyle|nil prev_font previous loaded font style.
 function Draw:InvalidFont(cr, basefont, bold, color, sizeFactor)
-    basefont = basefont or self._currentFont or Config.Text.Info
+    basefont = basefont or self._currentFont or Theme.Text.Info
     local font = {
         FontFamily = basefont.FontFamily,
         FontSize = basefont.FontSize * (sizeFactor or 1.2),
-        FontColor = color or Config.Colors.Invalid,
+        FontColor = color or Theme.Colors.Invalid,
         Bold = bold or true,
     }
 
@@ -410,14 +410,14 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function Draw:Header(cr, text, y)
-    if not Config.Header or not Config.Header.Text then return y end
-    y = y + 3 * Config.Padding
-    local left = Config.MarginX
-    local right = conky_window.width - Config.MarginX
+    if not Theme.Header or not Theme.Header.Text then return y end
+    y = y + 3 * Theme.Padding
+    local left = Theme.MarginX
+    local right = conky_window.width - Theme.MarginX
     cairo_save(cr)
 
-    self:Font(cr, Config.Header.Text)
-    local line = Config.Header.Line
+    self:Font(cr, Theme.Header.Text)
+    local line = Theme.Header.Line
     local showLine = line and line.Color and line.Width and line.Width > 0
     local x, bottom = self:Text(cr, tostring(text or ""), left + (showLine and 9 or 0), y)
     if showLine then
@@ -440,7 +440,56 @@ function Draw:Header(cr, text, y)
         end
     end
     cairo_restore(cr)
-    return bottom + Config.Padding
+    return bottom + Theme.Padding
+end
+
+--- Draws a line between two points using the configured stroke.
+--- @param cr cairo_t Cairo drawing context.
+--- @param x1 number Horizontal coordinate in pixels.
+--- @param y1 number Vertical coordinate in pixels.
+--- @param x2 number Horizontal coordinate in pixels.
+--- @param y2 number Vertical coordinate in pixels.
+--- @param linewidth number|nil Stroke width in pixels.
+--- @param color string|nil Hexadecimal color.
+function Draw:Line(cr, x1, y1, x2, y2, linewidth, color)
+    if linewidth == nil or linewidth <= 0 then
+        linewidth = 1
+    end
+
+    self:Color(cr, color)
+
+    if x2 < 0 then
+        x2 = conky_window.width - Theme.MarginX
+    end
+
+    cairo_move_to(cr, x1, y1)
+    cairo_line_to(cr, x2, y2)
+    cairo_set_line_width(cr, linewidth)
+    cairo_stroke(cr)
+end
+
+--- Draws a rectangle outline.
+--- @param cr cairo_t Cairo drawing context.
+--- @param x number Horizontal coordinate in pixels.
+--- @param y number Vertical coordinate in pixels.
+--- @param width number Dimension in pixels.
+--- @param height number Dimension in pixels.
+--- @param lineheight number|nil Stroke width in pixels.
+--- @param bordercolor string|nil Hexadecimal color.
+function Draw:Rect(cr, x, y, width, height, lineheight, bordercolor)
+    if width < 0 then
+        width = conky_window.width - x - Theme.MarginX
+    end
+
+    if lineheight == nil or lineheight <= 0 then
+        return
+    end
+
+    self:Color(cr, bordercolor)
+
+    cairo_rectangle(cr, x, y, width, height)
+    cairo_set_line_width(cr, lineheight)
+    cairo_stroke(cr)
 end
 
 --- Draws a filled rectangle.
@@ -452,12 +501,101 @@ end
 --- @param color string|nil Hexadecimal color.
 function Draw:FillRect(cr, x, y, width, height, color)
     if width < 0 then
-        width = conky_window.width - x - Config.MarginX
+        width = conky_window.width - x - Theme.MarginX
     end
 
     self:Color(cr, color)
     cairo_rectangle(cr, x, y, width, height)
     cairo_fill(cr)
+end
+
+--- Draws a connected sequence of coordinate pairs.
+--- @param cr cairo_t Cairo drawing context.
+--- @param points number[] Flat sequence of x/y coordinate pairs.
+--- @param color string|nil Hexadecimal color.
+--- @param linewidth number|nil Stroke width in pixels.
+function Draw:Polygon(cr, points, color, linewidth)
+    if #points < 4 or linewidth == nil or linewidth <= 0 then
+        return
+    end
+
+    self:Color(cr, color)
+
+    cairo_move_to(cr, points[1], points[2])
+
+    local i = 3
+    while i < #points do
+        if i > #points - 1 then
+            break
+        end
+
+        cairo_line_to(cr, points[i], points[i + 1])
+        i = i + 2
+    end
+    cairo_stroke(cr)
+end
+
+--- Fills a polygon defined by coordinate pairs.
+--- @param cr cairo_t Cairo drawing context.
+--- @param points number[] Flat sequence of x/y coordinate pairs.
+--- @param color string|nil Hexadecimal color.
+function Draw:FillPolygon(cr, points, color)
+    if #points < 4 or color == nil then
+        return
+    end
+
+    self:Color(cr, color)
+
+    cairo_move_to(cr, points[1], points[2])
+
+    local i = 3
+    while i < #points do
+        if i > #points - 1 then
+            break
+        end
+
+        cairo_line_to(cr, points[i], points[i + 1])
+        i = i + 2
+    end
+    cairo_fill(cr)
+end
+
+--- Draws the outline of a circle.
+--- @param cr cairo_t Cairo drawing context.
+--- @param cx number Horizontal coordinate in pixels.
+--- @param cy number Vertical coordinate in pixels.
+--- @param radius number Radius in pixels.
+--- @param color string|nil Hexadecimal color.
+--- @param linewidth number|nil Stroke width in pixels.
+function Draw:Circle(cr, cx, cy, radius, color, linewidth)
+    if linewidth == nil or linewidth <= 0 or radius == nil or radius <= 0 then
+        return
+    end
+
+    self:Color(cr, color)
+    cairo_arc(cr, cx, cy, radius, 0, 2 * math.pi)
+    cairo_set_line_width(cr, linewidth)
+    cairo_stroke(cr)
+end
+
+--- Draws a counterclockwise circular arc.
+--- @param cr cairo_t Cairo drawing context.
+--- @param cx number Horizontal coordinate in pixels.
+--- @param cy number Vertical coordinate in pixels.
+--- @param r number Radius in pixels.
+--- @param color string|nil Hexadecimal color.
+--- @param linewidth number|nil Stroke width in pixels.
+--- @param a_start number Arc angle in radians.
+--- @param a_end number Arc angle in radians.
+function Draw:Arc(cr, cx, cy, r, color, linewidth, a_start, a_end)
+    if linewidth == nil or linewidth <= 0 or r == nil or r <= 0 then
+        return
+    end
+
+    self:Color(cr, color)
+    cairo_arc_negative(cr, cx, cy, r, a_start, a_end)
+    cairo_set_line_width(cr, linewidth)
+    cairo_stroke(cr)
 end
 
 --- Measures the maximum horizontal text advance in a collection.

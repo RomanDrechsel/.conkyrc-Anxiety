@@ -89,8 +89,8 @@ local function readProcesses(trimPaths)
 end
 
 --- Configure once after loading the configuration.
-function CPUStats:Configure(config)
-    local cpu, processes = config.CPU or {}, config.Processes or {}
+function CPUStats:Configure()
+    local cpu, processes = Config.CPU or {}, Config.Processes or {}
     self._sampleProcesses = processes.Enabled ~= false and processes.UseConkyNative ~= true
     local sampleCPU = cpu.Enabled ~= false and cpu.UseConkyNative ~= true
     self._enabled = sampleCPU or self._sampleProcesses

@@ -1,5 +1,3 @@
-require("helpers.temperature")
-
 --- Contains cached NVIDIA CLI values and thermal readings.
 --- @class GPU_Nvidia_Data
 --- @field Utilization string|nil GPU utilization percentage.
@@ -26,7 +24,7 @@ require("helpers.temperature")
 --- @field private _memoryTemperature Temperature|nil Cached VRAM temperature.
 --- @field private _data GPU_Nvidia_Data Cached hardware readings.
 --- @field private _timerStatic Timer Static information refresh timer.
-GPU_Nvidia = { LineGraph = nil, _data = {} }
+GPU_Nvidia = {}
 GPU_Nvidia.__index = GPU_Nvidia
 
 --- Initializes the NVIDIA GPU measurements widget.
@@ -36,7 +34,7 @@ function GPU_Nvidia:new()
         LineGraph = nil,
         _data = {},
         _timerStatic = Timer:new(60),
-    }, GPU_Nvidia)
+    }, self)
 
     gpu:_configureGraph()
     gpu:Update()
@@ -78,11 +76,11 @@ function GPU_Nvidia:Display(cr, y)
     end
 
     -- card name
-    Draw:Font(cr, Config.Text.Special)
+    Draw:Font(cr, Theme.Text.Special)
     local _, nameY = Draw:LeftText(cr, cardName, y)
 
     -- driver version
-    Draw:Font(cr, Config.Text.Info)
+    Draw:Font(cr, Theme.Text.Info)
     local _, driverY = Draw:RightText(cr, self._data.DriverVersion or Locale.NA, yStart)
     y = math.max(nameY, driverY or nameY) + 5
 
@@ -92,7 +90,7 @@ function GPU_Nvidia:Display(cr, y)
         for key in pairs(data) do
             if not self.LineGraph.Lines[key] then data[key] = nil end
         end
-        y = self.LineGraph:Draw(cr, Config.MarginX, y, data)
+        y = self.LineGraph:Draw(cr, Theme.MarginX, y, data)
     end
 
     local centerOffset = conky_window.width * -0.1
@@ -102,24 +100,24 @@ function GPU_Nvidia:Display(cr, y)
     --- @param measurement string Text to display.
     --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
-        Draw:Font(cr, Config.Text.Label)
+        Draw:Font(cr, Theme.Text.Label)
         local _, y2 = Draw:LeftText(cr, label, y)
-        Draw:Font(cr, Config.Text.Info)
+        Draw:Font(cr, Theme.Text.Info)
         local y3
         if temperature then
             y3 = select(2, temperature:CenterDraw(cr, y, centerOffset))
         else
             y3 = select(2, Draw:CenterText(cr, Locale.NA, y, centerOffset))
         end
-        Draw:Font(cr, measurementFont or Config.Text.Info)
+        Draw:Font(cr, measurementFont or Theme.Text.Info)
         local _, y4 = Draw:RightText(cr, measurement, y)
         y = math.max(y2, y3, y4)
     end
 
-    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
-    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
-    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
+    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Theme.GPU and Theme.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Theme.GPU and Theme.GPU.MemoryFont)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Theme.Text.Label, nil, nil, self:_formatFan(), Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info)
     return y
 end
 
@@ -194,13 +192,13 @@ end
 --- Builds indicators from the cached absolute temperature limits.
 --- @private
 function GPU_Nvidia:_updateTemperatures()
-    local profile = Config.GPU and Config.GPU.TemperatureColors
+    local profile = Theme.GPU and Theme.GPU.TemperatureColors
     local maximum = self._data.TemperatureMax or (self._data.TemperatureCritical and self._data.TemperatureCritical - 5) or 85
     local critical = self._data.TemperatureCritical or math.max(maximum, 95)
-    self._gpuTemperature = Temperature:new(self._data.TemperatureCurrent, Config.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+    self._gpuTemperature = Temperature:new(self._data.TemperatureCurrent, Theme.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
     maximum = self._data.VRAM_TemperatureMax or (self._data.VRAM_TemperatureCritical and self._data.VRAM_TemperatureCritical - 5) or 90
     critical = self._data.VRAM_TemperatureCritical or math.max(maximum, 100)
-    self._memoryTemperature = Temperature:new(self._data.VRAM_TemperatureCurrent, Config.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+    self._memoryTemperature = Temperature:new(self._data.VRAM_TemperatureCurrent, Theme.Text.Info, maximum, nil, profile, Config.GPU.MemoryTemperaturePrecision, nil, critical)
 end
 
 --- Creates the utilization and VRAM graph when enabled.
@@ -208,15 +206,15 @@ end
 function GPU_Nvidia:_configureGraph()
     self.LineGraph = nil
 
-    local graph = Config.LineGraph and Config.LineGraph.Graph
+    local graph = Theme.LineGraph and Theme.LineGraph.Graph
     if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        local styles = Config.GPU.LineGraph or {}
+        local styles = Theme.GPU and Theme.GPU.LineGraph or {}
         local lines = {}
         for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
             if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
         end
         if next(lines) then
-            self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+            self.LineGraph = LineGraph:new(Theme.LineGraph, nil, 60)
             self.LineGraph.Lines = lines
             self.LineGraph.CompleteSeriesStyles = true
         end
@@ -357,7 +355,5 @@ function GPU_Nvidia:_readTemperatureDetails()
     self._data.VRAM_TemperatureMax = validLimit(readTemperature("Memory Max Operating Temp"))
     self._data.VRAM_TemperatureCritical = validLimit(readTemperature("Memory Slowdown Temp", "Memory Shutdown Temp"))
 end
-
-GPU_Nvidia = GPU_Nvidia:new()
 
 return GPU_Nvidia

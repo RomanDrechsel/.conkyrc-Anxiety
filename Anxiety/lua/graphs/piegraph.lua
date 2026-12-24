@@ -1,6 +1,6 @@
 --- Renders a value as a circular utilization ring.
 --- @class PieGraph
---- @field Config table Graph configuration.
+--- @field Config table Independent graph settings copied from the theme.
 --- @field Data table Instance data table.
 --- @field Width number Graph width.
 --- @field Height number Graph height.
@@ -16,7 +16,7 @@ PieGraph.__index = PieGraph
 --- @return PieGraph instance
 function PieGraph:new(config, width, height)
     local o = setmetatable({ Data = {} }, self)
-    o:_setConfig(config or Config.PieGraph)
+    o:_setConfig(config or Theme.PieGraph)
     o.Width = width or o.Config.DefaultSize or o.Width
     o.Height = height or o.Height
     return o
@@ -26,7 +26,7 @@ end
 --- @private
 --- @param config table|nil Graph configuration to copy.
 function PieGraph:_setConfig(config)
-    self.Config = TableCopy(config or Config.PieGraph or {})
+    self.Config = TableCopy(config or Theme.PieGraph or {})
     self.Config.Graph = self.Config.Graph or {}
 end
 

@@ -67,7 +67,7 @@ local function validateTheme(theme, config)
 
     -- Shared text styles are needed only by enabled non-clock widgets.
     if config and theme.Text == nil then
-        for _, definition in ipairs(require("loader.widget_definitions")) do
+        for _, definition in ipairs(require("loader.widget_definitions").Widgets) do
             if definition.Name ~= "Clock" then
                 local settings = config[definition.Name]
                 if not settings or settings.Enabled ~= false then

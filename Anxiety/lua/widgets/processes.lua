@@ -1,5 +1,3 @@
-local CPUStats = require("helpers.cpu_stats")
-
 --- @diagnostic disable: unused-local
 --- ProcessInfos
 --- @class ProcessInfo
@@ -25,6 +23,7 @@ local CPUStats = require("helpers.cpu_stats")
 --- @class Processes
 --- @field _processes ProcessInfo[] List of process-data if Config.Processes.UseConkyNative is false
 --- @field private _lastSnapshot ProcessInfo[]|nil Last processed sample.
+--- @field private _cpuStats CPUStats CPU statistics service.
 --- @field _columns Columns|nil X-Coordinate and width of columns
 --- @field _dataFont FontStyle|nil FontStyle to use for process-data
 --- @field _numProcesses integer|nil Number of processes to show
@@ -34,16 +33,18 @@ Processes = {}
 Processes.__index = Processes
 
 --- Initializes the top processes widget.
+--- @param services table
 --- @return Processes instance
-function Processes:new()
+function Processes:new(services)
     local p = setmetatable({
         _processes = {},
+        _cpuStats = services.CPUStats,
         _columns = nil,
-        _dataFont = Config.Text.Info,
+        _dataFont = Theme.Text.Info,
         _numProcesses = nil,
-        _initializationTime = os.time(),
-        _initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3),
     }, self)
+    p._initializationTime = os.time()
+    p._initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3)
     return p
 end
 
@@ -58,8 +59,8 @@ function Processes:Display(cr, y)
     if status ~= "ready" then
         local rotate_msg = status == "loading" and Locale.ProcessesWidget_Loading or Locale.ProcessesWidget_NoData
 
-        y = y + (Config.Padding * 5)
-        Draw:InvalidFont(cr, Config.Text.Special)
+        y = y + (Theme.Padding * 5)
+        Draw:InvalidFont(cr, Theme.Text.Special)
         return select(2, Draw:RotateText(cr, rotate_msg, nil, y, -25, conky_window.width / 2))
     end
 
@@ -68,11 +69,11 @@ function Processes:Display(cr, y)
         self._columns = self:_calcColumnsProportionalFont()
     end
 
-    Draw:Font(cr, Config.Text.Label)
+    Draw:Font(cr, Theme.Text.Label)
     Draw:LeftText(cr, Locale.ProcessesWidget_Name, y)
-    Draw:RightText(cr, Locale.ProcessesWidget_PID, y, Config.MarginX + self._columns.PID.X2)
-    Draw:RightText(cr, Locale.ProcessesWidget_CPU, y, Config.MarginX + self._columns.CPU.X2)
-    y = select(2, Draw:RightText(cr, Locale.ProcessesWidget_MEM, y, Config.MarginX + self._columns.Mem.X2))
+    Draw:RightText(cr, Locale.ProcessesWidget_PID, y, Theme.MarginX + self._columns.PID.X2)
+    Draw:RightText(cr, Locale.ProcessesWidget_CPU, y, Theme.MarginX + self._columns.CPU.X2)
+    y = select(2, Draw:RightText(cr, Locale.ProcessesWidget_MEM, y, Theme.MarginX + self._columns.Mem.X2))
 
     Draw:Font(cr, self._dataFont)
 
@@ -123,9 +124,9 @@ function Processes:Display(cr, y)
         end
 
         Draw:LeftText(cr, txt_name, y)
-        local y1 = select(2, Draw:RightText(cr, txt_pid, y, Config.MarginX + self._columns.PID.X2))
-        local y2 = select(2, Draw:RightText(cr, txt_cpu, y, Config.MarginX + self._columns.CPU.X2))
-        local y3 = select(2, Draw:RightText(cr, txt_mem, y, Config.MarginX + self._columns.Mem.X2))
+        local y1 = select(2, Draw:RightText(cr, txt_pid, y, Theme.MarginX + self._columns.PID.X2))
+        local y2 = select(2, Draw:RightText(cr, txt_cpu, y, Theme.MarginX + self._columns.CPU.X2))
+        local y3 = select(2, Draw:RightText(cr, txt_mem, y, Theme.MarginX + self._columns.Mem.X2))
         y = math.max(y1, y2, y3)
     end
 
@@ -147,17 +148,17 @@ function Processes:Update(cr)
         return
     end
 
-    if self._lastSnapshot == CPUStats.Processes then
+    if self._lastSnapshot == self._cpuStats.Processes then
         return
     end
-    self._lastSnapshot = CPUStats.Processes
+    self._lastSnapshot = self._cpuStats.Processes
 
     local sortFields = { CPU = "CPU", pcpu = "CPU", Memory = "Memory", rss = "Memory", PID = "PID", pid = "PID", Name = "Name", comm = "Name" }
     local sort = sortFields[Config.Processes.SortBy or "CPU"] or "CPU"
     local descending = Config.Processes.Descending ~= false
-    local multiplier = Config.Processes and Config.Processes.NormalizeCPUUsage ~= false and 1 or CPUStats.CPUCount
+    local multiplier = Config.Processes and Config.Processes.NormalizeCPUUsage ~= false and 1 or self._cpuStats.CPUCount
     local processes = {}
-    for _, process in ipairs(CPUStats.Processes) do
+    for _, process in ipairs(self._cpuStats.Processes) do
         processes[#processes+1] = { PID = process.PID, Name = process.Name, Memory = process.Memory, CPU = process.CPU * multiplier }
     end
     table.sort(processes, function(a, b)
@@ -209,13 +210,13 @@ function Processes:_calcColumns(cr, font)
         -- width of the longest CPU usage (100.0%)
         local maxCPU = 100
         if Config.Processes.UseConkyNative or Config.Processes.NormalizeCPUUsage == false then
-            maxCPU = 100 * CPUStats.CPUCount
+            maxCPU = 100 * self._cpuStats.CPUCount
         end
         local cpuWidth = TextWidth(cr, FormatPercentage(maxCPU, Config.Processes.CPUPrecisions))
         -- width of the longest memory usage (5000.0GiB)
         local memWidth = TextWidth(cr, FormatBytes(1000 * 1024 ^ 3, 1))
         -- width of the process Name
-        local nameWidth = conky_window.width - (2 * Config.MarginX) - (3 * Config.Processes.ColumnsGap) - pidWidth - cpuWidth - memWidth
+        local nameWidth = conky_window.width - (2 * Theme.MarginX) - (3 * Theme.Processes.ColumnsGap) - pidWidth - cpuWidth - memWidth
         -- maximum length of a process Name
         local maxNameChars = GetMaxCharacters(cr, nameWidth)
 
@@ -230,16 +231,16 @@ function Processes:_calcColumns(cr, font)
                 MaxChars = maxNameChars,
             },
             PID = {
-                X1 = nameWidth + Config.Processes.ColumnsGap,
-                X2 = nameWidth + Config.Processes.ColumnsGap + pidWidth,
+                X1 = nameWidth + Theme.Processes.ColumnsGap,
+                X2 = nameWidth + Theme.Processes.ColumnsGap + pidWidth,
             },
             CPU = {
-                X1 = nameWidth + pidWidth + (2 * Config.Processes.ColumnsGap),
-                X2 = nameWidth + pidWidth + (2 * Config.Processes.ColumnsGap) + cpuWidth,
+                X1 = nameWidth + pidWidth + (2 * Theme.Processes.ColumnsGap),
+                X2 = nameWidth + pidWidth + (2 * Theme.Processes.ColumnsGap) + cpuWidth,
             },
             Mem = {
-                X1 = nameWidth + pidWidth + cpuWidth + (3 * Config.Processes.ColumnsGap),
-                X2 = nameWidth + pidWidth + cpuWidth + (3 * Config.Processes.ColumnsGap) + memWidth,
+                X1 = nameWidth + pidWidth + cpuWidth + (3 * Theme.Processes.ColumnsGap),
+                X2 = nameWidth + pidWidth + cpuWidth + (3 * Theme.Processes.ColumnsGap) + memWidth,
             },
         }
     else
@@ -250,8 +251,8 @@ end
 --- calculates the width of each column by using proportions of the window width
 --- @return Columns columns
 function Processes:_calcColumnsProportionalFont()
-    local column_width = ((conky_window.width - (2 * Config.MarginX)) / 5) + Config.Processes.ColumnsGap
-    local column_width_processes = conky_window.width - (2 * Config.MarginX) - (3 * column_width)
+    local column_width = ((conky_window.width - (2 * Theme.MarginX)) / 5) + Theme.Processes.ColumnsGap
+    local column_width_processes = conky_window.width - (2 * Theme.MarginX) - (3 * column_width)
     return {
         Name = {
             X1 = 0,
@@ -259,16 +260,16 @@ function Processes:_calcColumnsProportionalFont()
             MaxChars = nil,
         },
         PID = {
-            X1 = Config.MarginX + column_width_processes + column_width,
-            X2 = Config.MarginX + column_width_processes + (2 * column_width),
+            X1 = Theme.MarginX + column_width_processes + column_width,
+            X2 = Theme.MarginX + column_width_processes + (2 * column_width),
         },
         CPU = {
-            X1 = Config.MarginX + column_width_processes + (2 * column_width),
-            X2 = Config.MarginX + column_width_processes + (3 * column_width),
+            X1 = Theme.MarginX + column_width_processes + (2 * column_width),
+            X2 = Theme.MarginX + column_width_processes + (3 * column_width),
         },
         Mem = {
-            X1 = Config.MarginX + column_width_processes + (3 * column_width),
-            X2 = Config.MarginX + column_width_processes + (4 * column_width),
+            X1 = Theme.MarginX + column_width_processes + (3 * column_width),
+            X2 = Theme.MarginX + column_width_processes + (4 * column_width),
         },
     }
 end
@@ -287,7 +288,5 @@ function Processes:_getStatus()
 
     return "error"
 end
-
-Processes = Processes:new()
 
 return Processes

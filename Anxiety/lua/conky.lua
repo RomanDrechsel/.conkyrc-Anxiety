@@ -36,13 +36,13 @@ local root = pwd .. "../"
 local ConfigLoader = require("loader.config_loader")
 local configLoader = ConfigLoader:new(pwd .. "buildIn/", pwd .. "../customizable/")
 configLoader.Debug = false
---- @type MergedConfig
+--- @type DefaultConfig
 Config = configLoader:load()
 
--- load theme and merge with config
+-- Load theme independently from the application configuration.
 local themeLoader = require("loader.theme_loader")
+--- @type DefaultTheme
 Theme = themeLoader:load(root, Config.Theme, Config)
-themeLoader:apply(Config, Theme)
 
 -- load locale
 Locale = require("loader.language_loader"):load(root, Config.Language)
@@ -52,13 +52,6 @@ Log("Using theme: '" .. Config.Theme .. "'")
 
 require("cairo")
 CacheDir = HomePath() .. ".cache/conky-Anxiety/"
-
-require("helpers.timer")
-require("helpers.draw")
-require("graphs.graphstyle")
-
-local CPUStats = require("helpers.cpu_stats")
-CPUStats:Configure(Config)
 
 local widgetLoader = require("loader.widget_loader"):new()
 widgetLoader:Load(require("loader.widget_definitions"), Config)
@@ -80,10 +73,9 @@ function conky_pre()
         return
     end
 
-    CPUStats:Update()
     widgetLoader:Update(cr)
     Draw:WindowBackground(cr, conky_window)
-    widgetLoader:Display(cr, Config.MarginY, conky_window.height)
+    widgetLoader:Display(cr, Theme.MarginY, conky_window.height)
     Draw:WindowBorder(cr, conky_window)
     cairo_destroy(cr)
 end

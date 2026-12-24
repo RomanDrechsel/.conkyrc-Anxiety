@@ -40,13 +40,19 @@ require("helpers.temperature")
 --- @field private _gpuTemperature Temperature|nil Cached GPU temperature.
 --- @field private _memoryTemperature Temperature|nil Cached VRAM temperature.
 --- @field private _data GPU_AMD_Data Cached hardware readings.
-GPU_AMD = { Path = nil, HwmonPath = nil, DriverVersion = nil, CardName = nil }
+GPU_AMD = {}
 GPU_AMD.__index = GPU_AMD
 
 --- Initializes the AMD GPU measurements widget.
 --- @return GPU_AMD instance
 function GPU_AMD:new()
-    local gpu = setmetatable({ _data = {} }, self)
+    local gpu = setmetatable({
+        _data = {
+            HwmonPath = nil,
+            DriverVersion = nil,
+            CardName = nil,
+        },
+    }, self)
     gpu.Path, gpu.PCIAddress, gpu.Driver = gpu:_findDevice()
     gpu._timerEveryMin = Timer:new(60)
     gpu:_configureGraph()
@@ -66,16 +72,16 @@ end
 --- @private
 function GPU_AMD:_configureGraph()
     self.LineGraph = nil
-    local graph = Config.LineGraph and Config.LineGraph.Graph
+    local graph = Theme.LineGraph and Theme.LineGraph.Graph
 
     if self.Path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        local styles = Config.GPU.LineGraph or {}
+        local styles = Theme.GPU and Theme.GPU.LineGraph or {}
         local lines = {}
         for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
             if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
         end
         if next(lines) then
-            self.LineGraph = LineGraph:new(Config.LineGraph, nil, 60)
+            self.LineGraph = LineGraph:new(Theme.LineGraph, nil, 60)
             self.LineGraph.Lines = lines
             self.LineGraph.CompleteSeriesStyles = true
         end
@@ -163,10 +169,10 @@ function GPU_AMD:Display(cr, y)
     local yStart = y
 
     -- Card name and kernel driver version share one row.
-    Draw:Font(cr, Config.Text.Special)
+    Draw:Font(cr, Theme.Text.Special)
     local _, nameY = Draw:LeftText(cr, self.CardName or Locale.NA, y)
 
-    Draw:Font(cr, Config.Text.Info)
+    Draw:Font(cr, Theme.Text.Info)
     local _, driverY = Draw:RightText(cr, self.DriverVersion or Locale.NA, yStart)
     y = math.max(nameY, driverY or nameY) + 5
 
@@ -187,7 +193,7 @@ function GPU_AMD:Display(cr, y)
             for key in pairs(data) do
                 if not self.LineGraph.Lines[key] then data[key] = nil end
             end
-            y = self.LineGraph:Draw(cr, Config.MarginX, y, data)
+            y = self.LineGraph:Draw(cr, Theme.MarginX, y, data)
         end
     end
 
@@ -199,10 +205,10 @@ function GPU_AMD:Display(cr, y)
     --- @param measurement string Text to display.
     --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
     local function drawMeasurementRow(label, temperature, measurement, measurementFont)
-        Draw:Font(cr, Config.Text.Label)
+        Draw:Font(cr, Theme.Text.Label)
         local _, y2 = Draw:LeftText(cr, label, y)
 
-        Draw:Font(cr, Config.Text.Info)
+        Draw:Font(cr, Theme.Text.Info)
         local y3
         if temperature then
             y3 = select(2, temperature:CenterDraw(cr, y, centerOffset))
@@ -217,11 +223,11 @@ function GPU_AMD:Display(cr, y)
     end
 
     -- GPU temperature and utilization.
-    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Config.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Config.GPU.MemoryFont)
+    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Theme.GPU and Theme.GPU.UtilizationFont)
+    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Theme.GPU and Theme.GPU.MemoryFont)
 
-    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Config.Text.Label, nil, nil, self:_formatFan(), Config.Text.Info)
-    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Config.Text.Label, nil, nil, self:_formatPower(), Config.Text.Info)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Theme.Text.Label, nil, nil, self:_formatFan(), Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info)
 
     return y
 end
@@ -268,7 +274,7 @@ function GPU_AMD:_updateTemperatures()
         local critical = limit(prefix .. "_crit") or limit(prefix .. "_emergency")
         local maximum = limit(prefix .. "_max") or (critical and critical - 5) or fallbackMax
         critical = critical or math.max(maximum, fallbackCritical)
-        return Temperature:new(raw and raw / 1000 or nil, Config.Text.Info, maximum, nil, Config.GPU and Config.GPU.TemperatureColors, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+        return Temperature:new(raw and raw / 1000 or nil, Theme.Text.Info, maximum, nil, Theme.GPU and Theme.GPU.TemperatureColors, Config.GPU.MemoryTemperaturePrecision, nil, critical)
     end
 
     self._showHotspot = false
@@ -416,7 +422,5 @@ function GPU_AMD:_findHwmon()
     end
     return nil
 end
-
-GPU_AMD = GPU_AMD:new()
 
 return GPU_AMD

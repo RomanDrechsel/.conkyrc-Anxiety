@@ -28,6 +28,4 @@ function Clock:Display(cr, y)
     return y
 end
 
-Clock:new()
-
 return Clock

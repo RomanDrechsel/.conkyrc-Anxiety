@@ -5,7 +5,7 @@
 --- @field CompleteSeriesStyles boolean|nil Use per-series styles without inheriting optional visual fields.
 --- @field Width number|nil Explicit graph width.
 --- @field Height number|nil Explicit graph height.
---- @field Config table Merged graph configuration.
+--- @field Config table Independent graph settings copied from the theme.
 LineGraph = { Data = {}, Lines = {}, Width = nil, Height = nil, Config = {} }
 LineGraph.__index = LineGraph
 
@@ -20,7 +20,7 @@ function LineGraph:new(config, width, height)
         Lines = {},
         Width = width,
         Height = height,
-        Config = TableMerge(Config.LineGraph, config),
+        Config = TableMerge(Theme.LineGraph, config),
     }, self)
 
     return o
@@ -37,9 +37,9 @@ function LineGraph:Draw(cr, x, y, data)
         return y
     end
 
-    local width = GraphStyle.number(self.Width, conky_window.width - x - Config.MarginX)
+    local width = GraphStyle.number(self.Width, conky_window.width - x - Theme.MarginX)
     if width < 0 then
-        width = conky_window.width - x - Config.MarginX
+        width = conky_window.width - x - Theme.MarginX
     end
 
     local height = GraphStyle.number(self.Height, 0)

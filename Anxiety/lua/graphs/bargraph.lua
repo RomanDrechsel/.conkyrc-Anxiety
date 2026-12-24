@@ -1,6 +1,6 @@
 --- Renders a single value as a horizontal bar.
 --- @class BarGraph
---- @field Config table Graph configuration.
+--- @field Config table Independent graph settings copied from the theme.
 --- @field Height number Graph height in pixels.
 BarGraph = {}
 BarGraph.__index = BarGraph
@@ -11,7 +11,7 @@ BarGraph.__index = BarGraph
 --- @return BarGraph instance
 function BarGraph:new(config, height)
     local graph = setmetatable({}, self)
-    graph.Config = TableMerge(Config.BarGraph, config)
+    graph.Config = TableMerge(Theme.BarGraph, config)
     graph.Height = height or graph.Config.DefaultHeight
     return graph
 end
@@ -24,7 +24,7 @@ end
 --- @return number|nil y
 function BarGraph:Draw(cr, x, y, data)
     local graph = self.Config.Graph or {}
-    local width = conky_window.width - x - Config.MarginX
+    local width = conky_window.width - x - Theme.MarginX
     local height = GraphStyle.number(self.Height, 0)
     if width <= 0 or height == nil or height <= 0 then
         return
