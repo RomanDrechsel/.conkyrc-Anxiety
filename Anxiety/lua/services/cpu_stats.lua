@@ -1,15 +1,3 @@
---- Shared interval-based Linux CPU and process measurements.
---- @class CPUStats
---- @field Usage table<integer, number> CPU utilization; index 0 is aggregate.
---- @field Processes ProcessInfo[] Process readings normalized to total CPU capacity.
---- @field CPUCount integer Number of online logical CPUs.
---- @field CoreIndices integer[] Online logical CPU indices.
---- @field private _previous table|nil Previous CPU counters.
---- @field private _previousProcesses table Previous process counters by PID.
---- @field private _timer Timer|nil Shared sampling timer.
---- @field private _sampleProcesses boolean Whether process sampling is enabled.
-local CPUStats = { Usage = {}, Processes = {}, CPUCount = 1, CoreIndices = {}, _previousProcesses = {}, _sampleProcesses = false }
-
 --- Reads aggregate and per-CPU counters without counting guest time twice.
 local function readCPUs()
     local file = io.open("/proc/stat", "r")
@@ -51,7 +39,7 @@ local function readProcess(pid)
     end
     local fields = {}
     for value in tail:gmatch("%S+") do
-        fields[#fields + 1] = value
+        fields[#fields+1] = value
     end
     -- The tail begins at field 3 (state).
     local user, system, start = tonumber(fields[12]), tonumber(fields[13]), fields[20]
@@ -88,20 +76,41 @@ local function readProcesses(trimPaths)
     return samples
 end
 
---- Configure once after loading the configuration.
-function CPUStats:Configure()
+--- Provides shared CPU and process statistics.
+--- @class CPUStats
+--- @field CPUName string Processor name.
+--- @field CPUCount integer Number of logical CPUs.
+--- @field CoreIndices integer[] Available CPU core indices.
+--- @field Usage table<integer, number> CPU utilization by index.
+--- @field private _sampleProcesses boolean Whether process statistics are collected.
+--- @field private _enabled boolean Whether statistics collection is enabled.
+--- @field private _timer Timer|nil Update interval timer.
+--- @field private _trimPaths boolean Whether executable paths are shortened.
+local CPUStats = {}
+CPUStats.__index = CPUStats
+
+--- Initializes the CPU statistics service.
+--- @return CPUStats
+function CPUStats:new()
+    local instance = setmetatable({
+        CoreIndices = {},
+        Usage = {},
+    }, self)
+
+    instance.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or ""
     local cpu, processes = Config.CPU or {}, Config.Processes or {}
-    self._sampleProcesses = processes.Enabled ~= false and processes.UseConkyNative ~= true
+    instance._sampleProcesses = processes.Enabled ~= false and processes.UseConkyNative ~= true
     local sampleCPU = cpu.Enabled ~= false and cpu.UseConkyNative ~= true
-    self._enabled = sampleCPU or self._sampleProcesses
-    self._timer = self._sampleProcesses and Timer:new(processes.UpdateInterval or 2, true) or nil
-    self._trimPaths = processes.TrimPaths ~= false
+    instance._enabled = sampleCPU or instance._sampleProcesses
+    instance._timer = instance._sampleProcesses and Timer:new(processes.UpdateInterval or 2, true) or nil
+    instance._trimPaths = processes.TrimPaths ~= false
     local _, count = readCPUs()
-    self.CPUCount = math.max(1, count)
-    self._previous = nil
-    self._previousProcesses = {}
-    self.Usage = {}
-    self.Processes = {}
+    instance.CPUCount = math.max(1, count)
+    instance._previous = nil
+    instance._previousProcesses = {}
+    instance.Processes = {}
+
+    return instance
 end
 
 --- Samples both widgets together before their Update methods run.
@@ -143,7 +152,7 @@ function CPUStats:Update()
             for pid, sample in pairs(processes) do
                 local old = self._previousProcesses[pid]
                 if old and old.Start == sample.Start and sample.Ticks >= old.Ticks then
-                    ranked[#ranked + 1] = { PID = pid, Name = sample.Name, Memory = sample.Memory, CPU = 100 * (sample.Ticks - old.Ticks) / totalDelta }
+                    ranked[#ranked+1] = { PID = pid, Name = sample.Name, Memory = sample.Memory, CPU = 100 * (sample.Ticks - old.Ticks) / totalDelta }
                 end
             end
         end
@@ -151,7 +160,7 @@ function CPUStats:Update()
     self.CoreIndices = {}
     for index in pairs(samples) do
         if index ~= 0 then
-            self.CoreIndices[#self.CoreIndices + 1] = index
+            self.CoreIndices[#self.CoreIndices+1] = index
         end
     end
     table.sort(self.CoreIndices)

@@ -110,17 +110,12 @@ function WidgetLoader:_loadService(module)
         return self._loadedServices[module]
     end
 
-    local service = require(module)
+    local class = require(module)
 
-    assert(type(service) == "table", module .. " must return a service table")
+    assert(type(class) == "table", module .. " must return a service class")
+    assert(type(class.new) == "function", module .. " must provide a constructor")
 
-    if type(service.new) == "function" then
-        service = service:new()
-    end
-
-    if type(service.Configure) == "function" then
-        service:Configure()
-    end
+    local service = class:new()
 
     self._loadedServices[module] = service
 

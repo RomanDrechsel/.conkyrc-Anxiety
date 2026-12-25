@@ -6,7 +6,7 @@ local LanguageLoader = {
     setting = "Config.Language",
     objectName = "Locale",
     schema = require("loader.customization_schema").language,
-    dateFormats = { ["Locale.ClockFormat"] = true, ["Locale.DateFormat"] = true },
+    dateFormats = { ["Locale.ClockWidget_TimeFormat"] = true, ["Locale.ClickWidget_DateFormat"] = true },
     customDirectory = "customizable/languages",
     builtInDirectory = "lua/buildIn/languages",
     fallback = "en",

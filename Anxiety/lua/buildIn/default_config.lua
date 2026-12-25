@@ -1,5 +1,38 @@
 --- Built-in default user configuration.
 
+--- @class ClockConfig
+--- @field Enabled? boolean -- display clock widget?
+--- @field TimeFormatOverride? string -- format string for the time, overrides the Locale.ClockWidget_TimeFormat
+--- @field DateFormatOverride? string -- format string for the date, overrides the Locale.ClickWidget_DateFormat
+
+--- @class SystemConfig
+--- @field Enabled? boolean -- display system widget?
+
+--- @class CPUConfig
+--- @field Enabled? boolean -- display cpu widget?
+--- @field CoreUsageDecimals? integer -- number of decimals to display usage for each core
+--- @field TotalUsageDecimals? integer -- number of decimals to display the overall usage
+--- @field TemperatureDecimals? integer -- number of decimals to display the overall temperature
+--- @field UseConkyNative? boolean -- use conky's native cpu usage function instead of the custom one
+--- @field DiscoverTemperatureSensorsInterval integer -- how often to scan for temperature sensors in seconds, default is 60
+
+--- @class RAMConfig
+--- @field Enabled? boolean -- display RAM widget?
+--- @field MemoryUsagePrecisions? DataSizePrecisionConfig|integer -- number of decimals to display memory usage
+--- @field MemoryPercentagePrecision? integer -- number of decimals to display the memory usage percentage, default is 1
+
+--- @class GPUConfig
+--- @field Enabled? boolean -- display GPU widget?
+--- @field UtilizationPrecision? integer -- number of decimals to display GPU utilization, default is 2
+--- @field MemoryUsagePrecision? DataSizePrecisionConfig|integer -- number of decimals to display memory usage, overrides global DataSizePrecision
+--- @field MemoryTemperaturePrecision? integer -- number of decimals to display temperature, default is 2
+--- @field PowerConsumptionPrecision? integer -- number of decimals to display power consumption, default is 2
+--- @field PowerConsumptionPercentagePrecision? integer -- number of decimals to display power consumption percentage, default is 1
+--- @field FanSpeedPrecision? integer -- number of decimals to display fan speed (in percent), default is 2
+--- @field Driver? string -- 'nvidia' or 'amd', other manufacturers are not supported
+--- @field VideoCardName? string display as video card name, if nil or empty, an attempt will be made to determine the name
+--- @field AMDGPUAddress? string -- optional PCI address of the AMD GPU to monitor - e.g. '0000:01:00.0'. If nil, the first supported AMD GPU is selected automatically
+
 --- @class DiskConfig
 --- @field Enabled? boolean -- disk widget enabled?
 --- @field Partitions? string[] -- partitions to monitor in disk widget
@@ -20,6 +53,15 @@
 --- @field FallbackCriticalNVMe? number -- estimated critical threshold in Celsius when hardware limits are unavailable
 --- @field TemperatureWarningMargin? number -- early warning margin below the upper threshold in Celsius
 
+--- @class NetworkConfig
+--- @field Enabled? boolean -- display Network widget?
+--- @field Interface? string -- network interface to monitor (e.g. 'eth0' or 'wlan0')
+--- @field DownloadMaxBytesPerSecond? integer -- maximum download speed in bytes per second
+--- @field UploadMaxBytesPerSecond? integer -- maximum upload speed in bytes per second
+--- @field SpeedPrecision? DataSizePrecisionConfig|integer -- number of decimals to display the current speed of up- and download, overrides global DataSizePrecision
+--- @field TrafficPrecision? DataSizePrecisionConfig|integer -- number of decimals to display amount of up- and downloaded traffic, overrides global DataSizePrecision
+--- @field PingPrecision? integer -- number of decimals to display ping, default is 1
+
 --- @class ProcessesConfig
 --- @field Enabled? boolean -- Proccesses widget enabled?
 --- @field UseConkyNative? boolean -- use the native conky values for processes, default is false
@@ -31,45 +73,6 @@
 --- @field TrimPaths? boolean -- trim paths of proccess names, only available with UseConkyNative = false
 --- @field CPUPrecisions? integer -- number of decimals to display cpu usage of a process, overrides global DataSizePrecision, only available with UseConkyNative = false
 --- @field MemoryPrecisions? DataSizePrecisionConfig|integer --  number of decimals to display memory usage of a process, overrides global DataSizePrecision, only available with UseConkyNative = false
-
---- @class ClockConfig
---- @field Enabled? boolean -- display clock widget?
-
---- @class SystemConfig
---- @field Enabled? boolean -- display system widget?
-
---- @class CPUConfig
---- @field Enabled? boolean -- display cpu widget?
---- @field CoreUsageDecimals? integer -- number of decimals to display usage for each core
---- @field TotalUsageDecimals? integer -- number of decimals to display the overall usage
---- @field TemperatureDecimals? integer -- number of decimals to display the overall temperature
---- @field UseConkyNative? boolean -- use conky's native cpu usage function instead of the custom one
-
---- @class RAMConfig
---- @field Enabled? boolean -- display RAM widget?
---- @field MemoryUsagePrecisions? DataSizePrecisionConfig|integer -- number of decimals to display memory usage
---- @field MemoryPercentagePrecision? integer -- number of decimals to display the memory usage percentage, default is 1
-
---- @class NetworkConfig
---- @field Enabled? boolean -- display Network widget?
---- @field Interface? string -- network interface to monitor (e.g. 'eth0' or 'wlan0')
---- @field DownloadMaxBytesPerSecond? integer -- maximum download speed in bytes per second
---- @field UploadMaxBytesPerSecond? integer -- maximum upload speed in bytes per second
---- @field SpeedPrecision? DataSizePrecisionConfig|integer -- number of decimals to display the current speed of up- and download, overrides global DataSizePrecision
---- @field TrafficPrecision? DataSizePrecisionConfig|integer -- number of decimals to display amount of up- and downloaded traffic, overrides global DataSizePrecision
---- @field PingPrecision? integer -- number of decimals to display ping, default is 1
-
---- @class GPUConfig
---- @field Enabled? boolean -- display GPU widget?
---- @field UtilizationPrecision? integer -- number of decimals to display GPU utilization, default is 2
---- @field MemoryUsagePrecision? DataSizePrecisionConfig|integer -- number of decimals to display memory usage, overrides global DataSizePrecision
---- @field MemoryTemperaturePrecision? integer -- number of decimals to display temperature, default is 2
---- @field PowerConsumptionPrecision? integer -- number of decimals to display power consumption, default is 2
---- @field PowerConsumptionPercentagePrecision? integer -- number of decimals to display power consumption percentage, default is 1
---- @field FanSpeedPrecision? integer -- number of decimals to display fan speed (in percent), default is 2
---- @field Driver? string -- 'nvidia' or 'amd', other manufacturers are not supported
---- @field VideoCardName? string display as video card name, if nil or empty, an attempt will be made to determine the name
---- @field AMDGPUAddress? string -- optional PCI address of the AMD GPU to monitor - e.g. '0000:01:00.0'. If nil, the first supported AMD GPU is selected automatically
 
 --- @class DataSizePrecisionConfig -- number of decimals to display for data size, default is 1, if one unit is not set, the decimals of the predecessor is used
 --- @field B? integer -- decimals for bytes
@@ -87,32 +90,49 @@
 --- @field System SystemConfig -- system widget configuration
 --- @field CPU CPUConfig -- cpu widget configuration
 --- @field RAM RAMConfig -- ram widget configuration
---- @field Disk DiskConfig -- disk widget configuration
---- @field Processes ProcessesConfig -- processes widget configuration
---- @field Network NetworkConfig -- network widget configuration
 --- @field GPU GPUConfig -- gpu widget configuration
+--- @field Disk DiskConfig -- disk widget configuration
+--- @field Network NetworkConfig -- network widget configuration
+--- @field Processes ProcessesConfig -- processes widget configuration
 --- @field TemperatureUnit? SupportedTemperatureUnit -- unit for temperature, 'C' for Celsius, 'F' for Fahrenheit, 'K' for Kelvin
 --- @field DecimalSeparator? string -- overrides Locale.DecimalSeparator if set
 --- @field ThousandsSeparator? string -- overrides Locale.ThousandsSeparator if set
 --- @field DataSizePrecision DataSizePrecisionConfig -- number of decimals for data size
-
 return {
     LogPrefix = "[Anxiety] ",
     Language = "en",
     Theme = "theme_nebula",
-    Clock = { Enabled = true },
-    System = { Enabled = true },
+    Clock = {
+        Enabled = true,
+        TimeFormatOverride = nil,
+        DateFormatOverride = nil,
+    },
+    System = {
+        Enabled = true,
+    },
     CPU = {
         Enabled = true,
         CoreUsageDecimals = 0,
         TotalUsageDecimals = 1,
         TemperatureDecimals = 1,
+        DiscoverTemperatureSensorsInterval = 60,
         UseConkyNative = false,
     },
     RAM = {
         Enabled = true,
         MemoryUsagePrecisions = nil,
         MemoryPercentagePrecision = 1,
+    },
+    GPU = {
+        Enabled = true,
+        Driver = "nvidia",
+        UtilizationPrecision = 2,
+        MemoryUsagePrecision = nil,
+        MemoryTemperaturePrecision = 2,
+        PowerConsumptionPrecision = 2,
+        PowerConsumptionPercentagePrecision = 2,
+        FanSpeedPrecision = 2,
+        VideoCardName = nil,
     },
     Disk = {
         Enabled = true,
@@ -134,6 +154,15 @@ return {
         FallbackCriticalNVMe = 85,
         TemperatureWarningMargin = 10,
     },
+    Network = {
+        Enabled = true,
+        Interface = "eno1",
+        DownloadMaxBytesPerSecond = 39321600,
+        UploadMaxBytesPerSecond = 19660800,
+        SpeedPrecision = nil,
+        TrafficPrecision = nil,
+        PingPrecision = 1,
+    },
     Processes = {
         Enabled = true,
         UseConkyNative = false,
@@ -152,26 +181,6 @@ return {
             TiB = 1,
             PiB = 1,
         },
-    },
-    Network = {
-        Enabled = true,
-        Interface = "eno1",
-        DownloadMaxBytesPerSecond = 39321600,
-        UploadMaxBytesPerSecond = 19660800,
-        SpeedPrecision = nil,
-        TrafficPrecision = nil,
-        PingPrecision = 1,
-    },
-    GPU = {
-        Enabled = true,
-        Driver = "nvidia",
-        UtilizationPrecision = 2,
-        MemoryUsagePrecision = nil,
-        MemoryTemperaturePrecision = 2,
-        PowerConsumptionPrecision = 2,
-        PowerConsumptionPercentagePrecision = 2,
-        FanSpeedPrecision = 2,
-        VideoCardName = nil,
     },
     TemperatureUnit = "C",
     DecimalSeparator = nil,

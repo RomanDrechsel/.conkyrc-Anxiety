@@ -1,24 +1,19 @@
---- Contains available CPU temperature readings in Celsius.
---- @class CPU_Temperature
---- @field Current number|nil Current temperature.
---- @field Min number|nil Lower limit.
---- @field Max number|nil Upper limit.
---- @field Critical number|nil Critical limit.
-
 --- @alias CPUStatus "ready"|"loading"|"error"
+
+--- @class CPUTemperatureSensor
+--- @field Input string
+--- @field Prefix string|nil
+--- @field Priority integer
 
 --- Displays processor utilization and temperature.
 --- @class CPU
---- @field CPUName string Processor name.
---- @field CPUCount integer Number of logical CPUs.
+--- @field private _graphMain PieGraph|nil Aggregate CPU ring.
+--- @field private _graphLine LineGraph|nil CPU utilization history.
+--- @field private _graphsSmall PieGraph[]|nil Per-core rings.
 --- @field private _temperature Temperature|nil Cached temperature indicator.
---- @field GraphMain PieGraph|nil Aggregate CPU ring.
---- @field GraphLine LineGraph|nil CPU utilization history.
---- @field GraphsSmall PieGraph[]|nil Per-core rings.
 --- @field private _cpuStats CPUStats Cached CPU statistics service.
---- @field private _configSmallGraph table|nil Per-core graph configuration.
---- @field private _temperatureSensors? { Input: string, Prefix: string|nil, Priority: integer }[] Cached CPU sensor paths.
---- @field private _temperatureDiscoveryTime? integer Last sensor discovery time.
+--- @field private _temperatureSensors CPUTemperatureSensor[] Temperature sensors values
+--- @field private _timerTemperatureDiscovery Timer Timer for temperature sensors discovery.
 --- @field private _initializationTime_Utilization integer Initialization timestamp
 --- @field private _initializationTimeout_Utilization integer Maximum initialization time in seconds, after that, an error message will be displayed instead of loading message
 CPU = {}
@@ -32,44 +27,21 @@ function CPU:new(sercices)
         _cpuStats = sercices.CPUStats,
         _initializationTime_Utilization = os.time(),
         _initializationTimeout_Utilization = 5,
+        _temperatureSensors = {},
+        _timerTemperatureDiscovery = Timer:new(60),
     }, self)
-    cpu.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or ""
-    cpu.CPUCount = tonumber(ReadCli("LC_ALL=C lscpu | grep '^CPU(s):' | awk '{print $2}'") or nil) or 1
 
     if Theme.PieGraph and Theme.PieGraph.Graph and Theme.PieGraph.Graph.StartColor then
         local configMainGraph = TableCopy(Theme.PieGraph)
-        cpu.GraphMain = PieGraph:new(configMainGraph, 90, 170)
-        cpu._configSmallGraph = TableCopy(Theme.PieGraph)
-        cpu._configSmallGraph.Graph.BarWidthPercent = 75
-        if cpu._configSmallGraph.Graph.Label then
-            cpu._configSmallGraph.Graph.Label.FontSize = 12
-        end
-        cpu._configSmallGraph.PaddingPercent = 20
+        cpu._graphMain = PieGraph:new(configMainGraph, 90, 170)
     else
-        cpu.GraphMain = nil
-        cpu._configSmallGraph = nil
+        cpu._graphMain = nil
     end
 
     if Theme.LineGraph and Theme.LineGraph.Graph and Theme.LineGraph.Graph.LineColor and Theme.LineGraph.Graph.LineWidth and Theme.LineGraph.Graph.LineWidth > 0 then
-        cpu.GraphLine = LineGraph:new(Theme.LineGraph, nil, 70)
+        cpu._graphLine = LineGraph:new(Theme.LineGraph, nil, 70)
     end
     return cpu
-end
-
---- Updates CPU utilization before drawing the widget.
-function CPU:Update()
-    if Config.CPU.UseConkyNative ~= true then
-        self.CPUCount = self._cpuStats.CPUCount  -- WIP: remove self.CPUCount
-    end
-
-    if self.GraphMain and Theme.PieGraph.Graph.Label then
-        local temp = self:_getTemperature()
-        local maximum = temp.Max or (temp.Critical and temp.Critical - 5) or 90
-        local critical = temp.Critical or math.max(maximum, 95)
-        self._temperature = Temperature:new(temp.Current, Theme.PieGraph.Graph.Label, maximum, nil, Theme.CPU and Theme.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
-    else
-        self._temperature = nil
-    end
 end
 
 --- Draws the CPU name, utilization and temperature widget and returns the next vertical position.
@@ -80,25 +52,25 @@ function CPU:Display(cr, y)
     y = Draw:Header(cr, Locale.CPUWidget, y)
 
     Draw:Font(cr, Theme.Text.Special)
-    y = select(2, Draw:LeftText(cr, self.CPUName, y))
+    y = select(2, Draw:LeftText(cr, self._cpuStats.CPUName, y))
     y = y + (Theme.Padding * 2)
 
     -- total CPU utilization
-    local util = self.GraphMain and self.GraphLine and self:_utilizationValue(0) or 0
+    local util = self._graphMain and self._graphLine and self:_utilizationValue(0) or 0
 
-    if self.GraphMain then
+    if self._graphMain then
         -- Calculate the core grid dimensions
         local smallGraphWidth = 25
         local smallGraphHeight = 40
         local spacingX = 7
         local spacingY = 7
-        local rx = Theme.MarginX + self.GraphMain.Width + 10
+        local rx = Theme.MarginX + self._graphMain.Width + 10
         local availableWidth = conky_window.width - rx - Theme.MarginX
         local graphsPerRow = math.max(1, math.floor((availableWidth + spacingX) / (smallGraphWidth + spacingX)))
-        local showCores = self._configSmallGraph and self.CPUCount > 1
-        local cpuRows = showCores and math.ceil(self.CPUCount / graphsPerRow) or 0
+        local showCores = self._cpuStats.CPUCount > 1
+        local cpuRows = showCores and math.ceil(self._cpuStats.CPUCount / graphsPerRow) or 0
         local coresHeight = math.max(0, cpuRows * (smallGraphHeight + spacingY) - spacingY)
-        local height = math.max(self.GraphMain.Height, coresHeight) + spacingY
+        local height = math.max(self._graphMain.Height, coresHeight) + spacingY
 
         Draw:FillRect(cr, Theme.MarginX, y, conky_window.width - (2 * Theme.MarginX), height, "#00000060")
 
@@ -107,22 +79,30 @@ function CPU:Display(cr, y)
         if self._temperature then
             labels[#labels+1] = self._temperature
         end
-        self.GraphMain:Draw(cr, Theme.MarginX, y, util, labels)
-        self.GraphsSmall = self.GraphsSmall or {}
+        self._graphMain:Draw(cr, Theme.MarginX, y, util, labels)
+        self._graphsSmall = self._graphsSmall or {}
         if showCores then
-            for i = 1, self.CPUCount do
+            for i = 1, self._cpuStats.CPUCount do
+                local smallGraphConfig = nil
                 local index = Config.CPU.UseConkyNative == true and i or self._cpuStats.CoreIndices[i]
                 local usage = index and self:_utilizationValue(index)
                 if usage then
-                    if not self.GraphsSmall[i] then
-                        self.GraphsSmall[i] = PieGraph:new(self._configSmallGraph, smallGraphWidth, smallGraphHeight)
+                    if not self._graphsSmall[i] then
+                        if not smallGraphConfig then
+                            smallGraphConfig = self:_getSmallGraphConfig()
+                        end
+                        if smallGraphConfig then
+                            self._graphsSmall[i] = PieGraph:new(smallGraphConfig, smallGraphWidth, smallGraphHeight)
+                        else
+                            break
+                        end
                     end
 
                     local column = (i - 1) % graphsPerRow
                     local row = math.floor((i - 1) / graphsPerRow)
                     local dx = rx + column * (smallGraphWidth + spacingX)
                     local dy = y + row * (smallGraphHeight + spacingY)
-                    self.GraphsSmall[i]:Draw(cr, dx, dy, usage, FormatPercentage(usage, Config.CPU.CoreUsageDecimals or 0))
+                    self._graphsSmall[i]:Draw(cr, dx, dy, usage, FormatPercentage(usage, Config.CPU.CoreUsageDecimals or 0))
                 end
             end
 
@@ -138,8 +118,8 @@ function CPU:Display(cr, y)
 
         y = y + height + spacingY
     end
-    if self.GraphLine then
-        y = self.GraphLine:Draw(cr, Theme.MarginX, y, util)
+    if self._graphLine then
+        y = self._graphLine:Draw(cr, Theme.MarginX, y, util)
     end
 
     if util > 0 then
@@ -147,6 +127,15 @@ function CPU:Display(cr, y)
     end
 
     return y
+end
+
+function CPU:Update()
+    if self._graphMain then
+        if self._timerTemperatureDiscovery:Ready() then
+            self:_discoverTemperatureSensors()
+        end
+        self:_updateTemperature()
+    end
 end
 
 --- Returns the utilization of a CPU index using the configured backend.
@@ -223,11 +212,12 @@ local function temperaturePriority(driver, label, index)
 end
 
 --- Discovers CPU-specific temperature sources. Only discovery starts a shell.
+--- @private
 function CPU:_discoverTemperatureSensors()
     self._temperatureSensors = {}
-    self._temperatureDiscoveryTime = os.time()
 
     local paths = ReadCli("for p in /sys/class/hwmon/hwmon*/temp*_input /sys/class/thermal/thermal_zone*/temp; do [ -f \"$p\" ] && printf '%s\\n' \"$p\"; done")
+
     if not paths then
         return
     end
@@ -235,11 +225,13 @@ function CPU:_discoverTemperatureSensors()
     for path in paths:gmatch("[^\r\n]+") do
         local directory, index_s = path:match("^(.+)/temp(%d+)_input$")
         local index = tonumber(index_s)
+
         if directory and index then
             local prefix = directory .. "/temp" .. index
             local driver = (readTemperatureAttribute(directory .. "/name") or ""):lower()
             local label = (readTemperatureAttribute(prefix .. "_label") or ""):lower()
             local priority = temperaturePriority(driver, label, index)
+
             if priority then
                 self._temperatureSensors[#self._temperatureSensors+1] = {
                     Input = path,
@@ -249,8 +241,10 @@ function CPU:_discoverTemperatureSensors()
             end
         else
             directory = path:match("^(.+)/temp$")
+
             if directory then
                 local zone = (readTemperatureAttribute(directory .. "/type") or ""):lower():gsub("_", "-")
+
                 if zone == "x86-pkg-temp" or zone == "cpu-thermal" or zone == "cpu-therm" or zone == "cpu" or zone:match("^cpu%d+%-thermal$") or zone:match("^cpu%d+%-therm$") or zone == "soc-thermal" or zone == "soc-therm" then
                     self._temperatureSensors[#self._temperatureSensors+1] = {
                         Input = path,
@@ -262,13 +256,13 @@ function CPU:_discoverTemperatureSensors()
     end
 end
 
---- Returns the hottest valid reading among the best available CPU sensor type.
+--- Updates the CPU temperature property.
 --- @private
---- @return CPU_Temperature temperature
-function CPU:_getTemperature()
-    local now = os.time()
-    if not self._temperatureSensors or not self._temperatureDiscoveryTime or now < self._temperatureDiscoveryTime or now - self._temperatureDiscoveryTime >= 60 then
-        self:_discoverTemperatureSensors()
+function CPU:_updateTemperature()
+    self._temperature = nil
+
+    if #self._temperatureSensors == 0 then
+        return
     end
 
     local best = nil
@@ -277,6 +271,7 @@ function CPU:_getTemperature()
     for _, sensor in ipairs(self._temperatureSensors) do
         if not best or sensor.Priority <= best.Priority then
             local value = readTemperatureValue(sensor.Input)
+
             if value ~= nil and (not best or sensor.Priority < best.Priority or (current ~= nil and value > current)) then
                 best = sensor
                 current = value
@@ -285,30 +280,30 @@ function CPU:_getTemperature()
     end
 
     if not best then
-        return { Current = nil, Min = nil, Max = nil, Critical = nil }
+        return
     end
 
     local maximum = best.Prefix and readTemperatureValue(best.Prefix .. "_max") or nil
     local critical = best.Prefix and readTemperatureValue(best.Prefix .. "_crit") or nil
+
     if maximum and maximum <= 0 then
         maximum = nil
     end
+
     if critical and critical <= 0 then
         critical = nil
     end
 
-    return {
-        Current = current,
-        Min = best.Prefix and readTemperatureValue(best.Prefix .. "_min") or nil,
-        Max = maximum,
-        Critical = critical,
-    }
+    maximum = maximum or (critical and critical - 5) or 90
+    critical = critical or math.max(maximum, 95)
+
+    self._temperature = Temperature:new(current, Theme.PieGraph.Graph.Label, maximum, nil, Theme.CPU and Theme.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
 end
 
 --- Creates the linegraph for cpu usage
 --- @private
 function CPU:_configureLineGraph()
-    self.GraphLine = nil
+    self._graphLine = nil
     local graph = Theme.LineGraph and Theme.LineGraph.Graph
     if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
         local styles = Theme.GPU and Theme.GPU.LineGraph or {}
@@ -337,6 +332,23 @@ function CPU:_getUtilizationStatus()
     end
 
     return "error"
+end
+
+--- returns the configuration for small pie graphs
+--- @private
+--- @return PieGraphTheme|nil config
+function CPU:_getSmallGraphConfig()
+    if not Theme.PieGraph then
+        return nil
+    end
+
+    local config = TableCopy(Theme.PieGraph)
+    config.Graph.BarWidthPercent = 75
+    if config.Graph.Label then
+        config.Graph.Label.FontSize = 12
+    end
+    config.PaddingPercent = 20
+    return config
 end
 
 return CPU

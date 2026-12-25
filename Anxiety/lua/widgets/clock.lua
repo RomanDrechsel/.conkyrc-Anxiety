@@ -4,8 +4,7 @@ Clock = {}
 Clock.__index = Clock
 
 function Clock:new()
-    local c = setmetatable({}, self)
-    return c
+    return setmetatable({}, self)
 end
 
 --- Draws the clock and date widget and returns the next vertical position.
@@ -16,13 +15,13 @@ function Clock:Display(cr, y)
     os.setlocale(Locale.Locale, "all")
     if Theme.Clock then
         Draw:Font(cr, Theme.Clock)
-        _, y = Draw:CenterText(cr, tostring(os.date(Locale.ClockFormat)), y)
+        _, y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.TimeFormatOverride) or Locale.ClockWidget_TimeFormat or "%I:%M:%S%p")), y)
     end
 
     if Theme.Date then
         Draw:Font(cr, Theme.Date)
         y = y + 8
-        _, y = Draw:CenterText(cr, tostring(os.date(Locale.DateFormat)), y)
+        _, y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.DateFormatOverride) or Locale.ClockWidget_DateFormat or "%A, %B %d. %Y")), y)
     end
 
     return y

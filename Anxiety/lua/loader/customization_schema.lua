@@ -3,6 +3,7 @@ return {
     ["config"] = {
         ["CPU"] = {
             ["CoreUsageDecimals"] = "integer?",
+            ["DiscoverTemperatureSensorsInterval"] = "number",
             ["Enabled"] = "boolean?",
             ["TemperatureDecimals"] = "integer?",
             ["TotalUsageDecimals"] = "integer?",
@@ -161,14 +162,17 @@ return {
     },
     ["language"] = {
         ["CPUWidget"] = "string",
-        ["ClockFormat"] = "string",
+        ["CPUWidget_Loading"] = "string",
+        ["CPUWidget_NoData"] = "string",
+        ["ClockWidget_DateFormat"] = "string",
+        ["ClockWidget_TimeFormat"] = "string",
         ["DataSize_B"] = "string",
         ["DataSize_GiB"] = "string",
         ["DataSize_KiB"] = "string",
         ["DataSize_MiB"] = "string",
         ["DataSize_PiB"] = "string",
         ["DataSize_TiB"] = "string",
-        ["DateFormat"] = "string",
+        ["DecimalSeparator"] = "string",
         ["DiskWidget"] = "string",
         ["GPUWidget_AMD"] = "string",
         ["GPUWidget_Fan"] = "string",
@@ -184,6 +188,7 @@ return {
         ["NetworkWidget_Ping"] = "string",
         ["ProcessesWidget"] = "string",
         ["ProcessesWidget_CPU"] = "string",
+        ["ProcessesWidget_Loading"] = "string",
         ["ProcessesWidget_MEM"] = "string",
         ["ProcessesWidget_Name"] = "string",
         ["ProcessesWidget_NoData"] = "string",
@@ -195,6 +200,7 @@ return {
         ["SystemWidget_Host"] = "string",
         ["SystemWidget_Processes"] = "string",
         ["SystemWidget_Uptime"] = "string",
+        ["ThousandsSeparator"] = "string",
     },
     ["theme"] = {
         ["BarGraph?"] = {
@@ -222,6 +228,14 @@ return {
             ["Radius"] = "number?",
         },
         ["CPU?"] = {
+            ["LineGraph"] = {
+                ["Utilization"] = {
+                    ["Background"] = "color",
+                    ["LineColor"] = "color",
+                    ["LineWidth"] = "number",
+                    ["Scale"] = "number",
+                },
+            },
             ["TemperatureColors?"] = {
                 ["CriticalColor"] = "string",
                 ["DefaultColor"] = "color",

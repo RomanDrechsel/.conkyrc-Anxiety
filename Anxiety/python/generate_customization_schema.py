@@ -224,7 +224,11 @@ def validate_schema_rule(value, path):
     if isinstance(value, dict):
         if "$union" in value:
             alternatives = value["$union"]
-            if set(value) != {"$union"} or not isinstance(alternatives, list) or len(alternatives) < 2:
+            if (
+                set(value) != {"$union"}
+                or not isinstance(alternatives, list)
+                or len(alternatives) < 2
+            ):
                 raise ValueError(f"Expected at least two union alternatives at {path}")
             for index, alternative in enumerate(alternatives, 1):
                 validate_schema_rule(alternative, f"{path}.$union[{index}]")
@@ -375,7 +379,9 @@ def build_schema(reference, rules):
 def lua_table(fields, depth=0):
     indent = "    " * depth
     lines = ["{"]
-    entries = sorted(fields.items()) if isinstance(fields, dict) else enumerate(fields, 1)
+    entries = (
+        sorted(fields.items()) if isinstance(fields, dict) else enumerate(fields, 1)
+    )
     for key, value in entries:
         name = f"[{json.dumps(key, ensure_ascii=False)}]"
         rendered = (
