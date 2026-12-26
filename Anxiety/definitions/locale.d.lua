@@ -1,0 +1,43 @@
+--- @meta
+
+--- @class LocaleClass
+--- @field Locale string Locale for the clock widget.<escape><br><br></escape>[See english documentation](https://www.lua.org/manual/5.4/manual.html#pdf-os.setlocale)<escape><br></escape>[See german documentation](https://www.lua.org/manual/5.1/de/manual.html#pdf-os.setlocale)<escape><br><br></escape>See `locale -a` for all supported locales on your system
+--- @field ClockWidget_TimeFormat string Time format for the clock widget.<escape><br><br></escape>[See english documentation](https://cppreference.net/c/chrono/strftime.html#Format_string)<escape><br></escape>[See german documentation](https://de.cppreference.net/c/chrono/strftime.html#Format_string)<escape><br><br></escape>not all formatting placeholders are supported.
+--- @field ClockWidget_DateFormat string Date format for the clock widget.<escape><br><br></escape>[See english documentation](https://cppreference.net/c/chrono/strftime.html#Format_string)<escape><br></escape>[See german documentation](https://de.cppreference.net/c/chrono/strftime.html#Format_string)<escape><br><br></escape>not all formatting placeholders are supported.
+--- @field SystemWidget string System widget title.
+--- @field SystemWidget_Host string Host and user.
+--- @field SystemWidget_Uptime string Uptime.
+--- @field SystemWidget_Processes string Processes.
+--- @field CPUWidget string CPU widget title.
+--- @field CPUWidget_NoData string No data message.
+--- @field CPUWidget_Loading string Loading message.
+--- @field RAMWidget string RAM widget title.
+--- @field RAMWidget_Memory string Memory.
+--- @field RAMWidget_Swap string Swap.
+--- @field GPUWudget_Nvidia string Nvidia GPU widget title.
+--- @field GPUWudget_AMD string AMD GPU widget title.
+--- @field GPUWidget_Usage string Usage.
+--- @field GPUWidget_Memory string Memory usage.
+--- @field GPUWidget_Fan string Fan speed.
+--- @field GPUWidget_Power string Power usage.
+--- @field DiskWidget string Disk widget title.
+--- @field NetworkWidget string Network widget title.
+--- @field NetworkWidget_ExternalIP string External IP address.
+--- @field NetworkWidget_Ping string Ping speed.
+--- @field NetworkWidget_NoNetwork string No network message.
+--- @field ProcessesWidget string Processes widget title.
+--- @field ProcessesWidget_CPU string CPU usage.
+--- @field ProcessesWidget_Name string Process name.
+--- @field ProcessesWidget_PID string Process ID.
+--- @field ProcessesWidget_MEM string Memory usage.
+--- @field ProcessesWidget_NoData string No data message.
+--- @field ProcessesWidget_Loading string Loading message.
+--- @field NA string Not available.
+--- @field DataSize_B string Data size unit for bytes.
+--- @field DataSize_KiB string Data size unit for kilobytes.
+--- @field DataSize_MiB string Data size unit for megabytes.
+--- @field DataSize_GiB string Data size unit for gigabytes.
+--- @field DataSize_TiB string Data size unit for terabytes.
+--- @field DataSize_PiB string Data size unit for petabytes.
+--- @field DecimalSeparator string Decimal separator for numbers.
+--- @field ThousandsSeparator string Thousands separator for numbers.

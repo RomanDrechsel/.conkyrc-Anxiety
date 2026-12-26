@@ -44,7 +44,8 @@ local themeLoader = require("loader.theme_loader")
 --- @type DefaultTheme
 Theme = themeLoader:load(root, Config.Theme, Config)
 
--- load locale
+-- load
+--- @class LoadedLocaleClass: LocaleClass
 Locale = require("loader.language_loader"):load(root, Config.Language)
 
 Log("Using localization: '" .. Config.Language .. "'")
