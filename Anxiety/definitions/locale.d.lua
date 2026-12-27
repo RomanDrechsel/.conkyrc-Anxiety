@@ -1,6 +1,6 @@
 --- @meta
 
---- @class LocaleClass
+--- @class LocaleClass multi-language support for Anxiety.
 --- @field Locale string Locale for the clock widget.<escape><br><br></escape>[See english documentation](https://www.lua.org/manual/5.4/manual.html#pdf-os.setlocale)<escape><br></escape>[See german documentation](https://www.lua.org/manual/5.1/de/manual.html#pdf-os.setlocale)<escape><br><br></escape>See `locale -a` for all supported locales on your system
 --- @field ClockWidget_TimeFormat string Time format for the clock widget.<escape><br><br></escape>[See english documentation](https://cppreference.net/c/chrono/strftime.html#Format_string)<escape><br></escape>[See german documentation](https://de.cppreference.net/c/chrono/strftime.html#Format_string)<escape><br><br></escape>not all formatting placeholders are supported.
 --- @field ClockWidget_DateFormat string Date format for the clock widget.<escape><br><br></escape>[See english documentation](https://cppreference.net/c/chrono/strftime.html#Format_string)<escape><br></escape>[See german documentation](https://de.cppreference.net/c/chrono/strftime.html#Format_string)<escape><br><br></escape>not all formatting placeholders are supported.
@@ -14,8 +14,8 @@
 --- @field RAMWidget string RAM widget title.
 --- @field RAMWidget_Memory string Memory.
 --- @field RAMWidget_Swap string Swap.
---- @field GPUWudget_Nvidia string Nvidia GPU widget title.
---- @field GPUWudget_AMD string AMD GPU widget title.
+--- @field GPUWidget_Nvidia string Nvidia GPU widget title.
+--- @field GPUWidget_AMD string AMD GPU widget title.
 --- @field GPUWidget_Usage string Usage.
 --- @field GPUWidget_Memory string Memory usage.
 --- @field GPUWidget_Fan string Fan speed.

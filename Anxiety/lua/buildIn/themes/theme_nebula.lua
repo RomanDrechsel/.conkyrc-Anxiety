@@ -1,5 +1,3 @@
---- Built-in Nebula theme styles and temperature color profiles.
-
 --- Defines the built-in Nebula theme's configuration structure.
 --- @class DefaultTheme
 --- @field WindowBackgroundImage? string Optional background image path.
@@ -54,12 +52,11 @@
 --- @field Background string Area fill color.
 
 --- @class LineGraphTheme
---- @field HistoryCount number Number of retained samples.
+--- @field MaxSamples? integer Number of retained samples.
 --- @field DefaultHeight number Default graph height.
 --- @field Background string Graph background color.
 --- @field Radius number Corner radius.
 --- @field Gradient boolean Whether to use a gradient.
---- @field ShowLastPoint boolean Whether to show the last point.
 --- @field Graph LineStyle
 --- @field Border GraphBorder
 --- @field Grid GraphGrid
@@ -104,6 +101,7 @@
 --- @field TemperatureColors TemperatureColorsProfile
 
 --- @class CPUTheme
+--- @field LineGraph { Utilization: LineStyle, Memory: LineStyle }
 --- @field TemperatureColors TemperatureColorsProfile
 
 --- @class ProcessesTheme
@@ -182,12 +180,11 @@ Theme = {
 
     -- Historical line graph defaults.
     LineGraph = {
-        HistoryCount = 90,
+        MaxSamples = nil,
         DefaultHeight = 100,
         Background = "#14243ACC",
         Radius = 6,
         Gradient = true,
-        ShowLastPoint = true,
         Graph = {
             Scale = 100,
             LineColor = colors.Cyan,

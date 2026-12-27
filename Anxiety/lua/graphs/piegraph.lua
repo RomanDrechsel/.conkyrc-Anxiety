@@ -1,24 +1,26 @@
 --- Renders a value as a circular utilization ring.
 --- @class PieGraph
---- @field Config table Independent graph settings copied from the theme.
+--- @field Theme PieGraphTheme Independent graph settings copied from the theme.
 --- @field Data table Instance data table.
 --- @field Width number Graph width.
 --- @field Height number Graph height.
 --- @field Radius number|nil Calculated outer radius.
 --- @field BarWidth number|nil Calculated ring thickness.
-PieGraph = { Width = 100, Height = 100 }
+PieGraph = {}
 PieGraph.__index = PieGraph
 
 --- Creates a ring graph with independent configuration.
---- @param config table|nil Optional graph configuration.
+--- @param theme table|nil Optional graph configuration.
 --- @param width number|nil Optional graph width in pixels.
 --- @param height number|nil Optional graph height in pixels.
 --- @return PieGraph instance
-function PieGraph:new(config, width, height)
-    local o = setmetatable({ Data = {} }, self)
-    o:_setConfig(config or Theme.PieGraph)
-    o.Width = width or o.Config.DefaultSize or o.Width
-    o.Height = height or o.Height
+function PieGraph:new(theme, width, height)
+    local o = setmetatable({
+        Data = {},
+        Theme = TableMerge(Theme.PieGraph, theme),
+    }, self)
+    o.Width = width or o.Theme.DefaultSize or 100
+    o.Height = height or o.Width
     return o
 end
 
@@ -26,8 +28,8 @@ end
 --- @private
 --- @param config table|nil Graph configuration to copy.
 function PieGraph:_setConfig(config)
-    self.Config = TableCopy(config or Theme.PieGraph or {})
-    self.Config.Graph = self.Config.Graph or {}
+    self.Theme = TableCopy(config or Theme.PieGraph or {})
+    self.Theme.Graph = self.Theme.Graph or {}
 end
 
 --- Draws a ring graph with optional value and labels.
@@ -38,14 +40,14 @@ end
 --- @param label GraphLabel|GraphLabels|nil Optional label or list of labels below the ring.
 --- @return number|nil y
 function PieGraph:Draw(cr, x, y, data, label)
-    local graph = self.Config.Graph or {}
+    local graph = self.Theme.Graph or {}
     local width, height = GraphStyle.number(self.Width, 0), GraphStyle.number(self.Height, 0)
 
     if not width or width <= 0 or not height or height <= 0 or not graph.StartColor then
         return
     end
 
-    local size = math.min(width, height) * (1 - Clamp(GraphStyle.number(self.Config.PaddingPercent, 5), 0, 95) / 100)
+    local size = math.min(width, height) * (1 - Clamp(GraphStyle.number(self.Theme.PaddingPercent, 5), 0, 95) / 100)
     local radius = size / 2
     local thickness = radius * Clamp(GraphStyle.number(graph.BarWidthPercent, 22), 1, 100) / 100
     local r = radius - thickness / 2
@@ -85,7 +87,7 @@ function PieGraph:Draw(cr, x, y, data, label)
     end
 
     -- draw bar border
-    local border = self.Config.Border or {}
+    local border = self.Theme.Border or {}
     local borderWidth = Clamp(GraphStyle.number(border.LineWidth, 0), 0, thickness)
     if borderWidth > 0 and border.Color then
         Draw:Color(cr, border.Color)

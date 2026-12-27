@@ -14,13 +14,13 @@
 
 --- Tracks interface counters, public IP and network latency.
 --- @class NET
---- @field CurrentIP string Current public IP text.
---- @field CurrentPing number|nil Latency in milliseconds or a negative sentinel.
---- @field Graph LineGraph|nil Network transfer history.
+--- @field private _currentIP string Current public IP text.
+--- @field private _currentPing number|nil Latency in milliseconds or a negative sentinel.
+--- @field private _graphLine LineGraph|nil Network transfer history.
 --- @field private _lastInet number|nil Last successful connection timestamp.
 --- @field private _timerIP Timer IP refresh timer.
 --- @field private _timerPing Timer Latency refresh timer.
---- @field private _json NetworkTraffic|nil Latest traffic statistics.
+--- @field private _networkTraffic NetworkTraffic|nil Latest traffic statistics.
 --- @field private _lastTraffic NetworkCounterSample|nil Previous counter sample.
 NET = {}
 NET.__index = NET
@@ -29,11 +29,11 @@ NET.__index = NET
 --- @return NET instance
 function NET:new()
     local net = setmetatable({
-        CurrentIP = Locale.NA,
-        CurrentPing = -1,
+        _currentIP = Locale.NA,
+        _currentPing = -1,
         _lastInet = nil,
-        _json = nil,
-        Graph = nil,
+        _networkTraffic = nil,
+        _graphLine = nil,
         _timerIP = Timer:new(60),
         _timerPing = Timer:new(5),
     }, self)
@@ -41,7 +41,7 @@ function NET:new()
     net:_getIP()
     net:_getPing()
 
-    net._json = nil
+    net._networkTraffic = nil
     local styles = Theme.NetworkLineGraph or {}
     if Theme.LineGraph and Theme.LineGraph.Graph and Config.Network.Interface then
         local lines = {}
@@ -57,9 +57,11 @@ function NET:new()
             end
         end
         if next(lines) then
-            net.Graph = LineGraph:new(nil, nil, 70)
-            net.Graph.Lines = lines
-            net.Graph.CompleteSeriesStyles = true
+            net._graphLine = LineGraph:new({
+                MaxSamples = Config.Network.LineGraphMaxSamples,
+            }, nil, 70)
+            net._graphLine.Lines = lines
+            net._graphLine.CompleteSeriesStyles = true
         end
     end
     return net
@@ -73,14 +75,14 @@ function NET:Display(cr, y)
     y = Draw:Header(cr, Locale.NetworkWidget, y)
 
     y = Draw:Row(cr, y, Locale.NetworkWidget_ExternalIP, Theme.Text.Label, nil, nil, Locale.NetworkWidget_Ping, nil)
-    y = Draw:Row(cr, y, self.CurrentIP, Theme.Text.Large, nil, nil, self:Ping(), nil)
+    y = Draw:Row(cr, y, self._currentIP, Theme.Text.Large, nil, nil, self:_formatPing(), nil)
 
-    if self._json then
-        local down = self._json["speed_down"]
-        local up = self._json["speed_up"]
+    if self._networkTraffic then
+        local down = self._networkTraffic["speed_down"]
+        local up = self._networkTraffic["speed_up"]
 
-        local totalDown = self._json["total_down"]
-        local totalUp = self._json["total_up"]
+        local totalDown = self._networkTraffic["total_down"]
+        local totalUp = self._networkTraffic["total_up"]
 
         local styles = Theme.NetworkLineGraph or {}
         local downFont = styles.Download and styles.Download.Text
@@ -97,11 +99,11 @@ function NET:Display(cr, y)
             ["up"] = up,
         }
 
-        if self.Graph then
+        if self._graphLine then
             for key in pairs(data) do
-                if not self.Graph.Lines[key] then data[key] = nil end
+                if not self._graphLine.Lines[key] then data[key] = nil end
             end
-            y = self.Graph:Draw(cr, Theme.MarginX, y + 5, data)
+            y = self._graphLine:Draw(cr, Theme.MarginX, y + 5, data)
         end
     end
 
@@ -122,12 +124,14 @@ function NET:Update()
 end
 
 --- Formats latency or the duration since the last successful connection.
+--- @private
 --- @return string text
-function NET:Ping()
-    if self.CurrentPing and self.CurrentPing >= 0 then
-        return FormatNumber(self.CurrentPing, Config.Network.PingPrecision or 1) .. " ms"
+function NET:_formatPing()
+    if self._currentPing and self._currentPing >= 0 then
+        return FormatNumber(self._currentPing, Config.Network.PingPrecision or 1) .. " ms"
     end
 
+    -- if no internet connection is available, print how long no connection has been available unitl now.
     local ret = Locale.NetworkWidget_NoNetwork
     if not self._lastInet then
         self._lastInet = tonumber(ReadFromCacheFile("inet"))
@@ -151,9 +155,9 @@ end
 function NET:_getIP()
     local ip = ReadCli("curl -s https://ipinfo.io/ip")
     if ip then
-        self.CurrentIP = ip
+        self._currentIP = ip
     else
-        self.CurrentIP = Locale.NA
+        self._currentIP = Locale.NA
     end
 end
 
@@ -163,12 +167,12 @@ function NET:_getPing()
     local ping = tonumber(ReadCli("LC_ALL=C ping -c 1 -q -w 1 google.com 2>/dev/null | awk -F'/' '/^rtt/ {print $5}'"))
 
     if ping and ping >= 0 then
-        self.CurrentPing = ping
+        self._currentPing = ping
         self._lastInet = os.time()
 
         WriteToCacheFile("inet", self._lastInet)
     else
-        self.CurrentPing = -1
+        self._currentPing = -1
     end
 end
 
@@ -226,7 +230,7 @@ function NET:_getTraffic()
     local interface = Config.Network and Config.Network.Interface
 
     if not interface or interface == "" then
-        self._json = nil
+        self._networkTraffic = nil
         self._lastTraffic = nil
         return
     end
@@ -235,7 +239,7 @@ function NET:_getTraffic()
     local now = self:_getTimestamp()
 
     if not received or not transmitted or not now then
-        self._json = nil
+        self._networkTraffic = nil
         self._lastTraffic = nil
         return
     end
@@ -266,7 +270,7 @@ function NET:_getTraffic()
     }
 
     -- Preserve the existing data structure
-    self._json = {
+    self._networkTraffic = {
         speed_down = speedDown,
         speed_up = speedUp,
         total_down = received,

@@ -5,25 +5,23 @@
 --- @field CompleteSeriesStyles boolean|nil Use per-series styles without inheriting optional visual fields.
 --- @field Width number|nil Explicit graph width.
 --- @field Height number|nil Explicit graph height.
---- @field Config table Independent graph settings copied from the theme.
-LineGraph = { Data = {}, Lines = {}, Width = nil, Height = nil, Config = {} }
+--- @field Theme LineGraphTheme Independent graph settings copied from the theme.
+LineGraph = {}
 LineGraph.__index = LineGraph
 
 --- Creates a history graph with independent configuration.
---- @param config table|nil Optional graph overrides.
+--- @param theme table|nil Optional graph overrides.
 --- @param width number|nil Graph width; nil uses available width.
 --- @param height number|nil Graph height; nil uses the configured default.
 --- @return LineGraph instance
-function LineGraph:new(config, width, height)
-    local o = setmetatable({
+function LineGraph:new(theme, width, height)
+    return setmetatable({
         Data = {},
         Lines = {},
         Width = width,
         Height = height,
-        Config = TableMerge(Theme.LineGraph, config),
+        Theme = TableMerge(Theme.LineGraph, theme),
     }, self)
-
-    return o
 end
 
 --- Appends samples to the history and renders all configured series.
@@ -44,13 +42,14 @@ function LineGraph:Draw(cr, x, y, data)
 
     local height = GraphStyle.number(self.Height, 0)
     if height <= 0 then
-        height = GraphStyle.number(self.Config.DefaultHeight, 100)
+        height = GraphStyle.number(self.Theme.DefaultHeight, 100)
     end
     if width <= 0 or height <= 0 then
         return y
     end
 
-    local count = math.max(2, math.min(120, math.floor(width), math.floor(GraphStyle.number(self.Config.HistoryCount, 10))))
+    local maxsamples = (self.Theme and self.Theme.MaxSamples) or (Config.LineGraph and Config.LineGraph.MaxSamples) or 120
+    local count = math.max(2, math.min(math.floor(width), math.floor(maxsamples)))
     if data == nil then
         data = {}
     elseif type(data) ~= "table" then
@@ -64,7 +63,9 @@ function LineGraph:Draw(cr, x, y, data)
     local keys = {}
     for key, history in pairs(self.Data) do
         history[#history+1] = GraphStyle.number(data[key], 0)
-        while #history > count do table.remove(history, 1) end
+        while #history > count do
+            table.remove(history, 1)
+        end
         keys[#keys+1] = key
     end
 
@@ -72,11 +73,11 @@ function LineGraph:Draw(cr, x, y, data)
     table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
     cairo_save(cr)
 
-    GraphStyle.frame(cr, x, y, width, height, self.Config)
-    GraphStyle.grid(cr, x, y, width, height, self.Config)
+    GraphStyle.frame(cr, x, y, width, height, self.Theme)
+    GraphStyle.grid(cr, x, y, width, height, self.Theme)
 
     local series = {}
-    local baseGraph = self.Config.Graph or {}
+    local baseGraph = self.Theme.Graph or {}
     for _, key in ipairs(keys) do
         local history = self.Data[key]
         local line = self.Lines[key]
@@ -99,8 +100,7 @@ function LineGraph:Draw(cr, x, y, data)
             scale = fallbackScale
         end
         local lw = Clamp(GraphStyle.number(style.LineWidth, 1), 0, math.min(width, height))
-        local dot = (style.ShowLastPoint == true or (style.ShowLastPoint == nil and self.Config.ShowLastPoint == true)) and lw > 0
-        local inset = math.min(math.min(width, height) / 2, math.max(lw / 2, dot and math.max(2, lw * 1.4) or 0))
+        local inset = lw / 2
         local left, right = x + inset, x + width - inset
         local top, bottom = y + inset, y + height - inset
         local step = (right - left) / (count - 1)
@@ -109,7 +109,7 @@ function LineGraph:Draw(cr, x, y, data)
             points[i] = { right - (#history - i) * step, bottom - (bottom - top) * Clamp(value / scale, 0, 1) }
         end
 
-        series[#series+1] = { points = points, style = style, lw = lw, dot = dot }
+        series[#series+1] = { points = points, style = style, lw = lw }
         if style.Background and #points > 1 then
             cairo_new_path(cr)
             cairo_move_to(cr, points[1][1], y + height)
@@ -118,7 +118,7 @@ function LineGraph:Draw(cr, x, y, data)
             end
             cairo_line_to(cr, points[#points][1], y + height)
             cairo_close_path(cr)
-            if self.Config.Gradient == true and style.Gradient ~= false then
+            if self.Theme.Gradient == true and style.Gradient ~= false then
                 GraphStyle.gradient(cr, x, y, x, y + height, style.Background, nil, true)
             else
                 Draw:Color(cr, style.Background)
@@ -139,13 +139,9 @@ function LineGraph:Draw(cr, x, y, data)
             cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND)
             cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND)
             cairo_stroke(cr)
-            if s.dot then
-                local last = s.points[#s.points]
-                cairo_new_path(cr); cairo_arc(cr, last[1], last[2], math.max(2, s.lw * 1.4), 0, 2 * math.pi); cairo_fill(cr)
-            end
         end
     end
     cairo_restore(cr)
-    cairo_save(cr); GraphStyle.border(cr, x, y, width, height, self.Config); cairo_restore(cr)
+    cairo_save(cr); GraphStyle.border(cr, x, y, width, height, self.Theme); cairo_restore(cr)
     return y + height
 end

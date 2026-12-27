@@ -1,19 +1,18 @@
 --- Tracks configured filesystem usage and renders storage bars.
 --- @class Disk
---- @field Graphs table<string, BarGraph> Partition usage graphs.
---- @field Storage Storage Cached physical device data.
+--- @field private _graphs table<string, BarGraph> Partition usage graphs.
+--- @field private _storage Storage Cached physical device data.
 local Disk = {}
 Disk.__index = Disk
 
 --- Initializes the Disk name, utilization and temperature widget.
---- @param sercices table Disk statistics service.
+--- @param services table Disk statistics service.
 --- @return Disk instance
-function Disk:new(sercices)
-    local o = setmetatable({
-        Graphs = {},
-        Storage = sercices.Storage,
+function Disk:new(services)
+    return setmetatable({
+        _graphs = {},
+        _storage = services.Storage,
     }, self)
-    return o
 end
 
 --- Draws configured filesystems and their physical drive details.
@@ -39,7 +38,7 @@ function Disk:Display(cr, y)
     end
 
     for _, part in ipairs(partitions) do
-        local data = self.Storage:UsageForMount(part)
+        local data = self._storage:UsageForMount(part)
         if data then
             local usage = self:_formatUsage(data.used, data.size)
             if usage then
@@ -53,13 +52,13 @@ function Disk:Display(cr, y)
                     if barOnNewLine then
                         barY = yt + Theme.Padding
                     end
-                    self.Graphs[part] = self.Graphs[part] or BarGraph:new(Theme.BarGraph)
-                    yb = self.Graphs[part]:Draw(cr, barX, barY + 6, data.percent)
+                    self._graphs[part] = self._graphs[part] or BarGraph:new(Theme.BarGraph)
+                    yb = self._graphs[part]:Draw(cr, barX, barY + 6, data.percent)
                 end
 
                 y = math.max(yt, yb) + Theme.Padding
 
-                local temperature = config.ShowTemperature == true and self.Storage:TemperatureForMount(part) or nil
+                local temperature = config.ShowTemperature == true and self._storage:TemperatureForMount(part) or nil
                 local y1 = Draw:Row(cr, y, usage, Theme.Text.Info, nil, nil, data.percentStr, nil)
                 if temperature then
                     temperature.Font = Theme.Text.Info
@@ -72,7 +71,7 @@ function Disk:Display(cr, y)
                     y = y1
                 end
 
-                for _, device in ipairs(self.Storage:ForMount(part)) do
+                for _, device in ipairs(self._storage:ForMount(part)) do
                     y = self:_drawDevice(cr, y, device, config)
                 end
 

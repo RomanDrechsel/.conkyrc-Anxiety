@@ -1,44 +1,49 @@
 --- Displays operating system, hostname, kernel and user details.
 --- @class System
---- @field System string|nil Operating system name.
---- @field Host string|nil Hostname.
---- @field Kernel string|nil Kernel release.
---- @field User string|nil Current user.
---- @field Processes string|nil Reserved process information.
---- @field Uptime string|nil Reserved uptime information.
-System = { System = nil, Host = nil, Kernel = nil, User = nil, Processes = nil, Uptime = nil }
+--- @field private _operatingSystem string Operating system name.
+--- @field private _host string Hostname.
+--- @field private _kernel string Kernel release.
+--- @field private _user string Current user.
+--- @field private _formatUptime string Reserved uptime information.
+System = {}
+System.__index = System
 
 --- Initializes the host and system information widget.
 --- @return System instance
 function System:new()
+    local s = setmetatable({
+        _operatingSystem = "",
+        _uptime = Locale.NA,
+    }, self)
+
     local sys = ReadCli("hostnamectl | grep \"Operating System:\"")
     if sys then
-        self.System = sys:match("Operating System:%s+(.-)%s+%(")
+        s._operatingSystem = sys:match("Operating System:%s+(.-)%s+%(")
     end
 
-    if IsEmpty(self.System) then
-        self.System = ReadCli("cat /etc/os-release | grep PRETTY_NAME | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
+    if IsEmpty(s._operatingSystem) then
+        s._operatingSystem = ReadCli("cat /etc/os-release | grep PRETTY_NAME | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'") or Locale.NA
     end
 
     local version = ReadCli("cat /etc/lsb-release | grep DISTRIB_RELEASE | awk -F'\"' '{gsub(/\\(.*)/, \"\", $2); gsub(/\\(.*)/, \"\", $2); print $2}'")
     if version then
-        self.System = self.System .. " " .. version
+        s._operatingSystem = s._operatingSystem and (s._operatingSystem .. " ") or "" .. version
     end
+
+    s._operatingSystem = (s._operatingSystem and Trim(s._operatingSystem)) or Locale.NA
 
     local uname = ReadCli("uname -a")
     if uname then
         local _, host, kernel = uname:match("(%S+)%s+(%S+)%s+(%S+)")
-        if host then
-            self.Host = Trim(host)
-        end
-        if kernel then
-            self.Kernel = Trim(kernel)
-        end
+        self._host = (host and Trim(host)) or Locale.NA
+        self._kernel = (kernel and Trim(kernel)) or Locale.NA
     end
 
-    self.User = ReadCli("whoami")
+    self._host = self._host or Locale.NA
+    self._kernel = self._kernel or Locale.NA
+    self._user = ReadCli("whoami") or Locale.NA
 
-    return self
+    return s
 end
 
 --- Draws the host and system information widget and returns the next vertical position.
@@ -49,16 +54,16 @@ function System:Display(cr, y)
     y = Draw:Header(cr, Locale.SystemWidget, y)
 
     -- System + Kernel
-    y = Draw:Row(cr, y, self.System, Theme.Text.Label, nil, nil, self.Kernel, Theme.Text.Info)
+    y = Draw:Row(cr, y, self._operatingSystem, Theme.Text.Label, nil, nil, self._kernel, Theme.Text.Info)
 
     -- Host + User
-    y = Draw:Row(cr, y, Locale.SystemWidget_Host, Theme.Text.Label, nil, nil, self.Host .. " / " .. self.User, Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Host, Theme.Text.Label, nil, nil, self._host .. " / " .. self._user, Theme.Text.Info)
 
     -- Uptime
-    y = Draw:Row(cr, y, Locale.SystemWidget_Uptime, Theme.Text.Label, nil, nil, self:_uptime(), Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Uptime, Theme.Text.Label, nil, nil, self:_formatUptime(), Theme.Text.Info)
 
     -- processes
-    y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_processes(), Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_formatProcesses(), Theme.Text.Info)
 
     return y
 end
@@ -66,7 +71,7 @@ end
 --- Formats the elapsed time since system startup.
 --- @private
 --- @return string text
-function System:_uptime()
+function System:_formatUptime()
     local uptimeCommandOutput = ReadCli("uptime -s")
     if uptimeCommandOutput then
         local year, month, day, hour, min, sec = uptimeCommandOutput:match("(%d+)%-(%d+)%-(%d+)%s+(%d+):(%d+):(%d+)")
@@ -104,9 +109,9 @@ end
 --- Returns the total and optionally per-user process count.
 --- @private
 --- @return string text
-function System:_processes()
+function System:_formatProcesses()
     local pse = ReadCli("ps -e | wc -l")
-    local psu = ReadCli("ps -U \"" .. System.User .. "\" | wc -l")
+    local psu = ReadCli("ps -U \"" .. System._user .. "\" | wc -l")
 
     if pse then
         if pse == psu or psu == nil then
@@ -118,7 +123,5 @@ function System:_processes()
 
     return Locale.NA
 end
-
-System:new()
 
 return System

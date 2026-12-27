@@ -6,6 +6,7 @@
 --- @field _backgroundImage cairo_surface_t|nil Cached PNG surface.
 --- @field _currentFont FontStyle|nil Cached font name.
 Draw = { _backgroundImage = nil, _currentFont = nil }
+Draw.__index = Draw
 
 --- Draws the configured window image or background color.
 --- @param cr cairo_t Cairo drawing context.

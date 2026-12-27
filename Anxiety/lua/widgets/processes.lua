@@ -21,12 +21,12 @@
 
 --- Displays the highest-ranked processes reported by Conky.
 --- @class Processes
---- @field _processes ProcessInfo[] List of process-data if Config.Processes.UseConkyNative is false
+--- @field private _processes ProcessInfo[] List of process-data if Config.Processes.UseConkyNative is false
 --- @field private _lastSnapshot ProcessInfo[]|nil Last processed sample.
 --- @field private _cpuStats CPUStats CPU statistics service.
---- @field _columns Columns|nil X-Coordinate and width of columns
---- @field _dataFont FontStyle|nil FontStyle to use for process-data
---- @field _numProcesses integer|nil Number of processes to show
+--- @field private _columns Columns|nil X-Coordinate and width of columns
+--- @field private _dataFont FontStyle|nil FontStyle to use for process-data
+--- @field private _numProcesses integer|nil Number of processes to show
 --- @field private _initializationTime integer Initialization timestamp
 --- @field private _initializationTimeout integer Maximum initialization time in seconds, after that, an error message will be displayed instead of loading message
 Processes = {}
@@ -36,16 +36,16 @@ Processes.__index = Processes
 --- @param services table
 --- @return Processes instance
 function Processes:new(services)
-    local p = setmetatable({
+    return setmetatable({
         _processes = {},
+        _lastSnapshot = nil,
         _cpuStats = services.CPUStats,
         _columns = nil,
         _dataFont = Theme.Text.Info,
         _numProcesses = nil,
+        _initializationTime = os.time(),
+        _initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3),
     }, self)
-    p._initializationTime = os.time()
-    p._initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3)
-    return p
 end
 
 --- Draws the top processes widget and returns the next vertical position.
@@ -179,13 +179,13 @@ end
 --- calulates, how many proccesses can be displayed before the bottom edge of the conky window is arrived
 --- @private
 --- @param cr cairo_t cairo context
---- @param y integer? y coordinate of the top edge of the conky window, if nil, the self._numProccesses is returned until y is set
+--- @param y number? y coordinate of the top edge of the conky window, if nil, the self._numProccesses is returned until y is set
 --- @return integer
 function Processes:_maxProcesses(cr, y)
     if y then
-        local font_line = GetFontHeight(cr, self._dataFont)
+        local font_height = GetFontHeight(cr, self._dataFont)
         local remainingSpace = conky_window.height - y
-        local remaining_lines = math.floor(remainingSpace / font_line)
+        local remaining_lines = math.floor(remainingSpace / font_height)
         self._numProcesses = math.max(0, math.min(Config.Processes.MaxProcesses or 10, remaining_lines))
     end
 
@@ -249,6 +249,7 @@ function Processes:_calcColumns(cr, font)
 end
 
 --- calculates the width of each column by using proportions of the window width
+--- @private
 --- @return Columns columns
 function Processes:_calcColumnsProportionalFont()
     local column_width = ((conky_window.width - (2 * Theme.MarginX)) / 5) + Theme.Processes.ColumnsGap

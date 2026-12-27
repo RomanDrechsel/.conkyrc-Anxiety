@@ -29,17 +29,19 @@ function CPU:new(sercices)
         _initializationTimeout_Utilization = 5,
         _temperatureSensors = {},
         _timerTemperatureDiscovery = Timer:new(60),
+        _graphMain = nil,
+        _graphLine = nil,
     }, self)
 
     if Theme.PieGraph and Theme.PieGraph.Graph and Theme.PieGraph.Graph.StartColor then
-        local configMainGraph = TableCopy(Theme.PieGraph)
-        cpu._graphMain = PieGraph:new(configMainGraph, 90, 170)
-    else
-        cpu._graphMain = nil
+        cpu._graphMain = PieGraph:new(nil, 90, 170)
     end
 
-    if Theme.LineGraph and Theme.LineGraph.Graph and Theme.LineGraph.Graph.LineColor and Theme.LineGraph.Graph.LineWidth and Theme.LineGraph.Graph.LineWidth > 0 then
-        cpu._graphLine = LineGraph:new(Theme.LineGraph, nil, 70)
+    local graph = Theme.LineGraph and Theme.LineGraph.Graph
+    if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
+        cpu._graphLine = LineGraph:new({
+            MaxSamples = Config.CPU.LineGraphMaxSamples,
+        }, nil, 60)
     end
     return cpu
 end
@@ -129,6 +131,7 @@ function CPU:Display(cr, y)
     return y
 end
 
+--- Update temperatue and sensors
 function CPU:Update()
     if self._graphMain then
         if self._timerTemperatureDiscovery:Ready() then
@@ -297,26 +300,7 @@ function CPU:_updateTemperature()
     maximum = maximum or (critical and critical - 5) or 90
     critical = critical or math.max(maximum, 95)
 
-    self._temperature = Temperature:new(current, Theme.PieGraph.Graph.Label, maximum, nil, Theme.CPU and Theme.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
-end
-
---- Creates the linegraph for cpu usage
---- @private
-function CPU:_configureLineGraph()
-    self._graphLine = nil
-    local graph = Theme.LineGraph and Theme.LineGraph.Graph
-    if graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        local styles = Theme.GPU and Theme.GPU.LineGraph or {}
-        local lines = {}
-        for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
-            if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
-        end
-        if next(lines) then
-            self.LineGraph = LineGraph:new(Theme.LineGraph, nil, 60)
-            self.LineGraph.Lines = lines
-            self.LineGraph.CompleteSeriesStyles = true
-        end
-    end
+    self._temperature = Temperature:new(current, Theme.PieGraph.Graph.Label, maximum, Theme.CPU and Theme.CPU.TemperatureColors, Config.CPU and Config.CPU.TemperatureDecimals, nil, critical)
 end
 
 --- Returns the current CPU measurement status.

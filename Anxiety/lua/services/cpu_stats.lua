@@ -1,3 +1,10 @@
+--- Contains raw process measurements.
+--- @class ProcessSample
+--- @field Ticks integer Cumulative user and system CPU ticks.
+--- @field Start string Process start time in clock ticks.
+--- @field Name string Process name or executable path.
+--- @field Memory integer Resident memory usage in bytes.
+
 --- Reads aggregate and per-CPU counters without counting guest time twice.
 local function readCPUs()
     local file = io.open("/proc/stat", "r")
@@ -25,6 +32,8 @@ local function readCPUs()
 end
 
 --- Reads cumulative process CPU ticks and start time from /proc/PID/stat.
+--- @param pid number Process ID.
+--- @return table|nil Process data or nil on error.
 local function readProcess(pid)
     local file = io.open("/proc/" .. pid .. "/stat", "r")
     if not file then
@@ -50,6 +59,8 @@ local function readProcess(pid)
 end
 
 --- Enumerates processes once; ps supplies names and RSS, not CPU percentages.
+--- @param trimPaths boolean? Whether to trim executable paths.
+--- @return ProcessSample[]? samples Process samples, or nil on error.
 local function readProcesses(trimPaths)
     local output = ReadCli("LC_ALL=C ps -ww -eo pid=,rss=,exe= 2>/dev/null")
     if type(output) ~= "string" or output == "" then

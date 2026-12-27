@@ -1,18 +1,18 @@
 --- Renders a single value as a horizontal bar.
 --- @class BarGraph
---- @field Config table Independent graph settings copied from the theme.
+--- @field Theme BarGraphTheme Independent graph settings copied from the theme.
 --- @field Height number Graph height in pixels.
 BarGraph = {}
 BarGraph.__index = BarGraph
 
 --- Creates a bar graph with independent configuration.
---- @param config table|nil Optional graph configuration.
+--- @param theme table|nil Optional graph configuration.
 --- @param height number|nil Optional graph height in pixels.
 --- @return BarGraph instance
-function BarGraph:new(config, height)
+function BarGraph:new(theme, height)
     local graph = setmetatable({}, self)
-    graph.Config = TableMerge(Theme.BarGraph, config)
-    graph.Height = height or graph.Config.DefaultHeight
+    graph.Theme = TableMerge(Theme.BarGraph, theme)
+    graph.Height = height or graph.Theme.DefaultHeight or 15
     return graph
 end
 
@@ -23,7 +23,7 @@ end
 --- @param data number|string|nil Measurement value.
 --- @return number|nil y
 function BarGraph:Draw(cr, x, y, data)
-    local graph = self.Config.Graph or {}
+    local graph = self.Theme.Graph or {}
     local width = conky_window.width - x - Theme.MarginX
     local height = GraphStyle.number(self.Height, 0)
     if width <= 0 or height == nil or height <= 0 then
@@ -38,10 +38,10 @@ function BarGraph:Draw(cr, x, y, data)
     local fill = width * Clamp(GraphStyle.number(data, 0) / scale, 0, 1)
     cairo_save(cr)
 
-    GraphStyle.frame(cr, x, y, width, height, self.Config)
+    GraphStyle.frame(cr, x, y, width, height, self.Theme)
 
     if fill > 0 and graph.StartColor then
-        GraphStyle.rounded(cr, x, y, fill, height, GraphStyle.number(self.Config.Radius, 5))
+        GraphStyle.rounded(cr, x, y, fill, height, GraphStyle.number(self.Theme.Radius, 5))
         if graph.EndColor then
             GraphStyle.gradient(cr, x, y, x + fill, y, graph.StartColor, graph.EndColor)
         else
@@ -50,10 +50,10 @@ function BarGraph:Draw(cr, x, y, data)
         cairo_fill(cr)
     end
 
-    GraphStyle.grid(cr, x, y, width, height, self.Config)
+    GraphStyle.grid(cr, x, y, width, height, self.Theme)
     cairo_restore(cr)
     cairo_save(cr)
-    GraphStyle.border(cr, x, y, width, height, self.Config)
+    GraphStyle.border(cr, x, y, width, height, self.Theme)
     cairo_restore(cr)
 
     if graph.Dot and graph.Dot.Enabled ~= false then

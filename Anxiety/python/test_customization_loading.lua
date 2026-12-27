@@ -73,10 +73,10 @@ local function run()
     local line = LineGraph:new({ DefaultHeight = 42 })
     local bar = BarGraph:new(nil, 18)
     local pie = PieGraph:new(nil)
-    assert(line.Config.DefaultHeight == 42 and Theme.LineGraph.DefaultHeight ~= 42)
-    assert(bar.Height == 18 and bar.Config.Graph.StartColor == Theme.BarGraph.Graph.StartColor)
-    assert(pie.Config.Graph.StartColor == Theme.PieGraph.Graph.StartColor)
-    pie.Config.Graph.StartColor = "#123456"
+    assert(line.Theme.DefaultHeight == 42 and Theme.LineGraph.DefaultHeight ~= 42)
+    assert(bar.Height == 18 and bar.Theme.Graph.StartColor == Theme.BarGraph.Graph.StartColor)
+    assert(pie.Theme.Graph.StartColor == Theme.PieGraph.Graph.StartColor)
+    pie.Theme.Graph.StartColor = "#123456"
     assert(Theme.PieGraph.Graph.StartColor ~= "#123456")
     assert(Config.LineGraph == nil and Config.BarGraph == nil and Config.PieGraph == nil)
 

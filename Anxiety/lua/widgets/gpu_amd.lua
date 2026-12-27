@@ -17,9 +17,6 @@ require("helpers.temperature")
 --- @field Utilization number|nil GPU utilization percentage.
 --- @field VRAMUsed number|nil Used bytes.
 --- @field VRAMTotal number|nil Total bytes.
---- @field Edge number|nil Edge temperature in millidegrees Celsius.
---- @field Junction number|nil Junction temperature in millidegrees Celsius.
---- @field MemoryTemperature number|nil VRAM temperature in millidegrees Celsius.
 --- @field Fan number|nil Fan speed in RPM.
 --- @field PWM number|nil Fan PWM setting.
 --- @field PWMMaximum number|nil Maximum PWM setting.
@@ -28,13 +25,13 @@ require("helpers.temperature")
 
 --- Monitors AMD GPUs through DRM and hwmon sysfs interfaces.
 --- @class GPU_AMD
---- @field Path string|nil Selected DRM device path.
---- @field HwmonPath string|nil Selected hwmon path.
---- @field PCIAddress string|nil PCI slot address.
---- @field Driver string|nil Kernel driver name.
---- @field DriverVersion string|nil Driver version or kernel release.
---- @field CardName string|nil Graphics card name.
---- @field LineGraph LineGraph|nil Utilization history.
+--- @field private _path string|nil Selected DRM device path.
+--- @field private _hwmonPath string|nil Selected hwmon path.
+--- @field private _pciAddress string|nil PCI slot address.
+--- @field private _driver string|nil Kernel driver name.
+--- @field private _driverVersion string|nil Driver version or kernel release.
+--- @field private _cardName string|nil Graphics card name.
+--- @field private _graphLine LineGraph|nil Utilization history.
 --- @field private _timerEveryMin Timer Device discovery timer.
 --- @field private _showHotspot boolean|nil Whether the displayed reading is the hotspot.
 --- @field private _gpuTemperature Temperature|nil Cached GPU temperature.
@@ -47,17 +44,20 @@ GPU_AMD.__index = GPU_AMD
 --- @return GPU_AMD instance
 function GPU_AMD:new()
     local gpu = setmetatable({
-        _data = {
-            HwmonPath = nil,
-            DriverVersion = nil,
-            CardName = nil,
-        },
+        _data = {},
+        _hwmonPath = nil,
+        _driverVersion = nil,
+        _cardName = nil,
+        _graphLine = nil,
+        _timerEveryMin = Timer:new(60),
+        _showHotspot = nil,
+        _gpuTemperature = nil,
+        _memoryTemperature = nil,
     }, self)
-    gpu.Path, gpu.PCIAddress, gpu.Driver = gpu:_findDevice()
-    gpu._timerEveryMin = Timer:new(60)
+    gpu._path, gpu._pciAddress, gpu._driver = gpu:_findDevice()
     gpu:_configureGraph()
 
-    if gpu.Path then
+    if gpu._path then
         gpu:_runOncePerMin()
         gpu:_readMeasurements()
         gpu:_updateTemperatures()
@@ -71,19 +71,23 @@ end
 --- Creates the utilization and VRAM graph when enabled.
 --- @private
 function GPU_AMD:_configureGraph()
-    self.LineGraph = nil
+    self._graphLine = nil
     local graph = Theme.LineGraph and Theme.LineGraph.Graph
 
-    if self.Path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
+    if self._path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
         local styles = Theme.GPU and Theme.GPU.LineGraph or {}
         local lines = {}
         for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
-            if style.LineColor and (style.LineWidth or 0) > 0 then lines[key] = style end
+            if style.LineColor and (tonumber(style.LineWidth) or 0) > 0 then
+                lines[key] = style
+            end
         end
         if next(lines) then
-            self.LineGraph = LineGraph:new(Theme.LineGraph, nil, 60)
-            self.LineGraph.Lines = lines
-            self.LineGraph.CompleteSeriesStyles = true
+            self._graphLine = LineGraph:new({
+                MaxSamples = Config.GPU.LineGraphMaxSamples,
+            }, nil, 60)
+            self._graphLine.Lines = lines
+            self._graphLine.CompleteSeriesStyles = true
         end
     end
 end
@@ -91,46 +95,41 @@ end
 --- Refreshes the hwmon path, card name and kernel driver version.
 --- @private
 function GPU_AMD:_runOncePerMin()
-    if not self.Path then
+    if not self._path then
         return
     end
 
-    self.HwmonPath = self:_findHwmon()
+    self._hwmonPath = self:_findHwmon()
 
     -- Identify the selected PCI device, not the active OpenGL renderer.
-    local name = Config.GPU.VideoCardName
+    local name = Config.GPU.VideoCardNameOverride
     if type(name) ~= "string" or name == "" then
         name = nil
-        if self.PCIAddress and self.PCIAddress:match("^%x+:%x+:%x+%.%x+$") then
-            local result = ReadCli("LC_ALL=C lspci -D -s " .. self.PCIAddress .. " 2>/dev/null")
+        if self._pciAddress and self._pciAddress:match("^%x+:%x+:%x+%.%x+$") then
+            local result = ReadCli("LC_ALL=C lspci -D -s " .. self._pciAddress .. " 2>/dev/null")
             if result then
                 name = result:match("^%S+%s+[^:]+:%s*(.-)%s*$")
             end
         end
     end
-    self.CardName = name or "AMD GPU"
+    self._cardName = name or "AMD GPU"
 
     -- The in-kernel graphics driver follows the kernel release, not Mesa's version.
-    local version = self:_readFile("/sys/module/" .. self.Driver .. "/version")
-    self.DriverVersion = version or self:_readFile("/proc/sys/kernel/osrelease")
+    local version = self:_readFile("/sys/module/" .. self._driver .. "/version")
+    self._driverVersion = version or self:_readFile("/proc/sys/kernel/osrelease")
 end
 
---- Reads GPU utilization, VRAM, temperature, fan and power from sysfs.
+--- Reads GPU utilization, VRAM, fan and power from sysfs.
 --- @private
 function GPU_AMD:_readMeasurements()
     local data = {}
-    if not self.Path then
+    if not self._path then
         self._data = data
         return
     end
-    data.Utilization = self:_readNumber(self.Path .. "gpu_busy_percent")
-    data.VRAMUsed = self:_readNumber(self.Path .. "mem_info_vram_used")
-    data.VRAMTotal = self:_readNumber(self.Path .. "mem_info_vram_total")
-    data.Edge = self:_readHwmon("temp1_input")
-    if self.Driver == "amdgpu" then
-        data.Junction = self:_readHwmon("temp2_input")
-        data.MemoryTemperature = self:_readHwmon("temp3_input")
-    end
+    data.Utilization = self:_readNumber(self._path .. "gpu_busy_percent")
+    data.VRAMUsed = self:_readNumber(self._path .. "mem_info_vram_used")
+    data.VRAMTotal = self:_readNumber(self._path .. "mem_info_vram_total")
     data.Fan = self:_readHwmon("fan1_input")
     data.PWM = self:_readHwmon("pwm1")
     data.PWMMaximum = self:_readHwmon("pwm1_max")
@@ -143,11 +142,11 @@ end
 function GPU_AMD:Update()
     if self._timerEveryMin:Ready() then
         local path, address, driver = self:_findDevice()
-        if path ~= self.Path or address ~= self.PCIAddress or driver ~= self.Driver then
-            self.Path, self.PCIAddress, self.Driver = path, address, driver
-            self.HwmonPath = nil
-            self.CardName = nil
-            self.DriverVersion = nil
+        if path ~= self._path or address ~= self._pciAddress or driver ~= self._driver then
+            self._path, self._pciAddress, self._driver = path, address, driver
+            self._hwmonPath = nil
+            self._cardName = nil
+            self._driverVersion = nil
             self:_configureGraph()
         end
         self:_runOncePerMin()
@@ -161,7 +160,7 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function GPU_AMD:Display(cr, y)
-    if not self.Path then
+    if not self._path then
         return y
     end
 
@@ -170,30 +169,32 @@ function GPU_AMD:Display(cr, y)
 
     -- Card name and kernel driver version share one row.
     Draw:Font(cr, Theme.Text.Special)
-    local _, nameY = Draw:LeftText(cr, self.CardName or Locale.NA, y)
+    local _, nameY = Draw:LeftText(cr, self._cardName or Locale.NA, y)
 
     Draw:Font(cr, Theme.Text.Info)
-    local _, driverY = Draw:RightText(cr, self.DriverVersion or Locale.NA, yStart)
+    local _, driverY = Draw:RightText(cr, self._driverVersion or Locale.NA, yStart)
     y = math.max(nameY, driverY or nameY) + 5
 
     -- GPU and VRAM utilization history.
     local utilization = self:_formatUtilization()
     local memory = self:_formatVRAM()
     if utilization.Value ~= nil or memory.Percent ~= nil then
-        if not self.LineGraph then
+        if not self._graphLine then
             self:_configureGraph()
         end
 
-        if self.LineGraph then
+        if self._graphLine then
             local data = {
                 ["utilization"] = utilization.Value,
                 ["memory"] = memory.Percent,
             }
 
             for key in pairs(data) do
-                if not self.LineGraph.Lines[key] then data[key] = nil end
+                if not self._graphLine.Lines[key] then
+                    data[key] = nil
+                end
             end
-            y = self.LineGraph:Draw(cr, Theme.MarginX, y, data)
+            y = self._graphLine:Draw(cr, Theme.MarginX, y, data)
         end
     end
 
@@ -216,7 +217,7 @@ function GPU_AMD:Display(cr, y)
             y3 = select(2, Draw:CenterText(cr, Locale.NA, y, centerOffset))
         end
 
-        Draw:Font(cr, measurementFont)
+        Draw:Font(cr, measurementFont or Theme.Text.Info)
         local _, y4 = Draw:RightText(cr, measurement, y)
 
         y = math.max(y2, y3, y4)
@@ -258,36 +259,66 @@ function GPU_AMD:_formatVRAM()
     return result
 end
 
---- Builds temperature indicators using channel-specific hardware limits.
+--- Reads one hwmon temperature channel and its operating limits.
 --- @private
-function GPU_AMD:_updateTemperatures()
-    local function limit(name)
-        local value = self:_readHwmon(name)
-        if value and value > 0 and value <= 250000 then
-            return value / 1000
-        end
+--- @param channel integer hwmon temperature channel.
+--- @param fallbackMax number Fallback maximum temperature in Celsius.
+--- @param fallbackCritical number Fallback critical temperature in Celsius.
+--- @return Temperature|nil temperature
+function GPU_AMD:_readTemperature(channel, fallbackMax, fallbackCritical)
+    local prefix = "temp" .. channel
+    local current = self:_readHwmon(prefix .. "_input")
+
+    if current == nil or current <= -273150 then
         return nil
     end
 
-    local function indicator(raw, channel, fallbackMax, fallbackCritical)
-        local prefix = "temp" .. channel
-        local critical = limit(prefix .. "_crit") or limit(prefix .. "_emergency")
-        local maximum = limit(prefix .. "_max") or (critical and critical - 5) or fallbackMax
-        critical = critical or math.max(maximum, fallbackCritical)
-        return Temperature:new(raw and raw / 1000 or nil, Theme.Text.Info, maximum, nil, Theme.GPU and Theme.GPU.TemperatureColors, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+    local function limit(name)
+        local value = self:_readHwmon(prefix .. name)
+
+        if value and value > 0 and value <= 250000 then
+            return value / 1000
+        end
+
+        return nil
     end
 
+    local critical = limit("_crit") or limit("_emergency")
+    local maximum = limit("_max") or (critical and math.max(1, critical - 5)) or fallbackMax
+    critical = critical or math.max(maximum, fallbackCritical)
+    maximum = math.min(maximum, critical)
+
+    return Temperature:new(current / 1000, Theme.Text.Info, maximum, Theme.GPU and Theme.GPU.TemperatureColors, Config.GPU.MemoryTemperaturePrecision, nil, critical)
+end
+
+--- Refreshes temperature objects and selects the more critical GPU sensor.
+--- @private
+function GPU_AMD:_updateTemperatures()
     self._showHotspot = false
-    self._gpuTemperature = indicator(self._data.Edge, 1, 85, 95)
-    if self._data.Junction then
-        local hotspot = indicator(self._data.Junction, 2, 100, 110)
-        local severity = { invalid = -1, normal = 0, warning = 1, high = 2, critical = 3 }
-        if severity[hotspot:GetState()] > severity[self._gpuTemperature:GetState()] then
+    self._gpuTemperature = nil
+    self._memoryTemperature = nil
+
+    if not self._path or not self._hwmonPath then
+        return
+    end
+
+    self._gpuTemperature = self:_readTemperature(1, 85, 95)
+
+    if self._driver ~= "amdgpu" then
+        return
+    end
+
+    local hotspot = self:_readTemperature(2, 100, 110)
+    local severity = { invalid = -1, normal = 0, warning = 1, high = 2, critical = 3 }
+
+    if hotspot then
+        if not self._gpuTemperature or (severity[hotspot:GetState()] or -1) > (severity[self._gpuTemperature:GetState()] or -1) then
             self._gpuTemperature = hotspot
             self._showHotspot = true
         end
     end
-    self._memoryTemperature = indicator(self._data.MemoryTemperature, 3, 90, 100)
+
+    self._memoryTemperature = self:_readTemperature(3, 90, 100)
 end
 
 --- Returns the GPU utilization and its formatted percentage.
@@ -307,7 +338,7 @@ function GPU_AMD:_formatFan()
     local current = self._data.Fan
 
     if current ~= nil and current >= 0 then
-        return FormatPercentage(current, Config.GPU.FanSpeedPrecision)
+        return string.format("%d RPM", math.floor(current + 0.5))
     end
 
     -- PWM is a control level, not a measured rotational speed.
@@ -374,10 +405,10 @@ end
 --- @param name string Measurement file name.
 --- @return number|nil value
 function GPU_AMD:_readHwmon(name)
-    if not self.HwmonPath then
+    if not self._hwmonPath then
         return nil
     end
-    return self:_readNumber(self.HwmonPath .. name)
+    return self:_readNumber(self._hwmonPath .. name)
 end
 
 --- Finds a supported AMD PCI GPU, optionally filtered by address.
@@ -388,6 +419,9 @@ end
 function GPU_AMD:_findDevice()
     -- Optional PCI address, e.g. 0000:03:00.0.
     local requested = Config.GPU.AMDGPUAddress
+    if requested == "" then
+        requested = nil
+    end
     local cards = ReadCli("ls /sys/class/drm/ 2>/dev/null") or ""
     for card in cards:gmatch("%S+") do
         if card:match("^card%d+$") then
@@ -400,22 +434,22 @@ function GPU_AMD:_findDevice()
             end
         end
     end
-    return nil, nil
+    return nil, nil, nil
 end
 
 --- Finds the hwmon directory associated with the selected GPU.
 --- @private
 --- @return string|nil path
 function GPU_AMD:_findHwmon()
-    if not self.Path then
+    if not self._path then
         return nil
     end
     -- Device path is generated from a validated DRM card name.
-    local directories = ReadCli("ls " .. self.Path .. "hwmon/ 2>/dev/null") or ""
+    local directories = ReadCli("ls " .. self._path .. "hwmon/ 2>/dev/null") or ""
     for directory in directories:gmatch("%S+") do
         if directory:match("^hwmon%d+$") then
-            local path = self.Path .. "hwmon/" .. directory .. "/"
-            if self:_readFile(path .. "name") == self.Driver then
+            local path = self._path .. "hwmon/" .. directory .. "/"
+            if self:_readFile(path .. "name") == self._driver then
                 return path
             end
         end

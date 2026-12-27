@@ -9,7 +9,7 @@ end
 
 --- Draws the clock and date widget and returns the next vertical position.
 --- @param cr cairo_t Cairo drawing context.
---- @param y number Vertical coordinate in pixels.
+--- @param y number Vertical coordinate of the lower edge in pixels.
 --- @return number y
 function Clock:Display(cr, y)
     os.setlocale(Locale.Locale, "all")

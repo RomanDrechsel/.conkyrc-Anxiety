@@ -4,7 +4,6 @@
 --- @field Max number Upper operating threshold in Celsius.
 --- @field Warning number Early warning threshold in Celsius.
 --- @field Critical number Critical threshold in Celsius.
---- @field Min number Legacy lower bound; not used for heat warnings.
 --- @field Font FontStyle|nil Font style.
 --- @field Colors TemperatureColorsProfile|nil Temperature color profile.
 --- @field Decimals integer|nil Number of decimal places to display.
@@ -30,13 +29,12 @@ end
 --- @param value number|string|nil Temperature in degrees Celsius.
 --- @param font FontStyle|nil Font style; nil leaves the current font unchanged.
 --- @param max number|string|nil Upper operating threshold in Celsius.
---- @param min number|string|nil Legacy lower bound; ignored for heat warnings.
 --- @param colors TemperatureColorsProfile|nil Temperature color profile.
 --- @param decimals integer|nil Number of decimal places to display.
 --- @param warning number|string|nil Early warning threshold in Celsius.
 --- @param critical number|string|nil Critical threshold in Celsius.
 --- @return Temperature instance
-function Temperature:new(value, font, max, min, colors, decimals, warning, critical)
+function Temperature:new(value, font, max, colors, decimals, warning, critical)
     max = tonumber(max)
     critical = tonumber(critical)
     warning = tonumber(warning)
@@ -58,7 +56,6 @@ function Temperature:new(value, font, max, min, colors, decimals, warning, criti
     return setmetatable({
         Value = tonumber(value),
         Max = max,
-        Min = tonumber(min) or 0,
         Warning = warning,
         Critical = critical,
         Font = font or Draw:CurrentFont() or Theme.Text.Info,

@@ -219,6 +219,7 @@ function ReadCli(command)
     local output = handle:read("*a")
     handle:close()
 
+    -- remove linebreak
     if output then
         output = output:gsub("[\r\n]+$", "")
     end

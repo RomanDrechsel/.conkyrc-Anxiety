@@ -76,9 +76,12 @@ return {
             ["PowerConsumptionPercentagePrecision"] = "integer?",
             ["PowerConsumptionPrecision"] = "integer?",
             ["UtilizationPrecision"] = "integer?",
-            ["VideoCardName"] = "string?",
+            ["VideoCardNameOverride"] = "string?",
         },
         ["Language"] = "string",
+        ["LineGraph"] = {
+            ["MaxSamples"] = "number",
+        },
         ["LogPrefix"] = "string?",
         ["Network"] = {
             ["DownloadMaxBytesPerSecond"] = "integer?",
@@ -347,9 +350,7 @@ return {
                 ["PartsX"] = "number?",
                 ["PartsY"] = "number?",
             },
-            ["HistoryCount"] = "number?",
             ["Radius"] = "number?",
-            ["ShowLastPoint"] = "boolean?",
         },
         ["MarginX"] = "number",
         ["MarginY"] = "number",

@@ -373,7 +373,7 @@ function Storage:_readTemperature(sensor, fallbackMax, fallbackCritical, warning
     --- @cast warning number
 
     -- temp1_min is a cold operating limit, not a heat-warning baseline.
-    return Temperature:new(current, nil, max, 0, nil, Config.Disk.TemperaturePrecision, warning, critical)
+    return Temperature:new(current, nil, max, nil, Config.Disk.TemperaturePrecision, warning, critical)
 end
 
 --- Samples each selected physical sensor once, even for shared mount points.

@@ -1,8 +1,3 @@
---- Reads Linux hardware monitoring data without lm-sensors.
---- @class Hwmon
-local Hwmon = {}
-Hwmon.__index = Hwmon
-
 --- @class HwmonSensor
 --- @field Path string Resolved hwmon directory.
 --- @field Device string Resolved physical device path.
@@ -23,9 +18,17 @@ for p in /sys/class/hwmon/hwmon*; do
 done
 ]]
 
+--- Reads Linux hardware monitoring data without lm-sensors.
+--- @class Hwmon
+local Hwmon = {}
+Hwmon.__index = Hwmon
+
+
 --- Creates a reader
 --- @return Hwmon
-function Hwmon:new() return setmetatable({}, self) end
+function Hwmon:new()
+    return setmetatable({}, self)
+end
 
 --- Reads a temperature attribute in degrees Celsius.
 --- @param path string
