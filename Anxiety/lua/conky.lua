@@ -31,6 +31,8 @@ addModulePath("vendor/lunajson/src")  -- json implementation - https://github.co
 LunaJson = require("lunajson")
 require("helpers.functions")
 
+MouseManager = require("services.mouse_manager"):new()
+
 -- Load config
 local root = pwd .. "../"
 local ConfigLoader = require("loader.config_loader")
@@ -55,7 +57,6 @@ require("cairo")
 CacheDir = HomePath() .. ".cache/conky-Anxiety/"
 
 local widgetLoader = require("loader.widget_loader"):new()
-widgetLoader:Load(require("loader.widget_definitions"), Config)
 
 --- Refreshes system data and renders the enabled widgets into the Conky surface.
 --- @diagnostic disable-next-line: lowercase-global
@@ -79,4 +80,11 @@ function conky_pre()
     widgetLoader:Display(cr, Theme.MarginY, conky_window.height)
     Draw:WindowBorder(cr, conky_window)
     cairo_destroy(cr)
+end
+
+--- Register mouse events for the conky window.
+--- @param event ConkyMouseEvent The mouse event data.
+--- @diagnostic disable-next-line: lowercase-global
+function conky_mouse_event(event)
+    return MouseManager:Handle(event)
 end

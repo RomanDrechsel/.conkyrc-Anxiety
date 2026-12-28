@@ -1,5 +1,5 @@
 --- Displays physical memory and swap usage.
---- @class RAM
+--- @class RAM : IWidget
 --- @field _memTotal number|nil Total RAM bytes.
 --- @field _memUsed number|nil Used RAM bytes.
 --- @field _swapTotal number|nil Total swap bytes.
@@ -83,6 +83,17 @@ function RAM:Display(cr, y)
     end
 
     return y
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function RAM:GetDefinition()
+    return {
+        ConfigName = "RAM",
+        Dependencie = {
+            "graphs.linegraph",
+        },
+    }
 end
 
 --- Formats RAM capacity when available.

@@ -24,7 +24,7 @@ require("helpers.temperature")
 --- @field PowerLimit number|nil Power limit in microwatts.
 
 --- Monitors AMD GPUs through DRM and hwmon sysfs interfaces.
---- @class GPU_AMD
+--- @class GPU_AMD : IWidget
 --- @field private _path string|nil Selected DRM device path.
 --- @field private _hwmonPath string|nil Selected hwmon path.
 --- @field private _pciAddress string|nil PCI slot address.
@@ -66,76 +66,6 @@ function GPU_AMD:new()
     end
 
     return gpu
-end
-
---- Creates the utilization and VRAM graph when enabled.
---- @private
-function GPU_AMD:_configureGraph()
-    self._graphLine = nil
-    local graph = Theme.LineGraph and Theme.LineGraph.Graph
-
-    if self._path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
-        local styles = Theme.GPU and Theme.GPU.LineGraph or {}
-        local lines = {}
-        for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
-            if style.LineColor and (tonumber(style.LineWidth) or 0) > 0 then
-                lines[key] = style
-            end
-        end
-        if next(lines) then
-            self._graphLine = LineGraph:new({
-                MaxSamples = Config.GPU.LineGraphMaxSamples,
-            }, nil, 60)
-            self._graphLine.Lines = lines
-            self._graphLine.CompleteSeriesStyles = true
-        end
-    end
-end
-
---- Refreshes the hwmon path, card name and kernel driver version.
---- @private
-function GPU_AMD:_runOncePerMin()
-    if not self._path then
-        return
-    end
-
-    self._hwmonPath = self:_findHwmon()
-
-    -- Identify the selected PCI device, not the active OpenGL renderer.
-    local name = Config.GPU.VideoCardNameOverride
-    if type(name) ~= "string" or name == "" then
-        name = nil
-        if self._pciAddress and self._pciAddress:match("^%x+:%x+:%x+%.%x+$") then
-            local result = ReadCli("LC_ALL=C lspci -D -s " .. self._pciAddress .. " 2>/dev/null")
-            if result then
-                name = result:match("^%S+%s+[^:]+:%s*(.-)%s*$")
-            end
-        end
-    end
-    self._cardName = name or "AMD GPU"
-
-    -- The in-kernel graphics driver follows the kernel release, not Mesa's version.
-    local version = self:_readFile("/sys/module/" .. self._driver .. "/version")
-    self._driverVersion = version or self:_readFile("/proc/sys/kernel/osrelease")
-end
-
---- Reads GPU utilization, VRAM, fan and power from sysfs.
---- @private
-function GPU_AMD:_readMeasurements()
-    local data = {}
-    if not self._path then
-        self._data = data
-        return
-    end
-    data.Utilization = self:_readNumber(self._path .. "gpu_busy_percent")
-    data.VRAMUsed = self:_readNumber(self._path .. "mem_info_vram_used")
-    data.VRAMTotal = self:_readNumber(self._path .. "mem_info_vram_total")
-    data.Fan = self:_readHwmon("fan1_input")
-    data.PWM = self:_readHwmon("pwm1")
-    data.PWMMaximum = self:_readHwmon("pwm1_max")
-    data.Power = self:_readHwmon("power1_average") or self:_readHwmon("power1_input")
-    data.PowerLimit = self:_readHwmon("power1_cap")
-    self._data = data
 end
 
 --- Refreshes current GPU measurements and scheduled hardware information.
@@ -231,6 +161,88 @@ function GPU_AMD:Display(cr, y)
     y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info)
 
     return y
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function GPU_AMD:GetDefinition()
+    return {
+        ConfigName = "GPU",
+        Dependencies = {
+            "graphs.graphstyle",
+            "graphs.linegraph",
+        },
+    }
+end
+
+--- Creates the utilization and VRAM graph when enabled.
+--- @private
+function GPU_AMD:_configureGraph()
+    self._graphLine = nil
+    local graph = Theme.LineGraph and Theme.LineGraph.Graph
+
+    if self._path and graph and graph.LineColor and (tonumber(graph.LineWidth) or 0) > 0 then
+        local styles = Theme.GPU and Theme.GPU.LineGraph or {}
+        local lines = {}
+        for key, style in pairs({ utilization = styles.Utilization, memory = styles.Memory }) do
+            if style.LineColor and (tonumber(style.LineWidth) or 0) > 0 then
+                lines[key] = style
+            end
+        end
+        if next(lines) then
+            self._graphLine = LineGraph:new({
+                MaxSamples = Config.GPU.LineGraphMaxSamples,
+            }, nil, 60)
+            self._graphLine.Lines = lines
+            self._graphLine.CompleteSeriesStyles = true
+        end
+    end
+end
+
+--- Refreshes the hwmon path, card name and kernel driver version.
+--- @private
+function GPU_AMD:_runOncePerMin()
+    if not self._path then
+        return
+    end
+
+    self._hwmonPath = self:_findHwmon()
+
+    -- Identify the selected PCI device, not the active OpenGL renderer.
+    local name = Config.GPU.VideoCardNameOverride
+    if type(name) ~= "string" or name == "" then
+        name = nil
+        if self._pciAddress and self._pciAddress:match("^%x+:%x+:%x+%.%x+$") then
+            local result = ReadCli("LC_ALL=C lspci -D -s " .. self._pciAddress .. " 2>/dev/null")
+            if result then
+                name = result:match("^%S+%s+[^:]+:%s*(.-)%s*$")
+            end
+        end
+    end
+    self._cardName = name or "AMD GPU"
+
+    -- The in-kernel graphics driver follows the kernel release, not Mesa's version.
+    local version = self:_readFile("/sys/module/" .. self._driver .. "/version")
+    self._driverVersion = version or self:_readFile("/proc/sys/kernel/osrelease")
+end
+
+--- Reads GPU utilization, VRAM, fan and power from sysfs.
+--- @private
+function GPU_AMD:_readMeasurements()
+    local data = {}
+    if not self._path then
+        self._data = data
+        return
+    end
+    data.Utilization = self:_readNumber(self._path .. "gpu_busy_percent")
+    data.VRAMUsed = self:_readNumber(self._path .. "mem_info_vram_used")
+    data.VRAMTotal = self:_readNumber(self._path .. "mem_info_vram_total")
+    data.Fan = self:_readHwmon("fan1_input")
+    data.PWM = self:_readHwmon("pwm1")
+    data.PWMMaximum = self:_readHwmon("pwm1_max")
+    data.Power = self:_readHwmon("power1_average") or self:_readHwmon("power1_input")
+    data.PowerLimit = self:_readHwmon("power1_cap")
+    self._data = data
 end
 
 --- Returns byte counts, utilization percentage and formatted VRAM usage.

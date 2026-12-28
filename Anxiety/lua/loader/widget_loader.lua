@@ -1,15 +1,20 @@
---- @class WidgetDefinition
---- @field Name string Configuration section name.
---- @field Module string Default Lua module name.
---- @field Modules table<string, string>|nil Alternative modules by driver.
---- @field Update boolean Whether to call the update method.
---- @field Display boolean Whether to call the display method.
---- @field Dependencies string[]|nil Shared helper modules.
---- @field Services table<string, string>|nil Named service dependencies.
+--- @alias ServicesNames "MouseManager"|"Storage"|"CPUStats" all services names.
 
---- @class WidgetRegistry
---- @field Dependencies string[] Global helper modules loaded even without active widgets.
---- @field Widgets WidgetDefinition[] Ordered widget definitions.
+--- @alias LoadedServices table<ServicesNames, IService>
+
+--- @class WidgetDefinition
+--- @field ConfigName WidgetName Configuration and Theme section name.
+--- @field Dependencies? string[] Required helper modules.
+--- @field Services? ServicesNames[] Required services.
+
+--- @class IWidget Defines the common widget interface.
+--- @field new fun(self: IWidget, services: LoadedServices|nil) Creates a new widget instance.
+--- @field GetDefinition fun(self: IWidget): WidgetDefinition Returns the widget definition.
+--- @field Display fun(self: IWidget, cr: cairo_t, y: number): number|nil Renders the widget.
+--- @field Update? fun(self: IWidget, cr: cairo_t) Updates the widget data.
+
+--- @class IService Defines the common service interface.
+--- @field Update? fun(self: IService) Updates the service.
 
 --- @class ActiveWidget
 --- @field Name string Widget name.
@@ -17,66 +22,87 @@
 --- @field Update (fun(instance: table, cr: cairo_t))|nil Cached update method.
 --- @field Display (fun(instance: table, cr: cairo_t, y: number): number|nil)|nil Cached display method.
 
+--- Maps widget names to their module paths.
+--- @type table<WidgetName, string|nil>
+local widgetModules = {
+    Clock = "widgets.clock",
+    System = "widgets.system",
+    CPU = "widgets.cpu",
+    RAM = "widgets.ram",
+    GPU = Config.GPU.Driver == "amd" and "widgets.gpu_amd" or Config.GPU.Driver == "nvidia" and "widgets.gpu_nvidia" or nil,
+    Disk = "widgets.harddisk",
+    Network = "widgets.network",
+    Processes = "widgets.processes",
+}
+
+--- Maps service names to their module paths.
+--- @type table<ServicesNames, string>
+local serviceModules = {
+    MouseManager = "services.mouse_manager",
+    Storage = "services.storage",
+    CPUStats = "services.cpu_stats",
+}
+
+local globalDependencies = {
+    "helpers.functions",
+    "helpers.draw",
+    "helpers.timer",
+}
+
 --- Loads enabled widgets and caches their available lifecycle methods.
 --- @class WidgetLoader
 --- @field Widgets ActiveWidget[] Active widgets in display order.
---- @field Services table[] Active update services.
---- @field private _loadedServices table<string, table> Cached service instances.
+--- @field private _loadedServices LoadedServices Cached service instances by name.
+--- @field private _loadedDependencies table<string, boolean> Loaded dependencies by module path.
 local WidgetLoader = {}
 WidgetLoader.__index = WidgetLoader
 
+--- Initializes the widget loader and loads all enabled widgets.
+--- @return WidgetLoader instance
 function WidgetLoader:new()
-    return setmetatable({ Widgets = {}, Services = {} }, self)
-end
+    local loader = setmetatable({
+        Widgets = {},
+        _loadedServices = {},
+        _loadedDependencies = {},
+    }, self)
 
---- Missing Enabled inherits the enabled default; false disables the widget.
---- @param registry WidgetRegistry Widget registry.
---- @param config DefaultConfig Application configuration.
-function WidgetLoader:Load(registry, config)
-    self.Widgets = {}
-    self.Services = {}
-    self._loadedServices = {}
-    for _, module in ipairs(registry.Dependencies) do
-        require(module)
-    end
+    for _, dependency in ipairs(globalDependencies) do
+        local success, errorMessage = xpcall(WidgetLoader._loadDependency, debug.traceback, loader, dependency)
 
-    for _, definition in ipairs(registry.Widgets) do
-        local settings = config[definition.Name]
-        if not settings or settings.Enabled ~= false then
-            for _, dependency in ipairs(definition.Dependencies or {}) do
-                require(dependency)
-            end
-
-            local services = {}
-
-            for name, serviceModule in pairs(definition.Services or {}) do
-                services[name] = self:_loadService(serviceModule)
-            end
-            local module = definition.Module
-            if definition.Modules then
-                module = assert(definition.Modules[settings and settings.Driver or "nvidia"], "Unsupported GPU driver")
-            end
-            local widget = require(module)
-            assert(type(widget) == "table", module .. " must return a widget table")
-            local instance = widget
-            if type(widget.new) == "function" then
-                instance = widget:new(services)
-            end
-
-            self.Widgets[#self.Widgets+1] = {
-                Name = definition.Name,
-                Instance = instance,
-                Update = definition.Update and type(instance.Update) == "function" and instance.Update or nil,
-                Display = definition.Display and type(instance.Display) == "function" and instance.Display or nil,
-            }
+        if not success then
+            print("Dependency '" .. dependency .. "' failed to load:\n" .. tostring(errorMessage))
         end
     end
+
+    local widgetsOrder = Config.Widgets or { "Clock", "System", "CPU", "RAM", "GPU", "Disk", "Network", "Processes" }
+    for _, name in ipairs(widgetsOrder) do
+        local module = widgetModules[name]
+        if not module then
+            Log("No module available for widget '" .. (name or "<nil>") .. "'\n" .. VarDump(false, widgetsOrder))
+            goto continue
+        end
+
+        local success, errorMessage = xpcall(WidgetLoader._loadWidget, debug.traceback, loader, module)
+
+        if not success then
+            Log("Widget '" .. module .. "' failed to load:\n" .. tostring(errorMessage))
+        end
+
+        ::continue::
+    end
+
+    return loader
 end
 
+--- Updates services and widgets every tick.
+--- @param cr cairo_t Cairo drawing context.
 function WidgetLoader:Update(cr)
-    for _, service in ipairs(self.Services) do
-        service:Update()
+    for _, service in pairs(self._loadedServices) do
+        if service.Update then
+            service:Update()
+        end
     end
+
     for _, widget in ipairs(self.Widgets) do
         if widget.Update then
             widget.Update(widget.Instance, cr)
@@ -101,29 +127,115 @@ function WidgetLoader:Display(cr, y, height)
     return y
 end
 
---- Loads and initializes a shared service.
+--- Loads and initializes an individual widget.
 --- @private
---- @param module string
---- @return table
-function WidgetLoader:_loadService(module)
-    if self._loadedServices[module] then
-        return self._loadedServices[module]
+--- @param module string Widget module path.
+function WidgetLoader:_loadWidget(module)
+    --- @type IWidget
+    local widget = require(module)
+
+    local errors = {}
+    if type(widget) ~= "table" then
+        errors[#errors+1] = "Not a valid Widget"
+    end
+    if not widget.new or not type(widget.new) == "function" then
+        errors[#errors+1] = "Missing constructor"
+    end
+    if not widget.GetDefinition or not type(widget.GetDefinition) == "function" then
+        errors[#errors+1] = "Missing function GetDefinition()"
+    end
+    if not widget.Display or not type(widget.Display) == "function" then
+        errors[#errors+1] = "Missing function Display()"
     end
 
+    if #errors > 0 then
+        Log("Widget '" .. module .. "' failed to load:\n" .. table.concat(errors, ",\n") .. "\n\n" .. ClassDump(module, widget, false) .. "\n\n----------------------------")
+        return
+    end
+
+    local definition = widget:GetDefinition()
+    if Config[definition.ConfigName] and Config[definition.ConfigName].Enabled == false then
+        return
+    end
+
+    for _, dependency in ipairs(definition.Dependencies or {}) do
+        self:_loadDependency(dependency)
+    end
+
+    --- @type LoadedServices
+    local services = {}
+
+    for _, name in ipairs(definition.Services or {}) do
+        local service = self:_loadService(name)
+        if service then
+            services[name] = service
+        end
+    end
+
+    local instance = widget:new(services)
+    if not instance then
+        Log("Widget '" .. module .. "' failed to load: :new() did not return an instance!\n" .. ClassDump(module, widget, false))
+        return
+    else
+        self.Widgets[#self.Widgets+1] = {
+            Name = definition.ConfigName,
+            Instance = instance,
+            Update = type(instance.Update) == "function" and instance.Update or nil,
+            Display = type(instance.Display) == "function" and instance.Display or nil,
+        }
+    end
+end
+
+--- Loads and initializes a shared service.
+--- @private
+--- @param name ServicesNames Service name.
+--- @return IService|nil service
+function WidgetLoader:_loadService(name)
+    if self._loadedServices[name] then
+        return self._loadedServices[name]
+    end
+
+    local module = serviceModules[name]
+    if not module then
+        Log("Service '" .. name .. "' unknown!\n\n" .. VarDump(false, serviceModules) .. "\n\n----------------------------")
+        return nil
+    end
     local class = require(module)
 
-    assert(type(class) == "table", module .. " must return a service class")
-    assert(type(class.new) == "function", module .. " must provide a constructor")
+    local errors = {}
+    if type(class) ~= "table" then
+        errors[#errors+1] = "Not a valid Service"
+    end
+    if not class.new or not type(class.new) == "function" then
+        errors[#errors+1] = "Missing constructor"
+    end
+
+    if #errors > 0 then
+        Log("Service '" .. module .. "' failed to load:\n" .. table.concat(errors, ",\n") .. "\n\n" .. ClassDump(module, class, false) .. "\n\n----------------------------")
+        return nil
+    end
 
     local service = class:new()
 
-    self._loadedServices[module] = service
+    if not service then
+        Log("Service '" .. name .. "' failed to load: :new() did not return an instance!\n" .. ClassDump(module, class, false))
+    else
+        self._loadedServices[name] = service
+        return service
+    end
+end
 
-    if type(service.Update) == "function" then
-        self.Services[#self.Services+1] = service
+--- Loads a dependency unless it has already been loaded.
+--- @private
+--- @param module string Lua module name.
+function WidgetLoader:_loadDependency(module)
+    if self._loadedDependencies[module] then
+        return
     end
 
-    return service
+    require(module)
+
+    self._loadedDependencies[module] = true
 end
 
 return WidgetLoader

@@ -1,5 +1,5 @@
 --- Tracks configured filesystem usage and renders storage bars.
---- @class Disk
+--- @class Disk : IWidget
 --- @field private _graphs table<string, BarGraph> Partition usage graphs.
 --- @field private _storage Storage Cached physical device data.
 local Disk = {}
@@ -82,12 +82,20 @@ function Disk:Display(cr, y)
     return y
 end
 
---- Refreshes capacity and device data independently of the drawing cycle.
---[[function Disk:Update()
-    --- @type string[]
-    local partitions = Config.Disk.Partitions or {}
-    if #partitions > 0 then self.Storage:Update(partitions, Config.Disk) end
-end]]
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function Disk:GetDefinition()
+    return {
+        ConfigName = "Disk",
+        Dependencies = {
+            "graphs.graphstyle",
+            "graphs.bargraph",
+        },
+        Services = {
+            "Storage",
+        },
+    }
+end
 
 --- Formats used and total storage capacity, including an empty filesystem.
 --- @private

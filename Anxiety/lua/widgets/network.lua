@@ -13,7 +13,7 @@
 --- @field transmitted number Transmitted bytes.
 
 --- Tracks interface counters, public IP and network latency.
---- @class NET
+--- @class NET : IWidget
 --- @field private _currentIP string Current public IP text.
 --- @field private _currentPing number|nil Latency in milliseconds or a negative sentinel.
 --- @field private _graphLine LineGraph|nil Network transfer history.
@@ -121,6 +121,18 @@ function NET:Update()
     if self._timerPing:Ready() then
         self:_getPing()
     end
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function NET:GetDefinition()
+    return {
+        ConfigName = "Network",
+        Dependencies = {
+            "graphs.graphstyle",
+            "graphs.linegraph",
+        },
+    }
 end
 
 --- Formats latency or the duration since the last successful connection.

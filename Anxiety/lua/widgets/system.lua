@@ -1,5 +1,5 @@
 --- Displays operating system, hostname, kernel and user details.
---- @class System
+--- @class System : IWidget
 --- @field private _operatingSystem string Operating system name.
 --- @field private _host string Hostname.
 --- @field private _kernel string Kernel release.
@@ -66,6 +66,14 @@ function System:Display(cr, y)
     y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_formatProcesses(), Theme.Text.Info)
 
     return y
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function System:GetDefinition()
+    return {
+        ConfigName = "System",
+    }
 end
 
 --- Formats the elapsed time since system startup.

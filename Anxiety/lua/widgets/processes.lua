@@ -20,7 +20,7 @@
 --- @field Mem Column left-edge X-Coodinate and width of process-memory column
 
 --- Displays the highest-ranked processes reported by Conky.
---- @class Processes
+--- @class Processes : IWidget
 --- @field private _processes ProcessInfo[] List of process-data if Config.Processes.UseConkyNative is false
 --- @field private _lastSnapshot ProcessInfo[]|nil Last processed sample.
 --- @field private _cpuStats CPUStats CPU statistics service.
@@ -174,6 +174,17 @@ function Processes:Update(cr)
     for i = 1, math.min(#processes, Config.Processes.MaxProcesses or 10) do
         self._processes[i] = processes[i]
     end
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function Processes:GetDefinition()
+    return {
+        ConfigName = "Processes",
+        Services = {
+            "CPUStats",
+        },
+    }
 end
 
 --- calulates, how many proccesses can be displayed before the bottom edge of the conky window is arrived

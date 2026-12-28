@@ -17,7 +17,7 @@ for _, definition in ipairs(registry.Widgets) do
         package.preload[module] = function() return {} end
     end
     package.preload[definition.Module] = function()
-        return { Update = function() record(definition.Name) end }
+        return { Update = function() record(definition.ConfigName) end }
     end
 end
 local configured
@@ -35,7 +35,7 @@ end
 for _, flags in ipairs({ { false, false }, { true, false }, { false, true }, { true, true } }) do
     Config = {}
     for _, definition in ipairs(registry.Widgets) do
-        Config[definition.Name] = { Enabled = false }
+        Config[definition.ConfigName] = { Enabled = false }
     end
     Config.CPU.Enabled = flags[1]
     Config.Processes.Enabled = flags[2]

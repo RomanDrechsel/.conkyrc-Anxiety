@@ -54,6 +54,7 @@ conky.config = {
     output_backend = 'wayland',
     display = monitor,
 	lua_draw_hook_pre = 'pre',
+    lua_mouse_hook = 'mouse_event',
     border_inner_margin = 0,
     border_outer_margin = 0,
     border_width = 0,

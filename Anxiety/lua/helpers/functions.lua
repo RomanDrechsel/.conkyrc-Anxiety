@@ -1,7 +1,7 @@
 --- Writes a prefixed diagnostic message.
 --- @param str any Value to log.
 function Log(str)
-    print(((Config and Config.LogPrefix) or "") .. VarDump(str, false))
+    print(((Config and Config.LogPrefix) or "") .. VarDump(false, str))
 end
 
 --- Converts a value to text and removes surrounding whitespace.
@@ -362,28 +362,214 @@ function ParseBoolean(value)
     return nil
 end
 
---- Converts a value into a diagnostic string recursively.
---- @param o any Value to process.
---- @param print_output boolean|nil if nil or true, prints the string to console. Else returns the string.
+--- Converts multiple values into a diagnostic string recursively.
+--- @param print_output boolean|nil Prints the string unless explicitly set to false.
+--- @param ... any Values to process.
 --- @return string|nil text
-function VarDump(o, print_output)
-    local text = ""
-    if type(o) == "table" then
-        text = "{ "
-        for k, v in pairs(o) do
-            local key = k
-            if type(key) ~= "number" then
-                key = '"' .. tostring(key) .. '"'
-            end
-            text = text .. "[" .. key .. "] = " .. VarDump(v, false) .. ","
+function VarDump(print_output, ...)
+    --- @type table<table, boolean>
+    local visited = {}
+
+    --- @param value any
+    --- @return string
+    local function dump(value)
+        if type(value) == "function" then
+            return "<function>"
         end
 
-        text = text .. "} "
-    else
-        text = tostring(o)
+        if type(value) ~= "table" then
+            return type(value) .. ":" .. tostring(value)
+        end
+
+        if visited[value] then
+            return "<circular reference>"
+        end
+
+        visited[value] = true
+
+        local parts = {}
+
+        for k, v in pairs(value) do
+            local key = tostring(k)
+
+            if type(k) == "string" then
+                key = string.format("%q", k)
+            end
+
+            parts[#parts+1] = "[" .. key .. "] = " .. dump(v)
+        end
+
+        visited[value] = nil
+
+        return "{ " .. table.concat(parts, ", ") .. " }"
     end
 
-    if print_output == nil or print_output == true then
+    local parts = {}
+
+    for i = 1, select("#", ...) do
+        local value = select(i, ...)
+        if type(value) ~= "table" then
+            parts[#parts+1] = tostring(value)
+        else
+            parts[#parts+1] = dump(select(i, ...))
+        end
+    end
+
+    local text = table.concat(parts, "\n")
+    if print_output ~= false then
+        print(text)
+    else
+        return text
+    end
+end
+
+--- Displays documented class fields, runtime properties and methods.
+--- @param module string Lua module name.
+--- @param object table Class or class instance.
+--- @param print_output? boolean Prints the result unless explicitly set to false.
+--- @return string|nil text
+function ClassDump(module, object, print_output)
+    local className = module
+    local baseClasses = nil
+    local fields = {}
+    local properties = {}
+    local methods = {}
+    local path = package.searchpath(module, package.path)
+
+    -- Read class documentation.
+    if path then
+        local file = io.open(path, "r")
+
+        if file then
+            local currentClass = nil
+
+            for line in file:lines() do
+                local declaration = line:match("^%s*%-%-%-%s*@class%s+(.+)")
+
+                if declaration then
+                    currentClass = {
+                        Name = declaration:match("^(%S+)"),
+                        BaseClasses = declaration:match(":%s*(.+)$"),
+                        Fields = {},
+                    }
+
+                    className = currentClass.Name
+                    baseClasses = currentClass.BaseClasses
+                    fields = currentClass.Fields
+                end
+
+                local field = line:match("^%s*%-%-%-%s*@field%s+(.+)")
+
+                if field and currentClass then
+                    local visibility = "public"
+
+                    for _, modifier in ipairs({ "private", "protected", "public", "package" }) do
+                        if field:match("^" .. modifier .. "%s+") then
+                            visibility = modifier
+                            field = field:gsub("^" .. modifier .. "%s+", "")
+                            break
+                        end
+                    end
+
+                    local name, field_declaration = field:match("^(%S+)%s+(.+)$")
+
+                    if name and field_declaration then
+                        name = name:gsub("%?$", "")
+
+                        currentClass.Fields[name] = {
+                            Visibility = visibility,
+                            Declaration = field_declaration,
+                        }
+                    end
+                end
+            end
+
+            file:close()
+        end
+    end
+
+    -- Collect documented properties.
+    for name, field in pairs(fields) do
+        local value = rawget(object, name)
+
+        properties[name] = {
+            Visibility = field.Visibility,
+            Declaration = field.Declaration,
+            Value = value ~= nil and VarDump(false, value) or "<not initialized>",
+        }
+    end
+
+    -- Collect runtime properties and methods.
+    for name, value in pairs(object) do
+        if name ~= "__index" then
+            if type(value) == "function" then
+                methods[tostring(name)] = true
+            elseif not properties[name] then
+                properties[name] = {
+                    Visibility = "unknown",
+                    Declaration = type(value),
+                    Value = VarDump(false, value),
+                }
+            end
+        end
+    end
+
+    -- Collect methods inherited through the metatable.
+    local metatable = getmetatable(object)
+
+    if type(metatable) == "table" and type(metatable.__index) == "table" then
+        for name, value in pairs(metatable.__index) do
+            if type(value) == "function" then
+                methods[tostring(name)] = true
+            end
+        end
+    end
+
+    -- Sort property and method names.
+    local propertyNames = {}
+    local methodNames = {}
+
+    for name in pairs(properties) do
+        propertyNames[#propertyNames+1] = name
+    end
+
+    for name in pairs(methods) do
+        methodNames[#methodNames+1] = name
+    end
+
+    table.sort(propertyNames)
+    table.sort(methodNames)
+
+    -- Build diagnostic output.
+    local parts = {
+        "Class: " .. className,
+        "Module: " .. module,
+    }
+    if path then
+        parts[#parts+1] = "Source: " .. path
+    end
+    if baseClasses then
+        parts[#parts+1] = "Extends: " .. baseClasses
+    end
+    parts[#parts+1] = ""
+    parts[#parts+1] = "Properties:"
+
+    for _, name in ipairs(propertyNames) do
+        local property = properties[name]
+
+        parts[#parts+1] = string.format("    %s %s: %s = %s", property.Visibility, name, property.Declaration, property.Value)
+    end
+
+    parts[#parts+1] = ""
+    parts[#parts+1] = "Methods:"
+
+    for _, name in ipairs(methodNames) do
+        parts[#parts+1] = "    " .. name .. "()"
+    end
+
+    local text = table.concat(parts, "\n")
+
+    if print_output ~= false then
         print(text)
         return
     end

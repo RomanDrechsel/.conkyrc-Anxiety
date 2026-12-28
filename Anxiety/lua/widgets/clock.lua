@@ -1,5 +1,5 @@
 --- Displays the localized clock and date.
---- @class Clock
+--- @class Clock : IWidget
 Clock = {}
 Clock.__index = Clock
 
@@ -25,6 +25,14 @@ function Clock:Display(cr, y)
     end
 
     return y
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function Clock:GetDefinition()
+    return {
+        ConfigName = "Clock",
+    }
 end
 
 return Clock

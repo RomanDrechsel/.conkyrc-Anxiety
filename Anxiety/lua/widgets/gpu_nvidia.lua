@@ -13,7 +13,7 @@ require("helpers.temperature")
 --- @field UUID string|nil GPU UUID.
 
 --- Monitors NVIDIA GPUs through nvidia-smi.
---- @class GPU_Nvidia
+--- @class GPU_Nvidia : IWidget
 --- @field private _graphLine LineGraph|nil Utilization history.
 --- @field private _showHotspot boolean|nil Whether the displayed reading is the hottest GPU sensor.
 --- @field private _gpuTemperature Temperature|nil Cached GPU temperature.
@@ -121,6 +121,18 @@ function GPU_Nvidia:Display(cr, y)
     y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Theme.Text.Label, nil, nil, self:_formatFan(), Theme.Text.Info)
     y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info)
     return y
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function GPU_Nvidia:GetDefinition()
+    return {
+        ConfigName = "GPU",
+        Dependencies = {
+            "graphs.graphstyle",
+            "graphs.linegraph",
+        },
+    }
 end
 
 --- Formats the available GPU fan measurement.

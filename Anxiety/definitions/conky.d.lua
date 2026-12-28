@@ -57,3 +57,32 @@ function conky_set_update_interval(interval) end
 ---Get the current drawing surface. Do not retain it across draw cycles.
 ---@return cairo_surface_t|nil
 function conky_surface() end
+
+---Mouse API requires a Conky build with BUILD_MOUSE_EVENTS.
+---See [Conky mouse events](https://github.com/brndnmtthws/conky/wiki/Lua:-Mouse-Events).
+---@alias ConkyMouseEventType "button_down"|"button_up"|"mouse_scroll"|"mouse_move"|"mouse_enter"|"mouse_leave"
+---@alias ConkyMouseButton "left"|"right"|"middle"|"back"|"forward"
+---@alias ConkyMouseScrollDirection "up"|"down"|"left"|"right"
+
+---@class ConkyMouseModifiers
+---@field shift? boolean
+---@field control? boolean
+---@field alt? boolean
+---@field super? boolean
+---@field caps_lock? boolean
+---@field num_lock? boolean
+
+---@class ConkyMouseEvent
+---@field type ConkyMouseEventType # Kind of event.
+---@field time integer # Milliseconds since the Unix epoch.
+---@field x number # Window-relative X coordinate.
+---@field y number # Window-relative Y coordinate.
+---@field x_abs number # Display-relative X coordinate.
+---@field y_abs number # Display-relative Y coordinate.
+---@field button? ConkyMouseButton # Recognized button name.
+---@field button_code? integer # Numeric button code.
+---@field direction? ConkyMouseScrollDirection # Scroll direction.
+---@field mods? ConkyMouseModifiers # Keyboard modifier state, when provided.
+
+---Return true to consume a supported event.
+---@alias ConkyMouseHook fun(event: ConkyMouseEvent): boolean

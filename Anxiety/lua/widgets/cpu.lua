@@ -6,7 +6,7 @@
 --- @field Priority integer
 
 --- Displays processor utilization and temperature.
---- @class CPU
+--- @class CPU : IWidget
 --- @field private _graphMain PieGraph|nil Aggregate CPU ring.
 --- @field private _graphLine LineGraph|nil CPU utilization history.
 --- @field private _graphsSmall PieGraph[]|nil Per-core rings.
@@ -20,11 +20,11 @@ CPU = {}
 CPU.__index = CPU
 
 --- Initializes the CPU name, utilization and temperature widget.
---- @param sercices table CPU statistics service.
+--- @param services LoadedServices services for this widget.
 --- @return CPU instance
-function CPU:new(sercices)
+function CPU:new(services)
     local cpu = setmetatable({
-        _cpuStats = sercices.CPUStats,
+        _cpuStats = services.CPUStats,
         _initializationTime_Utilization = os.time(),
         _initializationTimeout_Utilization = 5,
         _temperatureSensors = {},
@@ -139,6 +139,23 @@ function CPU:Update()
         end
         self:_updateTemperature()
     end
+end
+
+--- Returns the widget definition and its requirements.
+--- @return WidgetDefinition
+function CPU:GetDefinition()
+    return {
+        ConfigName = "CPU",
+        Dependencies = {
+            "graphs.graphstyle",
+            "graphs.piegraph",
+            "graphs.linegraph",
+            "helpers.temperature",
+        },
+        Services = {
+            "CPUStats",
+        },
+    }
 end
 
 --- Returns the utilization of a CPU index using the configured backend.

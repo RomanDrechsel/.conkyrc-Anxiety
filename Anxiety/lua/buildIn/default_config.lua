@@ -89,10 +89,13 @@
 --- @class LineGraphConfig line graph configuration
 --- @field MaxSamples? integer maximum number of samples to store in the graph, default is 120
 
+--- @alias WidgetName "Clock"|"System"|"CPU"|"RAM"|"GPU"|"Disk"|"Network"|"Processes"|nil
+
 --- @class DefaultConfig
 --- @field LogPrefix? string prefix for all log messages
 --- @field Language string language to use for translations ('en' or 'de', or file name without extension in customizable/languages/)
 --- @field Theme string theme file name without extension in in customizable/themes/
+--- @field Widgets? WidgetName[] names and order of widgets to display
 --- @field LineGraph LineGraphConfig line graph configuration
 --- @field Clock ClockConfig clock widget configuration
 --- @field System SystemConfig system widget configuration
@@ -110,6 +113,16 @@ return {
     LogPrefix = "[Anxiety] ",
     Language = "en",
     Theme = "theme_nebula",
+    Widgets = {
+        "Clock",
+        "System",
+        "CPU",
+        "RAM",
+        "GPU",
+        "Disk",
+        "Network",
+        "Processes",
+    },
     LineGraph = {
         MaxSamples = 120,
     },
