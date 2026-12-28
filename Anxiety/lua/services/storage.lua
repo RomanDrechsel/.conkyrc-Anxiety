@@ -13,6 +13,10 @@ local Hwmon = require("helpers.hwmon")
 local Storage = {}
 Storage.__index = Storage
 
+--- @type Storage|nil
+local instance = nil
+
+
 --- @class DiskUsage
 --- @field size number Total bytes.
 --- @field used number Used bytes.
@@ -30,18 +34,21 @@ Storage.__index = Storage
 
 local DISCOVER = "LC_ALL=C lsblk --json --tree -o NAME,KNAME,TYPE,TRAN,ROTA,MODEL,MOUNTPOINTS 2>/dev/null"
 
---- Creates a storage cache with independent update timers.
+--- Creates or returns the shared Storage instance (Singleton).
 --- @return Storage
 function Storage:new()
-    return setmetatable({
-        Usage = {},
-        UsageTimer = Timer:new(Config.Disk.UsageUpdateInterval or 5, true),
-        Mounts = {},
-        Devices = {},
-        Hwmon = Hwmon:new(),
-        DiscoveryTimer = Timer:new(Config.Disk.DeviceUpdateInterval or 60, true),
-        TemperatureTimer = Config.Disk.ShowTemperature == true and Timer:new(Config.Disk.TemperatureUpdateInterval or 30, true) or nil,
-    }, self)
+    if not instance then
+        instance = setmetatable({
+            Usage = {},
+            UsageTimer = Timer:new(Config.Disk.UsageUpdateInterval or 5, true),
+            Mounts = {},
+            Devices = {},
+            Hwmon = Hwmon:new(),
+            DiscoveryTimer = Timer:new(Config.Disk.DeviceUpdateInterval or 60, true),
+            TemperatureTimer = Config.Disk.ShowTemperature == true and Timer:new(Config.Disk.TemperatureUpdateInterval or 30, true) or nil,
+        }, self)
+    end
+    return instance
 end
 
 --- Updates filesystem usage, device information and temperatures.

@@ -14,11 +14,11 @@
 
 --- Represents an object that can draw itself.
 --- @class Drawable
---- @field LeftDraw fun(self: Drawable, cr: cairo_t, y: number): number, number
---- @field CenterDraw fun(self: Drawable, cr: cairo_t, y: number, offset_x: number|nil): number, number
---- @field RightDraw fun(self: Drawable, cr: cairo_t, y: number, right_x: number|nil): number, number
---- @field PointDraw fun(self: Drawable, cr: cairo_t, cx: number, cy: number): number, number
---- @field Draw fun(self: Drawable, cr: cairo_t, x: number, y: number): number, number
+--- @field LeftDraw fun(self: Drawable, cr: cairo_t, y: number): BoundingBox
+--- @field CenterDraw fun(self: Drawable, cr: cairo_t, y: number, offset_x: number|nil): BoundingBox
+--- @field RightDraw fun(self: Drawable, cr: cairo_t, y: number, right_x: number|nil): BoundingBox
+--- @field PointDraw fun(self: Drawable, cr: cairo_t, cx: number, cy: number): BoundingBox
+--- @field Draw fun(self: Drawable, cr: cairo_t, x: number, y: number): BoundingBox
 
 --- Explicitly removes an inherited optional configuration or theme field.
 --- Available only in customization file environments.

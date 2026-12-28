@@ -5,7 +5,7 @@ return {
     ClockWidget_TimeFormat = "%H:%M:%S",
     ClockWidget_DateFormat = "%A, %x",
 
-    SystemWidget = "SystemWidget",
+    SystemWidget = "System",
     SystemWidget_Host = "Host / User",
     SystemWidget_Uptime = "Uptime",
     SystemWidget_Processes = "Prozesse",

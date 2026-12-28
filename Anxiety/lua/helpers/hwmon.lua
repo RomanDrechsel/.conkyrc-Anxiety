@@ -24,10 +24,17 @@ local Hwmon = {}
 Hwmon.__index = Hwmon
 
 
---- Creates a reader
+--- @type Hwmon|nil
+local instance = nil
+
+
+--- Creates or returns the shared Hwmon instance (Singleton).
 --- @return Hwmon
 function Hwmon:new()
-    return setmetatable({}, self)
+    if not instance then
+        instance = setmetatable({}, self)
+    end
+    return instance
 end
 
 --- Reads a temperature attribute in degrees Celsius.

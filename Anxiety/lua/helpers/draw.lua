@@ -5,8 +5,24 @@
 --- @class Draw
 --- @field _backgroundImage cairo_surface_t|nil Cached PNG surface.
 --- @field _currentFont FontStyle|nil Cached font name.
-Draw = { _backgroundImage = nil, _currentFont = nil }
+Draw = {}
 Draw.__index = Draw
+
+--- @type Draw|nil
+local instance = nil
+
+--- Creates or returns the shared Draw instance (Singleton).
+--- @return Draw
+function Draw:new()
+    if not instance then
+        instance = setmetatable({
+            _backgroundImage = nil,
+            _currentFont = nil,
+        }, Draw)
+    end
+
+    return instance
+end
 
 --- Draws the configured window image or background color.
 --- @param cr cairo_t Cairo drawing context.
@@ -96,15 +112,16 @@ end
 --- @param text string|number|nil Text or value converted to text.
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
---- @return number x
---- @return number y
+--- @return BoundingBox box The bounding box of the drawn text.
 function Draw:Text(cr, text, x, y)
     text = tostring(text or "")
+
+    local yStart = y
 
     y = y + GetFontHeight(cr)
 
     if text == "" then
-        return x, y
+        return BoundingBox:new(x, y, 0, 0)
     end
 
     local extents = cairo_text_extents_t:create()
@@ -114,15 +131,14 @@ function Draw:Text(cr, text, x, y)
     cairo_move_to(cr, x, y)
     cairo_show_text(cr, text)
     cairo_restore(cr)
-    return x + extents.x_advance, y
+    return BoundingBox:new(x, yStart, extents.width, extents.height)
 end
 
 --- Draws text at the configured left margin.
 --- @param cr cairo_t Cairo drawing context.
 --- @param text string|number|Drawable|nil Text or value converted to text.
 --- @param y number Vertical coordinate in pixels.
---- @return number x
---- @return number y
+--- @return BoundingBox box The bounding box of the drawn text.
 function Draw:LeftText(cr, text, y)
     if type(text) == "table" and type(text.LeftDraw) == "function" then
         return text:LeftDraw(cr, y)
@@ -130,7 +146,7 @@ function Draw:LeftText(cr, text, y)
 
     text = tostring(text or "")
     if text == "" then
-        return Theme.MarginX, y + GetFontHeight(cr)
+        return BoundingBox:new(Theme.MarginX, y, 0, GetFontHeight(cr))
     end
 
     return self:Text(cr, text, Theme.MarginX, y)
@@ -141,8 +157,7 @@ end
 --- @param text string|number|Drawable|nil Text to display.
 --- @param y number Vertical coordinate in pixels.
 --- @param offset_x number|nil Optional horizontal positioning coordinate in pixels.
---- @return number x
---- @return number y
+--- @return BoundingBox box The bounding box of the drawn text.
 function Draw:CenterText(cr, text, y, offset_x)
     if type(text) == "table" and type(text.CenterDraw) == "function" then
         return text:CenterDraw(cr, y, offset_x)
@@ -154,7 +169,7 @@ function Draw:CenterText(cr, text, y, offset_x)
     text = tostring(text or "")
 
     if text == "" then
-        return (conky_window.width / 2) + offset_x, y + GetFontHeight(cr)
+        return BoundingBox:new((conky_window.width / 2) + offset_x, y, 0, GetFontHeight(cr))
     end
 
     local extents = cairo_text_extents_t:create()
@@ -168,8 +183,7 @@ end
 --- @param text string|number|Drawable|nil Text to display.
 --- @param y number Vertical coordinate in pixels.
 --- @param right_x number|nil Optional horizontal positioning coordinate in pixels.
---- @return number x
---- @return number y
+--- @return BoundingBox box The bounding box of the drawn text.
 function Draw:RightText(cr, text, y, right_x)
     if type(text) == "table" and type(text.RightDraw) == "function" then
         return text:RightDraw(cr, y, right_x)
@@ -181,7 +195,7 @@ function Draw:RightText(cr, text, y, right_x)
 
     text = tostring(text or "")
     if text == "" then
-        return right_x, y + GetFontHeight(cr)
+        return BoundingBox:new(right_x, y, 0, GetFontHeight(cr))
     end
 
     local extents = cairo_text_extents_t:create()
@@ -196,22 +210,22 @@ end
 --- @param text string|number Text or value converted to text.
 --- @param cx number Horizontal coordinate in pixels.
 --- @param cy number Vertical coordinate in pixels.
---- @return number x
---- @return number y
+--- @return BoundingBox box The bounding box of the drawn text.
 function Draw:PointText(cr, text, cx, cy)
     if type(text) == "table" and type(text.PointDraw) == "function" then
         return text:PointDraw(cr, cx, cy)
     end
 
+    local fontHeight = GetFontHeight(cr)
     text = tostring(text or "")
     if text == "" then
-        return cx, cy + (GetFontHeight(cr) / 2)
+        return BoundingBox:new(cx, cy - fontHeight, 0, fontHeight)
     end
 
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
     local x = cx - extents.width / 2
-    local y = cy - GetFontHeight(cr) / 2
+    local y = cy - fontHeight / 2
     return self:Text(cr, text, x, y)
 end
 
@@ -223,13 +237,13 @@ end
 --- @param angle number Rotation angle in degrees.
 --- @param cx? number Horizontal center if x is nil.
 --- @param cy? number Vertical center if y is nil.
---- @return number x Right edge of the rotated bounding box.
---- @return number y Bottom edge of the rotated bounding box.
+--- @return BoundingBox box The bounding box of the drawn text.
 function Draw:RotateText(cr, text, x, y, angle, cx, cy)
     text = tostring(text or "")
 
     if text == "" then
-        return x or cx or 0, y or cy or 0
+        local fontHeight = GetFontHeight(cr)
+        return BoundingBox:new(x or cx or 0, (y or cy or 0) - (fontHeight / 2), 0, fontHeight)
     end
 
     local extents = cairo_text_extents_t:create()
@@ -267,7 +281,7 @@ function Draw:RotateText(cr, text, x, y, angle, cx, cy)
 
     cairo_restore(cr)
 
-    return cx + width / 2, cy + height / 2
+    return BoundingBox:new(cx + width / 2, cy + height / 2, width, height)
 end
 
 --- Draws up to three aligned text columns and returns the next row position.
@@ -279,37 +293,38 @@ end
 --- @param font_center FontStyle|nil Font style; nil leaves the current font unchanged.
 --- @param text_right string|nil Text to display.
 --- @param font_right FontStyle|nil Font style; nil leaves the current font unchanged.
---- @return number y
+--- @return BoundingBox box Bounding box of the drawn text.
 function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_right, font_right)
-    local bottom = y
+    local yStart = y
+
+    local bbLeft = nil
+    local bbCenter = nil
+    local bbRight = nil
+
     if text_left then
         if font_left then
             self:Font(cr, font_left)
         end
-        _, bottom = self:LeftText(cr, text_left, y)
+        bbLeft = self:LeftText(cr, text_left, y)
     end
 
     if text_center then
         if font_center then
             self:Font(cr, font_center)
         end
-        local _, b = self:CenterText(cr, text_center, y, -30)
-        if b > bottom then
-            bottom = b
-        end
+        bbCenter = self:CenterText(cr, text_center, y, -30)
     end
 
     if text_right then
         if font_right then
             self:Font(cr, font_right)
         end
-        local _, b = self:RightText(cr, text_right, y)
-        if b > bottom then
-            bottom = b
-        end
+        bbRight = self:RightText(cr, text_right, y)
     end
 
-    return bottom + Theme.Padding
+    local width = (bbRight and bbRight.Y + bbRight.Width) - (bbLeft and bbLeft.X or Theme.MarginX)
+    local height = math.max((bbLeft and bbLeft.Height or yStart), (bbCenter and bbCenter.Height or yStart), (bbRight and bbRight.Height or yStart))
+    return BoundingBox:new(bbLeft and bbLeft.X or Theme.MarginX, yStart, width, height)
 end
 
 --- Applies the configured Cairo font family, size, weight and color.

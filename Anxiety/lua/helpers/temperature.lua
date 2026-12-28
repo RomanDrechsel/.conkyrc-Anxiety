@@ -190,22 +190,21 @@ end
 --- @param cr cairo_t Cairo drawing context.
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
---- @return number x, number y
+--- @return BoundingBox bounding box of the drawn text.
 function Temperature:_draw(cr, x, y)
     local prev_font = Draw:Font(cr, self:_getFont())
-
-    x, y = Draw:Text(cr, self:GetText(), x, y)
+    local bb = Draw:Text(cr, self:GetText(), x, y)
 
     if prev_font then
         Draw:Font(cr, prev_font)
     end
-    return x, y
+    return bb
 end
 
 --- draw the temperature at the left margin
 --- @param cr cairo_t Cairo drawing context.
 --- @param y number upper edge coordinate in pixels.
---- @return number x, number y
+--- @return BoundingBox bounding box of the drawn text.
 function Temperature:LeftDraw(cr, y)
     return self:_draw(cr, Theme.MarginX, y)
 end
@@ -214,7 +213,7 @@ end
 --- @param cr cairo_t Cairo drawing context.
 --- @param y number upper edge coordinate in pixels.
 --- @param offset_x number|nil horizontal offset in pixels.
---- @return number x, number y
+--- @return BoundingBox bounding box of the drawn text.
 function Temperature:CenterDraw(cr, y, offset_x)
     if not offset_x then
         offset_x = 0
@@ -228,6 +227,7 @@ end
 --- @param cr cairo_t Cairo drawing context.
 --- @param y number upper edge coordinate in pixels.
 --- @param right_x number|nil right edge coordinate in pixels.
+--- @return BoundingBox bounding box of the drawn text.
 function Temperature:RightDraw(cr, y, right_x)
     local extents = self:_extents(cr)
 
@@ -239,6 +239,11 @@ function Temperature:RightDraw(cr, y, right_x)
     return self:_draw(cr, x, y)
 end
 
+--- draw the temperature centered on the given point
+--- @param cr cairo_t Cairo drawing context.
+--- @param cx number x coordinate of the center point in pixels.
+--- @param cy number y coordinate of the center point in pixels.
+--- @return BoundingBox bounding box of the drawn text.
 function Temperature:PointDraw(cr, cx, cy)
     local extents = self:_extents(cr)
 

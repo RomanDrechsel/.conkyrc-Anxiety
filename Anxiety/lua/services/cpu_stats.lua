@@ -100,26 +100,31 @@ end
 local CPUStats = {}
 CPUStats.__index = CPUStats
 
---- Initializes the CPU statistics service.
+--- @type CPUStats|nil
+local instance = nil
+
+--- Creates or returns the shared CPUStats instance (Singleton).
 --- @return CPUStats
 function CPUStats:new()
-    local instance = setmetatable({
-        CoreIndices = {},
-        Usage = {},
-    }, self)
+    if not instance then
+        instance = setmetatable({
+            CoreIndices = {},
+            Usage = {},
+        }, self)
 
-    instance.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or ""
-    local cpu, processes = Config.CPU or {}, Config.Processes or {}
-    instance._sampleProcesses = processes.Enabled ~= false and processes.UseConkyNative ~= true
-    local sampleCPU = cpu.Enabled ~= false and cpu.UseConkyNative ~= true
-    instance._enabled = sampleCPU or instance._sampleProcesses
-    instance._timer = instance._sampleProcesses and Timer:new(processes.UpdateInterval or 2, true) or nil
-    instance._trimPaths = processes.TrimPaths ~= false
-    local _, count = readCPUs()
-    instance.CPUCount = math.max(1, count)
-    instance._previous = nil
-    instance._previousProcesses = {}
-    instance.Processes = {}
+        instance.CPUName = ReadCli("grep model /proc/cpuinfo | cut -d : -f2 | tail -1 | sed 's/\\s//'") or ""
+        local cpu, processes = Config.CPU or {}, Config.Processes or {}
+        instance._sampleProcesses = processes.Enabled ~= false and processes.UseConkyNative ~= true
+        local sampleCPU = cpu.Enabled ~= false and cpu.UseConkyNative ~= true
+        instance._enabled = sampleCPU or instance._sampleProcesses
+        instance._timer = instance._sampleProcesses and Timer:new(processes.UpdateInterval or 2, true) or nil
+        instance._trimPaths = processes.TrimPaths ~= false
+        local _, count = readCPUs()
+        instance.CPUCount = math.max(1, count)
+        instance._previous = nil
+        instance._previousProcesses = {}
+        instance.Processes = {}
+    end
 
     return instance
 end

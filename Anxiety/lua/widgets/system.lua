@@ -1,3 +1,5 @@
+--- @alias ClickActionNames "kernel"|"host"|"user"
+
 --- Displays operating system, hostname, kernel and user details.
 --- @class System : IWidget
 --- @field private _operatingSystem string Operating system name.
@@ -5,6 +7,7 @@
 --- @field private _kernel string Kernel release.
 --- @field private _user string Current user.
 --- @field private _formatUptime string Reserved uptime information.
+--- @field private _clickActions table<ClickActionNames, table<string, MouseClickAction>> Click actions.
 System = {}
 System.__index = System
 
@@ -54,6 +57,7 @@ function System:Display(cr, y)
     y = Draw:Header(cr, Locale.SystemWidget, y)
 
     -- System + Kernel
+    -- local clickRegistered = self._clickActions["Kernel"] ~= nil
     y = Draw:Row(cr, y, self._operatingSystem, Theme.Text.Label, nil, nil, self._kernel, Theme.Text.Info)
 
     -- Host + User
@@ -73,6 +77,9 @@ end
 function System:GetDefinition()
     return {
         ConfigName = "System",
+        Services = {
+            "MouseManager",
+        },
     }
 end
 
@@ -130,6 +137,33 @@ function System:_formatProcesses()
     end
 
     return Locale.NA
+end
+
+--- action when clicked on kernel row
+--- @private
+--- @param event ConkyMouseEvent click-event
+--- @return boolean handled was the click handled?
+function System:_clickKernel(event)
+    print("Clicked on kernel: " .. VarDump(false, event))
+    return true
+end
+
+--- action when clicked on host text
+--- @private
+--- @param event ConkyMouseEvent click-event
+--- @return boolean handled was the click handled?
+function System:_clickHost(event)
+    print("Clicked on host: " .. VarDump(false, event))
+    return true
+end
+
+--- action when clicked on user text
+--- @private
+--- @param event ConkyMouseEvent click-event
+--- @return boolean handled was the click handled?
+function System:_clickUser(event)
+    print("Clicked on user: " .. VarDump(false, event))
+    return true
 end
 
 return System
