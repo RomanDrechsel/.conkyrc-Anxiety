@@ -20,13 +20,48 @@ end
 
 --- Creates an independent copy of a bounding box.
 --- @param source? BoundingBox The bounding box to copy.
---- @return BoundingBox|nil
+--- @return BoundingBox
 function BoundingBox:Copy(source)
     source = source or self
+
     if not source:Valid(true) then
-        return nil
+        return BoundingBox:Empty()
     end
+
     return BoundingBox:new(source.X, source.Y, source.Width, source.Height)
+end
+
+--- Creates a bounding box enclosing this and all supplied bounding boxes.
+--- Invalid bounding boxes and nil values are ignored.
+--- @param ... BoundingBox|nil The bounding boxes to merge with.
+--- @return BoundingBox
+function BoundingBox:Merge(...)
+    local minX, minY = math.huge, math.huge
+    local maxX, maxY = -math.huge, -math.huge
+
+    if self:Valid(false) then
+        minX = self.X
+        minY = self.Y
+        maxX = self.X + self.Width
+        maxY = self.Y + self.Height
+    end
+
+    for i = 1, select("#", ...) do
+        local source = select(i, ...)
+
+        if source and source:Valid(false) then
+            minX = math.min(minX, source.X)
+            minY = math.min(minY, source.Y)
+            maxX = math.max(maxX, source.X + source.Width)
+            maxY = math.max(maxY, source.Y + source.Height)
+        end
+    end
+
+    if minX == math.huge then
+        return BoundingBox:Empty()
+    end
+
+    return BoundingBox:new(minX, minY, maxX - minX, maxY - minY)
 end
 
 --- Checks if this bounding box intersects with another.
@@ -94,8 +129,50 @@ function BoundingBox:GetCornerCoordinates(corner)
     end
 end
 
+--- draws a line around the bounding box
+--- @param cr cairo_t The cairo context to draw on.
+--- @param color string? The color to draw the line in. Defaults if "#FF0000"
+function BoundingBox:Draw(cr, color)
+    if not color then
+        color = "#FF0000"
+    end
+
+    local r, g, b, a = SplitHexColor(color)
+    if not r or not g or not b or not a then
+        r, g, b, a = 1, 0, 0, 1
+    end
+    cairo_set_source_rgba(cr, r, g, b, a)
+    cairo_set_line_width(cr, 2)
+    cairo_rectangle(cr, self.X, self.Y, self.Width, self.Height)
+    cairo_stroke(cr)
+end
+
+--- Returns the y coordinate of the top edge of the bounding box.
+--- @return number y y coordinate of the top edge.
+function BoundingBox:GetTop()
+    return self.Y;
+end
+
 --- Returns the y coordinate of the bottom edge of the bounding box.
 --- @return number y y coordinate of the bottom edge.
 function BoundingBox:GetBottom()
     return self.Y + self.Height
+end
+
+--- Returns the x coordinate of the left edge of the bounding box.
+--- @return number x x coordinate of the left edge.
+function BoundingBox:GetLeft()
+    return self.X;
+end
+
+--- Returns the x coordinate of the right edge of the bounding box.
+--- @return number x x coordinate of the right edge.
+function BoundingBox:GetRight()
+    return self.X + self.Width
+end
+
+--- Creates an empty bounding box.
+--- @return BoundingBox
+function BoundingBox:Empty()
+    return BoundingBox:new(0, 0, 0, 0)
 end

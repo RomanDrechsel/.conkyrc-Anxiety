@@ -122,7 +122,7 @@ function WidgetLoader:Display(cr, y, height)
             break
         end
         if widget.Display then
-            y = widget.Display(widget.Instance, cr, y) + (Theme.Padding or 0) or y
+            y = (widget.Display(widget.Instance, cr, y) + (Theme.Padding or 0)) or y
         end
     end
     return y

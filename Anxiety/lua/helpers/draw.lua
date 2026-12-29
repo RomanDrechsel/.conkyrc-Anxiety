@@ -116,10 +116,6 @@ end
 function Draw:Text(cr, text, x, y)
     text = tostring(text or "")
 
-    local yStart = y
-
-    y = y + GetFontHeight(cr)
-
     if text == "" then
         return BoundingBox:new(x, y, 0, 0)
     end
@@ -128,10 +124,11 @@ function Draw:Text(cr, text, x, y)
     cairo_text_extents(cr, text, extents)
 
     cairo_save(cr)
-    cairo_move_to(cr, x, y)
+    cairo_move_to(cr, x - extents.x_bearing, y - extents.y_bearing)
     cairo_show_text(cr, text)
     cairo_restore(cr)
-    return BoundingBox:new(x, yStart, extents.width, extents.height)
+
+    return BoundingBox:new(x, y, extents.width, extents.height)
 end
 
 --- Draws text at the configured left margin.
@@ -146,7 +143,7 @@ function Draw:LeftText(cr, text, y)
 
     text = tostring(text or "")
     if text == "" then
-        return BoundingBox:new(Theme.MarginX, y, 0, GetFontHeight(cr))
+        return BoundingBox:new(Theme.MarginX, y, 0, GetTextHeight(cr))
     end
 
     return self:Text(cr, text, Theme.MarginX, y)
@@ -169,7 +166,7 @@ function Draw:CenterText(cr, text, y, offset_x)
     text = tostring(text or "")
 
     if text == "" then
-        return BoundingBox:new((conky_window.width / 2) + offset_x, y, 0, GetFontHeight(cr))
+        return BoundingBox:new((conky_window.width / 2) + offset_x, y, 0, GetTextHeight(cr))
     end
 
     local extents = cairo_text_extents_t:create()
@@ -195,7 +192,7 @@ function Draw:RightText(cr, text, y, right_x)
 
     text = tostring(text or "")
     if text == "" then
-        return BoundingBox:new(right_x, y, 0, GetFontHeight(cr))
+        return BoundingBox:new(right_x, y, 0, GetTextHeight(cr))
     end
 
     local extents = cairo_text_extents_t:create()
@@ -216,7 +213,7 @@ function Draw:PointText(cr, text, cx, cy)
         return text:PointDraw(cr, cx, cy)
     end
 
-    local fontHeight = GetFontHeight(cr)
+    local fontHeight = GetTextHeight(cr)
     text = tostring(text or "")
     if text == "" then
         return BoundingBox:new(cx, cy - fontHeight, 0, fontHeight)
@@ -242,7 +239,7 @@ function Draw:RotateText(cr, text, x, y, angle, cx, cy)
     text = tostring(text or "")
 
     if text == "" then
-        local fontHeight = GetFontHeight(cr)
+        local fontHeight = GetTextHeight(cr)
         return BoundingBox:new(x or cx or 0, (y or cy or 0) - (fontHeight / 2), 0, fontHeight)
     end
 
@@ -295,11 +292,7 @@ end
 --- @param font_right FontStyle|nil Font style; nil leaves the current font unchanged.
 --- @return BoundingBox box Bounding box of the drawn text.
 function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_right, font_right)
-    local yStart = y
-
-    local bbLeft = nil
-    local bbCenter = nil
-    local bbRight = nil
+    local bbLeft, bbCenter, bbRight = nil, nil, nil
 
     if text_left then
         if font_left then
@@ -322,9 +315,7 @@ function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_ri
         bbRight = self:RightText(cr, text_right, y)
     end
 
-    local width = (bbRight and bbRight.Y + bbRight.Width) - (bbLeft and bbLeft.X or Theme.MarginX)
-    local height = math.max((bbLeft and bbLeft.Height or yStart), (bbCenter and bbCenter.Height or yStart), (bbRight and bbRight.Height or yStart))
-    return BoundingBox:new(bbLeft and bbLeft.X or Theme.MarginX, yStart, width, height)
+    return BoundingBox:Empty():Merge(bbLeft, bbCenter, bbRight)
 end
 
 --- Applies the configured Cairo font family, size, weight and color.
@@ -441,22 +432,31 @@ function Draw:Header(cr, text, y)
     local bbText = self:Text(cr, tostring(text or ""), left + (showLine and 9 or 0), y)
 
     local bbReturn = bbText:Copy() or BoundingBox:new(left, y, 0, 0)
-    local cornerBL = bbText:GetCornerCoordinates("bottom-left")
 
     if showLine then
         self:Color(cr, line.Color)
 
-        --- small vertical line right next to the header label
+        -- small vertical line left to the header label
+        local vertLineHeight = 10
         cairo_new_path(cr)
-        cairo_rectangle(cr, left, cornerBL.Y - 10, 3, 10)
+        cairo_rectangle(cr, left, bbText:GetTop() - (vertLineHeight / 2), 3, vertLineHeight)
         cairo_fill(cr)
 
-        bbReturn.Height = math.max(bbReturn.Height, 10)
+        local halfLine = vertLineHeight / 2
+        bbReturn.X = left
+        bbReturn.Y = bbText:GetTop() - halfLine
+        bbReturn.Height = bbReturn.Height + halfLine
+        bbReturn.Width = bbText:GetRight() - left
+        if vertLineHeight > 2 * bbText.Height then
+            local add = halfLine - bbText.Height
+            bbReturn.Height = bbReturn.Height + add
+        end
 
-        --- thin, fading out line to the right of the header label
-        local lineStartX = cornerBL.X + 9
-        if lineStartX < right then
-            local p = cairo_pattern_create_linear(lineStartX, 0, right, 0)
+        -- thin, fading out line to the right of the header label
+        local lineStartX = bbText:GetRight() + Theme.Padding
+        local bbHorLine = BoundingBox:new(lineStartX, bbText:GetBottom() - line.Width, right - lineStartX, line.Width)
+        if bbHorLine.Width > 0 then
+            local p = cairo_pattern_create_linear(bbHorLine:GetLeft(), 0, bbHorLine:GetRight(), 0)
             local r, g, b, a = SplitHexColor(line.Color)
             if r and g and b and a then
                 cairo_pattern_add_color_stop_rgba(p, 0, r, g, b, a * 0.65)
@@ -464,15 +464,16 @@ function Draw:Header(cr, text, y)
                 cairo_set_source(cr, p)
                 cairo_pattern_destroy(p)
                 cairo_new_path(cr)
-                cairo_rectangle(cr, lineStartX, cornerBL.Y - line.Width, right - lineStartX, line.Width)
+                cairo_rectangle(cr, bbHorLine.X, bbHorLine.Y, bbHorLine.Width, bbHorLine.Height)
                 cairo_fill(cr)
 
-                bbReturn.Width = right - left
+                bbReturn.Width = bbHorLine:GetRight() - bbReturn.X
                 bbReturn.Height = math.max(bbReturn.Height, line.Width)
             end
         end
     end
     cairo_restore(cr)
+
     return bbReturn
 end
 
@@ -576,24 +577,23 @@ function TextWidth(cr, texts, font)
     return width
 end
 
---- Returns the height of the current Cairo font.
+--- Returns the visible height of the supplied reference text.
 --- @param cr cairo_t Cairo drawing context.
---- @param font FontStyle|nil Font to use
+--- @param font? FontStyle Font to use.
+--- @param text? string Reference text.
 --- @return number height
-function GetFontHeight(cr, font)
-    local prev_font = nil
+function GetTextHeight(cr, font, text)
+    cairo_save(cr)
+
     if font then
-        prev_font = Draw:Font(cr, font)
+        Draw:Font(cr, font)
     end
 
-    local font_extents = cairo_font_extents_t:create()
-    cairo_font_extents(cr, font_extents)
+    local extents = cairo_text_extents_t:create()
+    cairo_text_extents(cr, text or "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÄÖÜäöüß", extents)
+    cairo_restore(cr)
 
-    if prev_font then
-        Draw:Font(cr, prev_font)
-    end
-
-    return font_extents.height
+    return extents.height
 end
 
 --- Shortens text to the available Cairo width and adds an ellipsis.

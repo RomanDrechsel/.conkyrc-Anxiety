@@ -51,31 +51,32 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function CPU:Display(cr, y)
-    local bb = Draw:Header(cr, Locale.CPUWidget, y)
-    y = bb:GetBottom();
-
+    y = Draw:Header(cr, Locale.CPUWidget, y):GetBottom()
+    y = y + (Theme.Padding or 0)
     Draw:Font(cr, Theme.Text.Special)
-    y = Draw:LeftText(cr, self._cpuStats.CPUName, y):GetBottom();
-    y = y + (Theme.Padding * 2)
+
+    y = Draw:LeftText(cr, self._cpuStats.CPUName, y):GetBottom()
+    y = y + (Theme.Padding or 0)
 
     -- total CPU utilization
-    local util = self._graphMain and self._graphLine and self:_utilizationValue(0) or 0
+    local util = (self._graphMain or self._graphLine) and self:_utilizationValue(0) or 0
 
     if self._graphMain then
         -- Calculate the core grid dimensions
         local smallGraphWidth = 25
         local smallGraphHeight = 40
-        local spacingX = 7
-        local spacingY = 7
+        local gap = Clamp(Theme.CPU.Cores.Gap or Theme.Padding or 0, 0, 100)
         local rx = Theme.MarginX + self._graphMain.Width + 10
         local availableWidth = conky_window.width - rx - Theme.MarginX
-        local graphsPerRow = math.max(1, math.floor((availableWidth + spacingX) / (smallGraphWidth + spacingX)))
+        local graphsPerRow = math.max(1, math.floor((availableWidth + gap) / (smallGraphWidth + gap)))
         local showCores = self._cpuStats.CPUCount > 1
         local cpuRows = showCores and math.ceil(self._cpuStats.CPUCount / graphsPerRow) or 0
-        local coresHeight = math.max(0, cpuRows * (smallGraphHeight + spacingY) - spacingY)
-        local height = math.max(self._graphMain.Height, coresHeight) + spacingY
+        local coresHeight = math.max(0, cpuRows * (smallGraphHeight + gap) - gap)
+        local height = math.max(self._graphMain.Height, coresHeight) + gap
 
-        Draw:FillRect(cr, Theme.MarginX, y, conky_window.width - (2 * Theme.MarginX), height, "#00000060")
+        if Theme.CPU.Cores and Theme.CPU.Cores.Background and IsHexColor(Theme.CPU.Cores.Background) then
+            Draw:FillRect(cr, Theme.MarginX, y, conky_window.width - (2 * Theme.MarginX), height, Theme.CPU.Cores.Background)
+        end
 
         --- @type (string|Temperature)[]
         local labels = { FormatPercentage(util, Config.CPU.TotalUsageDecimals or 1) }
@@ -103,8 +104,8 @@ function CPU:Display(cr, y)
 
                     local column = (i - 1) % graphsPerRow
                     local row = math.floor((i - 1) / graphsPerRow)
-                    local dx = rx + column * (smallGraphWidth + spacingX)
-                    local dy = y + row * (smallGraphHeight + spacingY)
+                    local dx = rx + column * (smallGraphWidth + gap)
+                    local dy = y + row * (smallGraphHeight + gap)
                     self._graphsSmall[i]:Draw(cr, dx, dy, usage, FormatPercentage(usage, Config.CPU.CoreUsageDecimals or 0))
                 end
             end
@@ -119,7 +120,7 @@ function CPU:Display(cr, y)
             end
         end
 
-        y = y + height + spacingY
+        y = y + height + (Theme.Padding or 0)
     end
     if self._graphLine then
         y = self._graphLine:Draw(cr, Theme.MarginX, y, util):GetBottom()

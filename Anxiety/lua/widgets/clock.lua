@@ -12,23 +12,30 @@ end
 --- @param y number Vertical coordinate of the upper edge in pixels.
 --- @return number y Vertical coordinate of the lower edge in pixels.
 function Clock:Display(cr, y)
-    if not Theme.Clock and not Theme.Date then
+    local theme = Theme.Clock
+
+    if not theme or (not theme.TimeFont and not theme.DateFont) then
         return y
     end
 
+    y = y + (theme.MarginTop or Theme.Padding or 0)
+
     os.setlocale(Locale.Locale, "all")
-    if Theme.Clock then
-        Draw:Font(cr, Theme.Clock)
+    if theme.TimeFont then
+        Draw:Font(cr, theme.TimeFont)
         y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.TimeFormatOverride) or Locale.ClockWidget_TimeFormat or "%I:%M:%S%p")), y):GetBottom()
+
+        if theme.DateFont then
+            y = y + (theme.Padding or Theme.Padding or 0)
+        end
     end
 
-    if Theme.Date then
-        Draw:Font(cr, Theme.Date)
-        y = y + Theme.Padding
+    if theme.DateFont then
+        Draw:Font(cr, theme.DateFont)
         y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.DateFormatOverride) or Locale.ClockWidget_DateFormat or "%A, %B %d. %Y")), y):GetBottom()
     end
 
-    y = y + (Theme.Padding * 2)
+    y = y + (theme.MarginBottom or Theme.Padding or 0)
 
     return y
 end

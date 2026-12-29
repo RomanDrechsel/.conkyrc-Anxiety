@@ -38,21 +38,23 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @param data number|string|nil Measurement value.
 --- @param label GraphLabel|GraphLabels|nil Optional label or list of labels below the ring.
---- @return number|nil y
+--- @return BoundingBox|nil y
 function PieGraph:Draw(cr, x, y, data, label)
     local graph = self.Theme.Graph or {}
     local width, height = GraphStyle.number(self.Width, 0), GraphStyle.number(self.Height, 0)
 
-    if not width or width <= 0 or not height or height <= 0 or not graph.StartColor then
-        return
+    if not width or width <= 0 or not height or height <= 0 or not graph.StartColor or not IsHexColor(graph.StartColor) then
+        return nil
     end
 
-    local size = math.min(width, height) * (1 - Clamp(GraphStyle.number(self.Theme.PaddingPercent, 5), 0, 95) / 100)
+    local availableSize = math.min(width, height)
+    local padding = availableSize * Clamp(GraphStyle.number(self.Theme.PaddingPercent, 5), 0, 95) / 200
+    local size = availableSize - 2 * padding
     local radius = size / 2
     local thickness = radius * Clamp(GraphStyle.number(graph.BarWidthPercent, 22), 1, 100) / 100
     local r = radius - thickness / 2
     self.Radius, self.BarWidth = radius, thickness
-    local cx, cy = x + width / 2, y + height / 2
+    local cx, cy = x + width / 2, y + padding + radius
     local scale = GraphStyle.number(graph.Scale, 100)
 
     if scale <= 0 then
@@ -63,6 +65,11 @@ function PieGraph:Draw(cr, x, y, data, label)
     local fraction = Clamp(value / scale, 0, 1)
     local start = math.rad(GraphStyle.number(graph.StartAngle, -90) or -90)
     cairo_save(cr)
+    cairo_save(cr)
+    cairo_new_path(cr)
+    cairo_rectangle(cr, x, y, width, height)
+    cairo_clip(cr)
+
     cairo_set_line_width(cr, thickness)
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND)
 
@@ -110,6 +117,9 @@ function PieGraph:Draw(cr, x, y, data, label)
         GraphStyle.dot(cr, dotX, dotY, thickness, graph.EndColor or graph.StartColor, graph.Dot)
     end
 
+    cairo_restore(cr)
+
+    -- draw label
     if label ~= nil and graph.Label then
         if label == nil then
             label = {}
@@ -117,21 +127,25 @@ function PieGraph:Draw(cr, x, y, data, label)
             label = { label }  --[[@as GraphLabels]]
         end
 
-        local fontHeight = GetFontHeight(cr)
+
+        Draw:Font(cr, graph.Label)
+        local fontHeight = GetTextHeight(cr)
+        local graphBottom = cy + radius
+        local availableHeight = y + height - graphBottom - (fontHeight * #label)
+        local labelSpacing = math.max(0, math.min(10, radius * 0.2, availableHeight))
 
         for i, line in ipairs(label) do
-            local textY = cy + radius * 1.4 + fontHeight * (i - 1)
+            local textY = graphBottom + labelSpacing + fontHeight * (i - 0.5)
 
             if type(line) == "table" and getmetatable(line) == Temperature then
                 line:PointDraw(cr, cx, textY)
             else
                 --- @cast line -Temperature
-                Draw:Font(cr, graph.Label)
                 Draw:PointText(cr, line, cx, textY)
             end
         end
     end
 
     cairo_restore(cr)
-    return y + height
+    return BoundingBox:new(x, y, width, height)
 end

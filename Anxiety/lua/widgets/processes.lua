@@ -78,7 +78,7 @@ function Processes:Display(cr, y)
     Draw:Font(cr, self._dataFont)
 
     for i = 1, self:_maxProcesses(cr, y), 1 do
-        if y + GetFontHeight(cr) > conky_window.height then
+        if y + GetTextHeight(cr) > conky_window.height then
             -- the next process does not fit on the screen
             break
         end
@@ -194,7 +194,7 @@ end
 --- @return integer
 function Processes:_maxProcesses(cr, y)
     if y then
-        local font_height = GetFontHeight(cr, self._dataFont)
+        local font_height = GetTextHeight(cr, self._dataFont)
         local remainingSpace = conky_window.height - y
         local remaining_lines = math.floor(remainingSpace / font_height)
         self._numProcesses = math.max(0, math.min(Config.Processes.MaxProcesses or 10, remaining_lines))

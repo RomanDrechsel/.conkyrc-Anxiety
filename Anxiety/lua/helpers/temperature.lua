@@ -248,6 +248,6 @@ function Temperature:PointDraw(cr, cx, cy)
     local extents = self:_extents(cr)
 
     local x = cx - extents.width / 2
-    local y = cy - GetFontHeight(cr, self:_getFont()) / 2
+    local y = cy - GetTextHeight(cr, self:_getFont()) / 2
     return self:_draw(cr, x, y)
 end

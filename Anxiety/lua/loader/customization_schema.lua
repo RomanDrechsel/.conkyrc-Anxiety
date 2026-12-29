@@ -162,6 +162,9 @@ return {
         },
         ["TemperatureUnit"] = "string?",
         ["Theme"] = "string",
+        ["Widgets"] = {
+            ["$array"] = "string",
+        },
     },
     ["language"] = {
         ["CPUWidget"] = "string",
@@ -231,6 +234,10 @@ return {
             ["Radius"] = "number?",
         },
         ["CPU?"] = {
+            ["Cores?"] = {
+                ["Background"] = "color?",
+                ["Gap"] = "number?",
+            },
             ["LineGraph"] = {
                 ["Utilization"] = {
                     ["Background"] = "color",
@@ -250,10 +257,21 @@ return {
             },
         },
         ["Clock?"] = {
-            ["Bold"] = "boolean",
-            ["FontColor"] = "color",
-            ["FontFamily"] = "string",
-            ["FontSize"] = "number",
+            ["DateFont?"] = {
+                ["Bold"] = "boolean",
+                ["FontColor"] = "color",
+                ["FontFamily"] = "string",
+                ["FontSize"] = "number",
+            },
+            ["MarginBottom"] = "number?",
+            ["MarginTop"] = "number?",
+            ["Padding"] = "number?",
+            ["TimeFont?"] = {
+                ["Bold"] = "boolean",
+                ["FontColor"] = "color",
+                ["FontFamily"] = "string",
+                ["FontSize"] = "number",
+            },
         },
         ["Colors?"] = {
             ["Blue"] = "color?",
@@ -263,12 +281,6 @@ return {
             ["Muted"] = "color?",
             ["Text"] = "color?",
             ["Violet"] = "color?",
-        },
-        ["Date?"] = {
-            ["Bold"] = "boolean",
-            ["FontColor"] = "color",
-            ["FontFamily"] = "string",
-            ["FontSize"] = "number",
         },
         ["Disk?"] = {
             ["TemperatureColors?"] = {

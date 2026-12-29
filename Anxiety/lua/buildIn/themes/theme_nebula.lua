@@ -6,14 +6,13 @@
 --- @field MarginX number Horizontal window margin.
 --- @field MarginY number Vertical window margin.
 --- @field Padding number Spacing between elements.
---- @field Clock FontStyle Clock font style.
---- @field Date FontStyle Date font style.
 --- @field Header { Text: FontStyle, Line: { Color: string, Width: number } } Section header style.
 --- @field Text { Label: FontStyle, Info: FontStyle, Special: FontStyle, Large: FontStyle } General text styles.
 --- @field Colors { Cyan: string, Blue: string, Violet: string, Text: string, Muted: string, GridLine: string, Invalid: string } Shared palette.
 --- @field LineGraph LineGraphTheme Line graph defaults.
 --- @field PieGraph PieGraphTheme Pie graph defaults.
 --- @field BarGraph BarGraphTheme Bar graph defaults.
+--- @field Clock ClockTheme Clock specific styles.
 --- @field GPU GPUTheme GPU-specific styles.
 --- @field Disk DiskTheme Disk-specific styles.
 --- @field CPU CPUTheme CPU-specific styles.
@@ -61,6 +60,10 @@
 --- @field Border GraphBorder
 --- @field Grid GraphGrid
 
+--- @class CPUCoresTheme
+--- @field Background string color of the background of the piegraphs area
+--- @field Gap number Gap between the small piegraphs for each core, default is Theme.Padding
+
 --- @class BarStyle
 --- @field Scale number Graph scale.
 --- @field StartColor string Main graph color.
@@ -91,6 +94,13 @@
 --- @field Border GraphBorder
 --- @field Grid GraphGrid
 
+--- @class ClockTheme
+--- @field TimeFont? FontStyle Time font style. If not set, no Time is displayed
+--- @field DateFont? FontStyle Date font style. If not set, no date is displayed
+--- @field Padding? number Padding between time and date, default is Theme.Padding
+--- @field MarginTop? number Margin at the top of the Widget, default is Theme.Padding
+--- @field MarginBottom? number Margin at the bottom of the Widget, default is Theme.Padding
+
 --- @class GPUTheme
 --- @field LineGraph { Utilization: LineStyle, Memory: LineStyle }
 --- @field UtilizationFont FontStyle
@@ -101,6 +111,7 @@
 --- @field TemperatureColors TemperatureColorsProfile
 
 --- @class CPUTheme
+--- @field Cores CPUCoresTheme
 --- @field LineGraph { Utilization: LineStyle, Memory: LineStyle }
 --- @field TemperatureColors TemperatureColorsProfile
 
@@ -156,11 +167,8 @@ Theme = {
     },
     MarginX = 10,
     MarginY = 10,
-    Padding = 3,
+    Padding = 8,
 
-    -- Clock and date typography.
-    Clock = _ENV.font("EP Boxi", 40, "#F5D6A0", false),
-    Date = _ENV.font("Space Mono", 20, "#D8A8B8", true),
     -- Section headings and separator lines.
     Header = {
         Text = _ENV.font(headerFont, 20, colors.Cyan, true),
@@ -253,6 +261,39 @@ Theme = {
         },
     },
 
+    -- Clock and date typography.
+    Clock = {
+        TimeFont = _ENV.font("EP Boxi", 40, "#F5D6A0", false),
+        DateFont = _ENV.font("Space Mono", 20, "#D8A8B8", true),
+        Padding = 10,
+        MarginTop = 0,
+        MarginBottom = 20,
+    },
+
+    CPU = {
+        Cores = {
+            Background = "#00000060",
+            Gap = 5,
+        },
+        LineGraph = {
+            Utilization = {
+                Scale = 100,
+                LineColor = colors.Cyan,
+                LineWidth = 2,
+                Background = "#55E6FF30",
+            },
+        },
+        TemperatureColors = {
+            NilColor = "#A8A8A8",
+            DefaultColor = colors.Text,
+            InvalidColor = colors.Invalid,
+            NormalColor = colors.Text,
+            WarningColor = "#FFE08A",
+            HighColor = "#FFAC55",
+            CriticalColor = "#FF647C",
+        },
+    },
+
     -- GPU utilization and memory visualization.
     GPU = {
         LineGraph = {
@@ -292,25 +333,7 @@ Theme = {
             CriticalColor = "#FF647C",
         },
     },
-    CPU = {
-        LineGraph = {
-            Utilization = {
-                Scale = 100,
-                LineColor = colors.Cyan,
-                LineWidth = 2,
-                Background = "#55E6FF30",
-            },
-        },
-        TemperatureColors = {
-            NilColor = "#A8A8A8",
-            DefaultColor = colors.Text,
-            InvalidColor = colors.Invalid,
-            NormalColor = colors.Text,
-            WarningColor = "#FFE08A",
-            HighColor = "#FFAC55",
-            CriticalColor = "#FF647C",
-        },
-    },
+
     -- top processes
     Processes = {
         ColumnsGap = 10,

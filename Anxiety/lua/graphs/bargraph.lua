@@ -21,7 +21,7 @@ end
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
 --- @param data number|string|nil Measurement value.
---- @return number|nil y
+--- @return BoundingBox|nil bb
 function BarGraph:Draw(cr, x, y, data)
     local graph = self.Theme.Graph or {}
     local width = conky_window.width - x - Theme.MarginX
@@ -60,5 +60,6 @@ function BarGraph:Draw(cr, x, y, data)
         GraphStyle.dot(cr, x + fill, y + height / 2, height, graph.EndColor or graph.StartColor, graph.Dot)
     end
 
-    return y + height
+    BoundingBox:new(x, y, width, height):Draw(cr)
+    return BoundingBox:new(x, y, width, height)
 end

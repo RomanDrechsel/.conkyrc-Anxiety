@@ -54,20 +54,21 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function System:Display(cr, y)
-    y = Draw:Header(cr, Locale.SystemWidget, y)
+    y = Draw:Header(cr, Locale.SystemWidget, y):GetBottom()
+    y = y + (Theme.Padding or 0)
 
     -- System + Kernel
     -- local clickRegistered = self._clickActions["Kernel"] ~= nil
-    y = Draw:Row(cr, y, self._operatingSystem, Theme.Text.Label, nil, nil, self._kernel, Theme.Text.Info)
+    y = Draw:Row(cr, y, self._operatingSystem, Theme.Text.Label, nil, nil, self._kernel, Theme.Text.Info):GetBottom()
 
     -- Host + User
-    y = Draw:Row(cr, y, Locale.SystemWidget_Host, Theme.Text.Label, nil, nil, self._host .. " / " .. self._user, Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Host, Theme.Text.Label, nil, nil, self._host .. " / " .. self._user, Theme.Text.Info):GetBottom()
 
     -- Uptime
-    y = Draw:Row(cr, y, Locale.SystemWidget_Uptime, Theme.Text.Label, nil, nil, self:_formatUptime(), Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Uptime, Theme.Text.Label, nil, nil, self:_formatUptime(), Theme.Text.Info):GetBottom()
 
     -- processes
-    y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_formatProcesses(), Theme.Text.Info)
+    y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_formatProcesses(), Theme.Text.Info):GetBottom()
 
     return y
 end

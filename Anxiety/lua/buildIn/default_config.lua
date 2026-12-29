@@ -115,7 +115,7 @@ return {
     Theme = "theme_nebula",
     Widgets = {
         "Clock",
-        -- "System",
+        "System",
         "CPU",
         -- "RAM",
         -- "GPU",
