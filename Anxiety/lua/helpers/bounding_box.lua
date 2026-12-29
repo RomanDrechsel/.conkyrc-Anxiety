@@ -1,3 +1,5 @@
+--- @alias BoundingBoxCornerDefinition "top-left"|"top-right"|"bottom-left"|"bottom-right"
+
 --- A bounding box with x and y coordinates and width and height.
 --- @class BoundingBox
 --- @field X number X coordinate of the top-left corner.
@@ -75,4 +77,25 @@ function BoundingBox:ContainsPoint(x, y)
         return true
     end
     return false
+end
+
+--- Returns a corner of the BoundingBox
+--- @param corner BoundingBoxCornerDefinition The corner to get.
+--- @return { X: number, Y: number } point x and y coordinates of the corner.
+function BoundingBox:GetCornerCoordinates(corner)
+    if corner == "top-left" then
+        return { X = self.X, Y = self.Y }
+    elseif corner == "top-right" then
+        return { X = self.X + self.Width, Y = self.Y }
+    elseif corner == "bottom-left" then
+        return { X = self.X, Y = self:GetBottom() }
+    else
+        return { X = self.X + self.Width, Y = self:GetBottom() }
+    end
+end
+
+--- Returns the y coordinate of the bottom edge of the bounding box.
+--- @return number y y coordinate of the bottom edge.
+function BoundingBox:GetBottom()
+    return self.Y + self.Height
 end

@@ -9,20 +9,26 @@ end
 
 --- Draws the clock and date widget and returns the next vertical position.
 --- @param cr cairo_t Cairo drawing context.
---- @param y number Vertical coordinate of the lower edge in pixels.
---- @return number y
+--- @param y number Vertical coordinate of the upper edge in pixels.
+--- @return number y Vertical coordinate of the lower edge in pixels.
 function Clock:Display(cr, y)
+    if not Theme.Clock and not Theme.Date then
+        return y
+    end
+
     os.setlocale(Locale.Locale, "all")
     if Theme.Clock then
         Draw:Font(cr, Theme.Clock)
-        _, y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.TimeFormatOverride) or Locale.ClockWidget_TimeFormat or "%I:%M:%S%p")), y)
+        y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.TimeFormatOverride) or Locale.ClockWidget_TimeFormat or "%I:%M:%S%p")), y):GetBottom()
     end
 
     if Theme.Date then
         Draw:Font(cr, Theme.Date)
-        y = y + 8
-        _, y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.DateFormatOverride) or Locale.ClockWidget_DateFormat or "%A, %B %d. %Y")), y)
+        y = y + Theme.Padding
+        y = Draw:CenterText(cr, tostring(os.date((Config.Clock and Config.Clock.DateFormatOverride) or Locale.ClockWidget_DateFormat or "%A, %B %d. %Y")), y):GetBottom()
     end
+
+    y = y + (Theme.Padding * 2)
 
     return y
 end

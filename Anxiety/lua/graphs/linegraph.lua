@@ -29,10 +29,10 @@ end
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
 --- @param data number|string|table<string|number, number|string>|nil Single sample or named series samples.
---- @return number y
+--- @return BoundingBox bb Bounding box of the rendered graph.
 function LineGraph:Draw(cr, x, y, data)
     if data == nil and next(self.Data) == nil then
-        return y
+        return BoundingBox:new(x, y, 0, 0)
     end
 
     local width = GraphStyle.number(self.Width, conky_window.width - x - Theme.MarginX)
@@ -45,7 +45,7 @@ function LineGraph:Draw(cr, x, y, data)
         height = GraphStyle.number(self.Theme.DefaultHeight, 100)
     end
     if width <= 0 or height <= 0 then
-        return y
+        return BoundingBox:new(x, y, 0, 0)
     end
 
     local maxsamples = (self.Theme and self.Theme.MaxSamples) or (Config.LineGraph and Config.LineGraph.MaxSamples) or 120
@@ -143,5 +143,6 @@ function LineGraph:Draw(cr, x, y, data)
     end
     cairo_restore(cr)
     cairo_save(cr); GraphStyle.border(cr, x, y, width, height, self.Theme); cairo_restore(cr)
-    return y + height
+
+    return BoundingBox:new(x, y, width, height)
 end

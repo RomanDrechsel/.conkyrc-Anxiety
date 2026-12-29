@@ -424,10 +424,13 @@ end
 --- @param cr cairo_t Cairo drawing context.
 --- @param text string|nil Text to display.
 --- @param y number Vertical coordinate in pixels.
---- @return number y
+--- @return BoundingBox bb Bounding box of the drawn text.
 function Draw:Header(cr, text, y)
-    if not Theme.Header or not Theme.Header.Text then return y end
-    y = y + 3 * Theme.Padding
+    if not Theme.Header or not Theme.Header.Text then
+        return BoundingBox:new(Theme.MarginX, y, 0, 0)
+    end
+
+    y = y + math.floor(Theme.Padding * 1.5)
     local left = Theme.MarginX
     local right = conky_window.width - Theme.MarginX
     cairo_save(cr)
@@ -435,14 +438,25 @@ function Draw:Header(cr, text, y)
     self:Font(cr, Theme.Header.Text)
     local line = Theme.Header.Line
     local showLine = line and line.Color and line.Width and line.Width > 0
-    local x, bottom = self:Text(cr, tostring(text or ""), left + (showLine and 9 or 0), y)
+    local bbText = self:Text(cr, tostring(text or ""), left + (showLine and 9 or 0), y)
+
+    local bbReturn = bbText:Copy() or BoundingBox:new(left, y, 0, 0)
+    local cornerBL = bbText:GetCornerCoordinates("bottom-left")
+
     if showLine then
         self:Color(cr, line.Color)
+
+        --- small vertical line right next to the header label
         cairo_new_path(cr)
-        cairo_rectangle(cr, left, bottom - 10, 3, 10)
+        cairo_rectangle(cr, left, cornerBL.Y - 10, 3, 10)
         cairo_fill(cr)
-        if x + 9 < right then
-            local p = cairo_pattern_create_linear(x + 9, 0, right, 0)
+
+        bbReturn.Height = math.max(bbReturn.Height, 10)
+
+        --- thin, fading out line to the right of the header label
+        local lineStartX = cornerBL.X + 9
+        if lineStartX < right then
+            local p = cairo_pattern_create_linear(lineStartX, 0, right, 0)
             local r, g, b, a = SplitHexColor(line.Color)
             if r and g and b and a then
                 cairo_pattern_add_color_stop_rgba(p, 0, r, g, b, a * 0.65)
@@ -450,13 +464,16 @@ function Draw:Header(cr, text, y)
                 cairo_set_source(cr, p)
                 cairo_pattern_destroy(p)
                 cairo_new_path(cr)
-                cairo_rectangle(cr, x + 9, bottom - line.Width, right - x - 9, line.Width)
+                cairo_rectangle(cr, lineStartX, cornerBL.Y - line.Width, right - lineStartX, line.Width)
                 cairo_fill(cr)
+
+                bbReturn.Width = right - left
+                bbReturn.Height = math.max(bbReturn.Height, line.Width)
             end
         end
     end
     cairo_restore(cr)
-    return bottom + Theme.Padding
+    return bbReturn
 end
 
 --- Draws a line between two points using the configured stroke.
@@ -515,6 +532,7 @@ end
 --- @param width number Dimension in pixels.
 --- @param height number Dimension in pixels.
 --- @param color string|nil Hexadecimal color.
+--- @return BoundingBox bb The bounding box.
 function Draw:FillRect(cr, x, y, width, height, color)
     if width < 0 then
         width = conky_window.width - x - Theme.MarginX
@@ -523,95 +541,8 @@ function Draw:FillRect(cr, x, y, width, height, color)
     self:Color(cr, color)
     cairo_rectangle(cr, x, y, width, height)
     cairo_fill(cr)
-end
 
---- Draws a connected sequence of coordinate pairs.
---- @param cr cairo_t Cairo drawing context.
---- @param points number[] Flat sequence of x/y coordinate pairs.
---- @param color string|nil Hexadecimal color.
---- @param linewidth number|nil Stroke width in pixels.
-function Draw:Polygon(cr, points, color, linewidth)
-    if #points < 4 or linewidth == nil or linewidth <= 0 then
-        return
-    end
-
-    self:Color(cr, color)
-
-    cairo_move_to(cr, points[1], points[2])
-
-    local i = 3
-    while i < #points do
-        if i > #points - 1 then
-            break
-        end
-
-        cairo_line_to(cr, points[i], points[i + 1])
-        i = i + 2
-    end
-    cairo_stroke(cr)
-end
-
---- Fills a polygon defined by coordinate pairs.
---- @param cr cairo_t Cairo drawing context.
---- @param points number[] Flat sequence of x/y coordinate pairs.
---- @param color string|nil Hexadecimal color.
-function Draw:FillPolygon(cr, points, color)
-    if #points < 4 or color == nil then
-        return
-    end
-
-    self:Color(cr, color)
-
-    cairo_move_to(cr, points[1], points[2])
-
-    local i = 3
-    while i < #points do
-        if i > #points - 1 then
-            break
-        end
-
-        cairo_line_to(cr, points[i], points[i + 1])
-        i = i + 2
-    end
-    cairo_fill(cr)
-end
-
---- Draws the outline of a circle.
---- @param cr cairo_t Cairo drawing context.
---- @param cx number Horizontal coordinate in pixels.
---- @param cy number Vertical coordinate in pixels.
---- @param radius number Radius in pixels.
---- @param color string|nil Hexadecimal color.
---- @param linewidth number|nil Stroke width in pixels.
-function Draw:Circle(cr, cx, cy, radius, color, linewidth)
-    if linewidth == nil or linewidth <= 0 or radius == nil or radius <= 0 then
-        return
-    end
-
-    self:Color(cr, color)
-    cairo_arc(cr, cx, cy, radius, 0, 2 * math.pi)
-    cairo_set_line_width(cr, linewidth)
-    cairo_stroke(cr)
-end
-
---- Draws a counterclockwise circular arc.
---- @param cr cairo_t Cairo drawing context.
---- @param cx number Horizontal coordinate in pixels.
---- @param cy number Vertical coordinate in pixels.
---- @param r number Radius in pixels.
---- @param color string|nil Hexadecimal color.
---- @param linewidth number|nil Stroke width in pixels.
---- @param a_start number Arc angle in radians.
---- @param a_end number Arc angle in radians.
-function Draw:Arc(cr, cx, cy, r, color, linewidth, a_start, a_end)
-    if linewidth == nil or linewidth <= 0 or r == nil or r <= 0 then
-        return
-    end
-
-    self:Color(cr, color)
-    cairo_arc_negative(cr, cx, cy, r, a_start, a_end)
-    cairo_set_line_width(cr, linewidth)
-    cairo_stroke(cr)
+    return BoundingBox:new(x, y, width, height)
 end
 
 --- Measures the maximum horizontal text advance in a collection.

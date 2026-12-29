@@ -51,10 +51,11 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function CPU:Display(cr, y)
-    y = Draw:Header(cr, Locale.CPUWidget, y)
+    local bb = Draw:Header(cr, Locale.CPUWidget, y)
+    y = bb:GetBottom();
 
     Draw:Font(cr, Theme.Text.Special)
-    y = select(2, Draw:LeftText(cr, self._cpuStats.CPUName, y))
+    y = Draw:LeftText(cr, self._cpuStats.CPUName, y):GetBottom();
     y = y + (Theme.Padding * 2)
 
     -- total CPU utilization
@@ -121,7 +122,7 @@ function CPU:Display(cr, y)
         y = y + height + spacingY
     end
     if self._graphLine then
-        y = self._graphLine:Draw(cr, Theme.MarginX, y, util)
+        y = self._graphLine:Draw(cr, Theme.MarginX, y, util):GetBottom()
     end
 
     if util > 0 then

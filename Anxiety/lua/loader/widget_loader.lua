@@ -10,7 +10,7 @@
 --- @class IWidget Defines the common widget interface.
 --- @field new fun(self: IWidget, services: LoadedServices|nil) Creates a new widget instance.
 --- @field GetDefinition fun(self: IWidget): WidgetDefinition Returns the widget definition.
---- @field Display fun(self: IWidget, cr: cairo_t, y: number): number|nil Renders the widget.
+--- @field Display fun(self: IWidget, cr: cairo_t, y: number): number y y coordinate of the lower edge of the widget.
 --- @field Update? fun(self: IWidget, cr: cairo_t) Updates the widget data.
 
 --- @class IService Defines the common service interface.
@@ -20,7 +20,7 @@
 --- @field Name string Widget name.
 --- @field Instance table Loaded module instance.
 --- @field Update (fun(instance: table, cr: cairo_t))|nil Cached update method.
---- @field Display (fun(instance: table, cr: cairo_t, y: number): number|nil)|nil Cached display method.
+--- @field Display (fun(instance: table, cr: cairo_t, y: number): number)|nil Cached display method.
 
 --- Maps widget names to their module paths.
 --- @type table<WidgetName, string|nil>
@@ -45,6 +45,7 @@ local serviceModules = {
 
 local globalDependencies = {
     "helpers.functions",
+    "helpers.bounding_box",
     "helpers.draw",
     "helpers.timer",
 }
@@ -121,7 +122,7 @@ function WidgetLoader:Display(cr, y, height)
             break
         end
         if widget.Display then
-            y = widget.Display(widget.Instance, cr, y) or y
+            y = widget.Display(widget.Instance, cr, y) + (Theme.Padding or 0) or y
         end
     end
     return y
