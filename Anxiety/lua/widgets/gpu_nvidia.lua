@@ -61,8 +61,10 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function GPU_Nvidia:Display(cr, y)
-    y = Draw:Header(cr, Locale.GPUWidget_Nvidia, y)
-    local yStart = y
+    local padding = Theme.Padding or 0
+
+    y = Draw:Header(cr, Locale.GPUWidget_Nvidia, y):GetBottom() + padding
+
     local utilization = self:_formatUtilization()
     local memory = self:_formatVRAM()
 
@@ -77,12 +79,12 @@ function GPU_Nvidia:Display(cr, y)
 
     -- card name
     Draw:Font(cr, Theme.Text.Special)
-    local _, nameY = Draw:LeftText(cr, cardName, y)
+    local bbName = Draw:LeftText(cr, cardName, y)
 
     -- driver version
     Draw:Font(cr, Theme.Text.Info)
-    local _, driverY = Draw:RightText(cr, self._data.DriverVersion or Locale.NA, yStart)
-    y = math.max(nameY, driverY or nameY) + 5
+    local bbDriver = Draw:RightText(cr, self._data.DriverVersion or Locale.NA, y)
+    y = BoundingBox:GetBottom(bbName, bbDriver) + padding
 
     -- line graph
     if self._graphLine and (utilization.Value ~= nil or memory.Percent ~= nil) then
@@ -92,35 +94,14 @@ function GPU_Nvidia:Display(cr, y)
                 data[key] = nil
             end
         end
-        y = self._graphLine:Draw(cr, Theme.MarginX, y, data)
+        y = self._graphLine:Draw(cr, Theme.MarginX, y, data):GetBottom() + padding
     end
 
-    local centerOffset = conky_window.width * -0.1
-    --- Draws a label, temperature and measurement, advancing the enclosing Y position.
-    --- @param label string|nil Text to display.
-    --- @param temperature Temperature|nil Temperature indicator.
-    --- @param measurement string Text to display.
-    --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
-    local function drawMeasurementRow(label, temperature, measurement, measurementFont)
-        Draw:Font(cr, Theme.Text.Label)
-        local _, y2 = Draw:LeftText(cr, label, y)
-        Draw:Font(cr, Theme.Text.Info)
-        local y3
-        if temperature then
-            y3 = select(2, temperature:CenterDraw(cr, y, centerOffset))
-        else
-            y3 = select(2, Draw:CenterText(cr, Locale.NA, y, centerOffset))
-        end
-        Draw:Font(cr, measurementFont or Theme.Text.Info)
-        local _, y4 = Draw:RightText(cr, measurement, y)
-        y = math.max(y2, y3, y4)
-    end
-
-    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Theme.GPU and Theme.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Theme.GPU and Theme.GPU.MemoryFont)
-    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Theme.Text.Label, nil, nil, self:_formatFan(), Theme.Text.Info)
-    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info)
-    return y
+    y = Draw:Row(cr, y, Locale.GPUWidget_Usage, Theme.Text.Label, self._gpuTemperature, Theme.Text.Info, utilization.String, Theme.GPU and Theme.GPU.UtilizationFont):GetBottom()
+    y = Draw:Row(cr, y, Locale.GPUWidget_Memory, Theme.Text.Label, self._memoryTemperature, Theme.Text.Info, memory.String, Theme.GPU and Theme.GPU.MemoryFont):GetBottom()
+    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Theme.Text.Label, nil, nil, self:_formatFan(), Theme.Text.Info):GetBottom()
+    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info):GetBottom()
+    return y + padding
 end
 
 --- Returns the widget definition and its requirements.
@@ -150,7 +131,7 @@ function GPU_Nvidia:_formatUtilization()
     local utilization = tonumber(self._data.Utilization)
     return {
         Value = utilization,
-        String = utilization and FormatPercentage(utilization, Config.GPU.UtilizationPrecision or 1) or Locale.NA,
+        String = utilization and FormatPercentage(utilization, 0) or Locale.NA,
     }
 end
 

@@ -147,32 +147,71 @@ function BoundingBox:Draw(cr, color)
     cairo_stroke(cr)
 end
 
---- Returns the y coordinate of the top edge of the bounding box.
---- @return number y y coordinate of the top edge.
-function BoundingBox:GetTop()
-    return self.Y;
-end
-
---- Returns the y coordinate of the bottom edge of the bounding box.
---- @return number y y coordinate of the bottom edge.
-function BoundingBox:GetBottom()
-    return self.Y + self.Height
-end
-
---- Returns the x coordinate of the left edge of the bounding box.
---- @return number x x coordinate of the left edge.
-function BoundingBox:GetLeft()
-    return self.X;
-end
-
---- Returns the x coordinate of the right edge of the bounding box.
---- @return number x x coordinate of the right edge.
-function BoundingBox:GetRight()
-    return self.X + self.Width
-end
-
---- Creates an empty bounding box.
+--- Returns a new empty BoundingBox with all values set to 0.
+--- @param x number|nil The optional x coordinate of the top-left corner. Default is 0.
+--- @param y number|nil The optional y coordinate of the top-left corner. Default is 0.
 --- @return BoundingBox
-function BoundingBox:Empty()
-    return BoundingBox:new(0, 0, 0, 0)
+function BoundingBox:Empty(x, y)
+    return BoundingBox:new(x or 0, y or 0, 0, 0)
+end
+
+--- Returns the minimum top edge coordinate.
+--- @param ... BoundingBox|nil
+--- @return number y
+function BoundingBox:GetTop(...)
+    return self:_getExtreme(function(box)
+        return box.Y
+    end, math.min, ...)
+end
+
+--- Returns the maximum bottom edge coordinate.
+--- @param ... BoundingBox|nil
+--- @return number y
+function BoundingBox:GetBottom(...)
+    return self:_getExtreme(function(box)
+        return box.Y + box.Height
+    end, math.max, ...)
+end
+
+--- Returns the minimum left edge coordinate.
+--- @param ... BoundingBox|nil
+--- @return number x
+function BoundingBox:GetLeft(...)
+    return self:_getExtreme(function(box)
+        return box.X
+    end, math.min, ...)
+end
+
+--- Returns the maximum right edge coordinate.
+--- @param ... BoundingBox|nil
+--- @return number x
+function BoundingBox:GetRight(...)
+    return self:_getExtreme(function(box)
+        return box.X + box.Width
+    end, math.max, ...)
+end
+
+--- Returns the minimum edge coordinate.
+--- @param getter fun(box: BoundingBox): number Function that extracts the coordinate to compare.
+--- @param compare fun(a: number, b: number): number Comparison function, typically math.min or math.max.
+--- @param ... BoundingBox|nil Optional bounding boxes to evaluate.
+--- @return number coordinate The resulting extreme coordinate.
+function BoundingBox:_getExtreme(getter, compare, ...)
+    local result = nil
+
+    for i = 1, select("#", ...) do
+        local box = select(i, ...)
+
+        if box and box:Valid(false) then
+            local value = getter(box)
+
+            if result == nil then
+                result = value
+            else
+                result = compare(result, value)
+            end
+        end
+    end
+
+    return result or getter(self)
 end

@@ -60,6 +60,5 @@ function BarGraph:Draw(cr, x, y, data)
         GraphStyle.dot(cr, x + fill, y + height / 2, height, graph.EndColor or graph.StartColor, graph.Dot)
     end
 
-    BoundingBox:new(x, y, width, height):Draw(cr)
     return BoundingBox:new(x, y, width, height)
 end

@@ -94,16 +94,19 @@ function GPU_AMD:Display(cr, y)
         return y
     end
 
-    y = Draw:Header(cr, Locale.GPUWidget_AMD, y)
     local yStart = y
+    local padding = Theme.Padding or 0
+
+    y = Draw:Header(cr, Locale.GPUWidget_AMD, y):GetBottom() + padding
 
     -- Card name and kernel driver version share one row.
     Draw:Font(cr, Theme.Text.Special)
-    local _, nameY = Draw:LeftText(cr, self._cardName or Locale.NA, y)
+    local bbName = Draw:LeftText(cr, self._cardName or Locale.NA, y)
 
     Draw:Font(cr, Theme.Text.Info)
-    local _, driverY = Draw:RightText(cr, self._driverVersion or Locale.NA, yStart)
-    y = math.max(nameY, driverY or nameY) + 5
+    local bbDriver = Draw:RightText(cr, self._driverVersion or Locale.NA, yStart)
+
+    y = BoundingBox:GetBottom(bbName, bbDriver) + padding
 
     -- GPU and VRAM utilization history.
     local utilization = self:_formatUtilization()
@@ -124,43 +127,16 @@ function GPU_AMD:Display(cr, y)
                     data[key] = nil
                 end
             end
-            y = self._graphLine:Draw(cr, Theme.MarginX, y, data)
+            y = self._graphLine:Draw(cr, Theme.MarginX, y, data):GetBottom() + padding
         end
     end
 
-    local centerOffset = conky_window.width * -0.1
+    y = Draw:Row(cr, y, Locale.GPUWidget_Usage, Theme.Text.Label, self._gpuTemperature, Theme.Text.Info, utilization.String, Theme.GPU and Theme.GPU.UtilizationFont):GetBottom()
+    y = Draw:Row(cr, y, Locale.GPUWidget_Memory, Theme.Text.Label, self._memoryTemperature, Theme.Text.Info, memory.String, Theme.GPU and Theme.GPU.UtilizationFont):GetBottom()
+    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Theme.Text.Label, nil, nil, self:_formatFan(), Theme.Text.Info):GetBottom()
+    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info):GetBottom()
 
-    --- Draws a label, temperature and measurement, advancing the enclosing Y position.
-    --- @param label string|nil Text to display.
-    --- @param temperature Temperature|nil Temperature indicator.
-    --- @param measurement string Text to display.
-    --- @param measurementFont FontStyle|nil Font style; nil leaves the current font unchanged.
-    local function drawMeasurementRow(label, temperature, measurement, measurementFont)
-        Draw:Font(cr, Theme.Text.Label)
-        local _, y2 = Draw:LeftText(cr, label, y)
-
-        Draw:Font(cr, Theme.Text.Info)
-        local y3
-        if temperature then
-            y3 = select(2, temperature:CenterDraw(cr, y, centerOffset))
-        else
-            y3 = select(2, Draw:CenterText(cr, Locale.NA, y, centerOffset))
-        end
-
-        Draw:Font(cr, measurementFont or Theme.Text.Info)
-        local _, y4 = Draw:RightText(cr, measurement, y)
-
-        y = math.max(y2, y3, y4)
-    end
-
-    -- GPU temperature and utilization.
-    drawMeasurementRow(Locale.GPUWidget_Usage, self._gpuTemperature, utilization.String, Theme.GPU and Theme.GPU.UtilizationFont)
-    drawMeasurementRow(Locale.GPUWidget_Memory, self._memoryTemperature, memory.String, Theme.GPU and Theme.GPU.MemoryFont)
-
-    y = Draw:Row(cr, y, Locale.GPUWidget_Fan, Theme.Text.Label, nil, nil, self:_formatFan(), Theme.Text.Info)
-    y = Draw:Row(cr, y, Locale.GPUWidget_Power, Theme.Text.Label, nil, nil, self:_formatPower(), Theme.Text.Info)
-
-    return y
+    return y + padding
 end
 
 --- Returns the widget definition and its requirements.
@@ -339,7 +315,7 @@ end
 function GPU_AMD:_formatUtilization()
     return {
         Value = self._data.Utilization,
-        String = self._data.Utilization ~= nil and FormatPercentage(self._data.Utilization, Config.GPU.UtilizationPrecision or 1) or Locale.NA,
+        String = self._data.Utilization ~= nil and FormatPercentage(self._data.Utilization, 0) or Locale.NA,
     }
 end
 

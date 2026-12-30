@@ -55,10 +55,8 @@ end
 --- @return number y
 function System:Display(cr, y)
     y = Draw:Header(cr, Locale.SystemWidget, y):GetBottom()
-    y = y + (Theme.Padding or 0)
 
     -- System + Kernel
-    -- local clickRegistered = self._clickActions["Kernel"] ~= nil
     y = Draw:Row(cr, y, self._operatingSystem, Theme.Text.Label, nil, nil, self._kernel, Theme.Text.Info):GetBottom()
 
     -- Host + User
@@ -70,7 +68,7 @@ function System:Display(cr, y)
     -- processes
     y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_formatProcesses(), Theme.Text.Info):GetBottom()
 
-    return y
+    return y + (Theme.Padding or 0)
 end
 
 --- Returns the widget definition and its requirements.

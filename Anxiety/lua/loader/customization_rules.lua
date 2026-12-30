@@ -292,7 +292,6 @@ Rules.schema.config = {
         ["Network.SpeedPrecision"] = dataSizePrecisionUnion,
         ["Network.TrafficPrecision"] = dataSizePrecisionUnion,
         ["GPU.Enabled"] = "boolean?",
-        ["GPU.UtilizationPrecision"] = "integer?",
         ["GPU.MemoryUsagePrecision"] = dataSizePrecisionUnion,
         ["GPU.MemoryTemperaturePrecision"] = "integer?",
         ["GPU.PowerConsumptionPrecision"] = "integer?",
@@ -381,7 +380,7 @@ Rules.config = {
             Disk = { "PartitionUsagePrecision", "PartitionUsagePercentPrecisions", "TemperaturePrecision" },
             Processes = { "CPUPrecisions", "MemoryPrecisions" },
             Network = { "SpeedPrecision", "TrafficPrecision" },
-            GPU = { "UtilizationPrecision", "MemoryUsagePrecision", "MemoryTemperaturePrecision", "PowerConsumptionPrecision", "PowerConsumptionPercentagePrecision", "FanSpeedPrecision" },
+            GPU = { "MemoryUsagePrecision", "MemoryTemperaturePrecision", "PowerConsumptionPrecision", "PowerConsumptionPercentagePrecision", "FanSpeedPrecision" },
         }
         for group, names in pairs(precisionFields) do
             for _, name in ipairs(names) do

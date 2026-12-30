@@ -167,7 +167,7 @@ Theme = {
     },
     MarginX = 10,
     MarginY = 10,
-    Padding = 8,
+    Padding = 5,
 
     -- Section headings and separator lines.
     Header = {
@@ -267,7 +267,7 @@ Theme = {
         DateFont = _ENV.font("Space Mono", 20, "#D8A8B8", true),
         Padding = 10,
         MarginTop = 0,
-        MarginBottom = 20,
+        MarginBottom = 0,
     },
 
     CPU = {

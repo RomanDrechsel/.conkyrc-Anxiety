@@ -72,10 +72,11 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function NET:Display(cr, y)
-    y = Draw:Header(cr, Locale.NetworkWidget, y)
+    local padding = Theme.Padding or 0
+    y = Draw:Header(cr, Locale.NetworkWidget, y):GetBottom()
 
-    y = Draw:Row(cr, y, Locale.NetworkWidget_ExternalIP, Theme.Text.Label, nil, nil, Locale.NetworkWidget_Ping, nil)
-    y = Draw:Row(cr, y, self._currentIP, Theme.Text.Large, nil, nil, self:_formatPing(), nil)
+    y = Draw:Row(cr, y, Locale.NetworkWidget_ExternalIP, Theme.Text.Label, nil, nil, Locale.NetworkWidget_Ping, nil):GetBottom()
+    y = Draw:Row(cr, y, self._currentIP, Theme.Text.Large, nil, nil, self:_formatPing(), nil):GetBottom() + padding
 
     if self._networkTraffic then
         local down = self._networkTraffic["speed_down"]
@@ -87,11 +88,21 @@ function NET:Display(cr, y)
         local styles = Theme.NetworkLineGraph or {}
         local downFont = styles.Download and styles.Download.Text
         local upFont = styles.Upload and styles.Upload.Text
+        local downData = down or totalDown
+        local upData = up or totalUp
 
         -- Download speed and total.
-        if downFont then y = Draw:Row(cr, y, "↓ " .. (down and FormatBytes(down, Config.Network.SpeedPrecision) .. "/s" or "-"), downFont, nil, nil, totalDown and FormatBytes(totalDown, Config.Network.TrafficPrecision) or "-", downFont) end
+        if downFont and downData then
+            local downString = "↓ " .. (down and FormatBytes(down, Config.Network.SpeedPrecision) .. "/s" or "-")
+            local totalDownString = totalDown and FormatBytes(totalDown, Config.Network.TrafficPrecision) or "-"
+            y = Draw:Row(cr, y, downString, downFont, nil, nil, totalDownString, downFont):GetBottom()
+        end
         -- Upload speed and total.
-        if upFont then y = Draw:Row(cr, y, "↑ " .. (up and FormatBytes(up, Config.Network.SpeedPrecision) .. "/s" or "-"), upFont, nil, nil, totalUp and FormatBytes(totalUp, Config.Network.TrafficPrecision) or "-", upFont) end
+        if upFont and upData then
+            local upString = "↑ " .. (up and FormatBytes(up, Config.Network.SpeedPrecision) .. "/s" or "-")
+            local totalUpString = totalUp and FormatBytes(totalUp, Config.Network.TrafficPrecision) or "-"
+            y = Draw:Row(cr, y, upString, upFont, nil, nil, totalUpString, upFont):GetBottom()
+        end
 
         -- Draw the network graph.
         local data = {
@@ -101,13 +112,15 @@ function NET:Display(cr, y)
 
         if self._graphLine then
             for key in pairs(data) do
-                if not self._graphLine.Lines[key] then data[key] = nil end
+                if not self._graphLine.Lines[key] then
+                    data[key] = nil
+                end
             end
-            y = self._graphLine:Draw(cr, Theme.MarginX, y + 5, data)
+            y = self._graphLine:Draw(cr, Theme.MarginX, y + padding, data):GetBottom()
         end
     end
 
-    return y
+    return y + padding
 end
 
 --- Refreshes traffic counters and runs scheduled IP and latency checks.

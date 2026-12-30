@@ -75,7 +75,6 @@ return {
             },
             ["PowerConsumptionPercentagePrecision"] = "integer?",
             ["PowerConsumptionPrecision"] = "integer?",
-            ["UtilizationPrecision"] = "integer?",
             ["VideoCardNameOverride"] = "string?",
         },
         ["Language"] = "string",

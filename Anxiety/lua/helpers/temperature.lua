@@ -186,12 +186,11 @@ function Temperature:_extents(cr, font)
 end
 
 --- Draws the formatted temperature at the specified point.
---- @private
 --- @param cr cairo_t Cairo drawing context.
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
 --- @return BoundingBox bounding box of the drawn text.
-function Temperature:_draw(cr, x, y)
+function Temperature:Draw(cr, x, y)
     local prev_font = Draw:Font(cr, self:_getFont())
     local bb = Draw:Text(cr, self:GetText(), x, y)
 
@@ -206,7 +205,7 @@ end
 --- @param y number upper edge coordinate in pixels.
 --- @return BoundingBox bounding box of the drawn text.
 function Temperature:LeftDraw(cr, y)
-    return self:_draw(cr, Theme.MarginX, y)
+    return self:Draw(cr, Theme.MarginX, y)
 end
 
 --- draw the temperature at the center of current row
@@ -220,7 +219,7 @@ function Temperature:CenterDraw(cr, y, offset_x)
     end
     local extents = self:_extents(cr)
     local x = (conky_window.width / 2) - (extents.width / 2) + offset_x
-    return self:_draw(cr, x, y)
+    return self:Draw(cr, x, y)
 end
 
 --- draw the temperature at the right edge of current row
@@ -236,7 +235,7 @@ function Temperature:RightDraw(cr, y, right_x)
     end
 
     local x = right_x - extents.width
-    return self:_draw(cr, x, y)
+    return self:Draw(cr, x, y)
 end
 
 --- draw the temperature centered on the given point
@@ -249,5 +248,5 @@ function Temperature:PointDraw(cr, cx, cy)
 
     local x = cx - extents.width / 2
     local y = cy - GetTextHeight(cr, self:_getFont()) / 2
-    return self:_draw(cr, x, y)
+    return self:Draw(cr, x, y)
 end

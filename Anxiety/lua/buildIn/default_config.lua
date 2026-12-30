@@ -25,7 +25,6 @@
 
 --- @class GPUConfig
 --- @field Enabled? boolean display GPU widget?
---- @field UtilizationPrecision? integer number of decimals to display GPU utilization, default is 2
 --- @field MemoryUsagePrecision? DataSizePrecisionConfig|integer number of decimals to display memory usage, overrides global DataSizePrecision
 --- @field MemoryTemperaturePrecision? integer number of decimals to display temperature, default is 2
 --- @field PowerConsumptionPrecision? integer number of decimals to display power consumption, default is 2
@@ -117,11 +116,11 @@ return {
         "Clock",
         "System",
         "CPU",
-        -- "RAM",
-        -- "GPU",
-        -- "Disk",
-        -- "Network",
-        -- "Processes",
+        "RAM",
+        "GPU",
+        "Disk",
+        "Network",
+        "Processes",
     },
     LineGraph = {
         MaxSamples = 120,
@@ -152,7 +151,6 @@ return {
     GPU = {
         Enabled = true,
         Driver = "nvidia",
-        UtilizationPrecision = 2,
         MemoryUsagePrecision = nil,
         MemoryTemperaturePrecision = 2,
         PowerConsumptionPrecision = 2,

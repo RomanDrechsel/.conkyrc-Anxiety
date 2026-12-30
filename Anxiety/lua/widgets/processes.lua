@@ -53,15 +53,16 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function Processes:Display(cr, y)
-    y = Draw:Header(cr, Locale.ProcessesWidget, y)
+    local padding = Theme.Padding or 0
+    y = Draw:Header(cr, Locale.ProcessesWidget, y):GetBottom()
 
     local status = self:_getStatus()
     if status ~= "ready" then
         local rotate_msg = status == "loading" and Locale.ProcessesWidget_Loading or Locale.ProcessesWidget_NoData
 
-        y = y + (Theme.Padding * 5)
+        y = y + math.max(20, padding * 5)
         Draw:InvalidFont(cr, Theme.Text.Special)
-        return select(2, Draw:RotateText(cr, rotate_msg, nil, y, -25, conky_window.width / 2))
+        return Draw:RotateText(cr, rotate_msg, nil, y, -25, conky_window.width / 2):GetBottom()
     end
 
 
@@ -70,15 +71,16 @@ function Processes:Display(cr, y)
     end
 
     Draw:Font(cr, Theme.Text.Label)
-    Draw:LeftText(cr, Locale.ProcessesWidget_Name, y)
-    Draw:RightText(cr, Locale.ProcessesWidget_PID, y, Theme.MarginX + self._columns.PID.X2)
-    Draw:RightText(cr, Locale.ProcessesWidget_CPU, y, Theme.MarginX + self._columns.CPU.X2)
-    y = select(2, Draw:RightText(cr, Locale.ProcessesWidget_MEM, y, Theme.MarginX + self._columns.Mem.X2))
+    local bbName = Draw:LeftText(cr, Locale.ProcessesWidget_Name, y)
+    local bbPID = Draw:RightText(cr, Locale.ProcessesWidget_PID, y, Theme.MarginX + self._columns.PID.X2)
+    local bbCPU = Draw:RightText(cr, Locale.ProcessesWidget_CPU, y, Theme.MarginX + self._columns.CPU.X2)
+    local bbMem = Draw:RightText(cr, Locale.ProcessesWidget_MEM, y, Theme.MarginX + self._columns.Mem.X2)
+
+    y = BoundingBox:GetBottom(bbName, bbPID, bbCPU, bbMem)
 
     Draw:Font(cr, self._dataFont)
-
     for i = 1, self:_maxProcesses(cr, y), 1 do
-        if y + GetTextHeight(cr) > conky_window.height then
+        if y > conky_window.height then
             -- the next process does not fit on the screen
             break
         end
@@ -123,18 +125,18 @@ function Processes:Display(cr, y)
             txt_mem = FormatBytes(process.Memory, Config.Processes.MemoryPrecisions or 1)
         end
 
-        Draw:LeftText(cr, txt_name, y)
-        local y1 = select(2, Draw:RightText(cr, txt_pid, y, Theme.MarginX + self._columns.PID.X2))
-        local y2 = select(2, Draw:RightText(cr, txt_cpu, y, Theme.MarginX + self._columns.CPU.X2))
-        local y3 = select(2, Draw:RightText(cr, txt_mem, y, Theme.MarginX + self._columns.Mem.X2))
-        y = math.max(y1, y2, y3)
+        bbName = Draw:LeftText(cr, txt_name, y)
+        bbPID = Draw:RightText(cr, txt_pid, y, Theme.MarginX + self._columns.PID.X2)
+        bbCPU = Draw:RightText(cr, txt_cpu, y, Theme.MarginX + self._columns.CPU.X2)
+        bbMem = Draw:RightText(cr, txt_mem, y, Theme.MarginX + self._columns.Mem.X2)
+        y = BoundingBox:GetBottom(bbName, bbPID, bbCPU, bbMem)
     end
 
     if #self._processes > 0 then
         self._initializationTime_Utilization = os.time()
     end
 
-    return y
+    return y + padding
 end
 
 --- Updates the cached process list.
@@ -196,7 +198,7 @@ function Processes:_maxProcesses(cr, y)
     if y then
         local font_height = GetTextHeight(cr, self._dataFont)
         local remainingSpace = conky_window.height - y
-        local remaining_lines = math.floor(remainingSpace / font_height)
+        local remaining_lines = math.ceil(remainingSpace / font_height)
         self._numProcesses = math.max(0, math.min(Config.Processes.MaxProcesses or 10, remaining_lines))
     end
 

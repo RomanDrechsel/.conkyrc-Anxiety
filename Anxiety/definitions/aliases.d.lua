@@ -20,6 +20,9 @@
 --- @field PointDraw fun(self: Drawable, cr: cairo_t, cx: number, cy: number): BoundingBox
 --- @field Draw fun(self: Drawable, cr: cairo_t, x: number, y: number): BoundingBox
 
+--- represents a gradient color
+--- @alias GradientColor {color: string, offsetStart: number|nil, offsetEnd: number|nil}
+
 --- Explicitly removes an inherited optional configuration or theme field.
 --- Available only in customization file environments.
 --- @type table

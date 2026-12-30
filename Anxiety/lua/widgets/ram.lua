@@ -54,32 +54,37 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return number y
 function RAM:Display(cr, y)
-    y = Draw:Header(cr, Locale.RAMWidget, y)
+    local padding = Theme.Padding or 0
+    y = Draw:Header(cr, Locale.RAMWidget, y):GetBottom()
+    y = y + padding
+
     if self._graphLine and self._memUsed and self._memTotal and self._memTotal > 0 then
-        y = self._graphLine:Draw(cr, Theme.MarginX, y, self._memUsed / self._memTotal * 100)
+        y = self._graphLine:Draw(cr, Theme.MarginX, y, self._memUsed / self._memTotal * 100):GetBottom()
+        y = y + padding
     end
 
     local usage = self:_formatUsage()
     if usage then
         Draw:Font(cr, Theme.Text.Label)
-        local y1 = select(2, Draw:LeftText(cr, Locale.RAMWidget_Memory, y))
+        local bbLeft = Draw:LeftText(cr, Locale.RAMWidget_Memory, y)
 
         Draw:Font(cr, Theme.Text.Info)
-        local y2 = select(2, Draw:CenterText(cr, usage, y))
-        local y3 = select(2, Draw:RightText(cr, self:_formatUsagePercentage(), y))
-
-        y = math.max(y1, y2, y3)
+        local bbCenter = Draw:CenterText(cr, usage, y)
+        local bbRight = Draw:RightText(cr, self:_formatUsagePercentage(), y)
+        y = BoundingBox:GetBottom(bbLeft, bbCenter, bbRight)
+        y = y + padding
     end
 
     local swap = self:_formatUsageSwap()
     if swap then
         Draw:Font(cr, Theme.Text.Label)
-        local y1 = select(2, Draw:LeftText(cr, Locale.RAMWidget_Swap, y))
+        local bbLeft = Draw:LeftText(cr, Locale.RAMWidget_Swap, y)
 
         Draw:Font(cr, Theme.Text.Info)
-        local y2 = select(2, Draw:CenterText(cr, swap, y))
-        local y3 = select(2, Draw:RightText(cr, self:_formatPercentageSwap(), y))
-        y = math.max(y1, y2, y3)
+        local bbCenter = Draw:CenterText(cr, swap, y)
+        local bbRight = Draw:RightText(cr, self:_formatPercentageSwap(), y)
+        y = BoundingBox:GetBottom(bbLeft, bbCenter, bbRight)
+        y = y + padding
     end
 
     return y

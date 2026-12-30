@@ -5,6 +5,7 @@
 --- @class Draw
 --- @field _backgroundImage cairo_surface_t|nil Cached PNG surface.
 --- @field _currentFont FontStyle|nil Cached font name.
+--- @field _headerPaddingBottom number Padding below the widget header.
 Draw = {}
 Draw.__index = Draw
 
@@ -18,6 +19,8 @@ function Draw:new()
         instance = setmetatable({
             _backgroundImage = nil,
             _currentFont = nil,
+            _headerPaddingTop = Theme.Padding or 4,
+            _headerPaddingBottom = Theme.Padding or 4,
         }, Draw)
     end
 
@@ -107,28 +110,41 @@ function Draw:WindowBorder(cr, conky_window)
     end
 end
 
---- Draws text at the supplied position and advances the coordinates.
+--- Draws text at the supplied position using a consistent font height.
 --- @param cr cairo_t Cairo drawing context.
---- @param text string|number|nil Text or value converted to text.
+--- @param text string|Drawable|number|nil Text or value converted to text.
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
 --- @return BoundingBox box The bounding box of the drawn text.
 function Draw:Text(cr, text, x, y)
+    if type(text) == "table" then
+        if type(text.Draw) == "function" then
+            return text:Draw(cr, x, y)
+        else
+            return BoundingBox:new(x, y, 0, 0)
+        end
+    end
+
+    local fontExtents = cairo_font_extents_t:create()
+    cairo_font_extents(cr, fontExtents)
+
+    local height = fontExtents.ascent + fontExtents.descent
+
     text = tostring(text or "")
 
     if text == "" then
-        return BoundingBox:new(x, y, 0, 0)
+        return BoundingBox:new(x, y, 0, height)
     end
 
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
 
     cairo_save(cr)
-    cairo_move_to(cr, x - extents.x_bearing, y - extents.y_bearing)
+    cairo_move_to(cr, x - extents.x_bearing, y + fontExtents.ascent)
     cairo_show_text(cr, text)
     cairo_restore(cr)
 
-    return BoundingBox:new(x, y, extents.width, extents.height)
+    return BoundingBox:new(x, y, extents.width, height)
 end
 
 --- Draws text at the configured left margin.
@@ -137,8 +153,12 @@ end
 --- @param y number Vertical coordinate in pixels.
 --- @return BoundingBox box The bounding box of the drawn text.
 function Draw:LeftText(cr, text, y)
-    if type(text) == "table" and type(text.LeftDraw) == "function" then
-        return text:LeftDraw(cr, y)
+    if type(text) == "table" then
+        if type(text.LeftDraw) == "function" then
+            return text:LeftDraw(cr, y)
+        else
+            return BoundingBox:new(0, y, 0, 0)
+        end
     end
 
     text = tostring(text or "")
@@ -156,8 +176,12 @@ end
 --- @param offset_x number|nil Optional horizontal positioning coordinate in pixels.
 --- @return BoundingBox box The bounding box of the drawn text.
 function Draw:CenterText(cr, text, y, offset_x)
-    if type(text) == "table" and type(text.CenterDraw) == "function" then
-        return text:CenterDraw(cr, y, offset_x)
+    if type(text) == "table" then
+        if type(text.CenterDraw) == "function" then
+            return text:CenterDraw(cr, y, offset_x)
+        else
+            return BoundingBox:new(0, y, 0, 0)
+        end
     end
 
     if not offset_x then
@@ -182,8 +206,12 @@ end
 --- @param right_x number|nil Optional horizontal positioning coordinate in pixels.
 --- @return BoundingBox box The bounding box of the drawn text.
 function Draw:RightText(cr, text, y, right_x)
-    if type(text) == "table" and type(text.RightDraw) == "function" then
-        return text:RightDraw(cr, y, right_x)
+    if type(text) == "table" then
+        if type(text.RightDraw) == "function" then
+            return text:RightDraw(cr, y, right_x)
+        else
+            return BoundingBox:new(0, y, 0, 0)
+        end
     end
 
     if not right_x then
@@ -204,13 +232,17 @@ end
 
 --- Centers text around a given point.
 --- @param cr cairo_t Cairo drawing context.
---- @param text string|number Text or value converted to text.
+--- @param text string|number|Drawable|nil Text or value converted to text.
 --- @param cx number Horizontal coordinate in pixels.
 --- @param cy number Vertical coordinate in pixels.
 --- @return BoundingBox box The bounding box of the drawn text.
 function Draw:PointText(cr, text, cx, cy)
-    if type(text) == "table" and type(text.PointDraw) == "function" then
-        return text:PointDraw(cr, cx, cy)
+    if type(text) == "table" then
+        if type(text.PointDraw) == "function" then
+            return text:PointDraw(cr, cx, cy)
+        else
+            return BoundingBox:new(cx, cy, 0, 0)
+        end
     end
 
     local fontHeight = GetTextHeight(cr)
@@ -284,11 +316,11 @@ end
 --- Draws up to three aligned text columns and returns the next row position.
 --- @param cr cairo_t Cairo drawing context.
 --- @param y number Vertical coordinate in pixels.
---- @param text_left string|nil Text to display.
+--- @param text_left string|Drawable|nil Text to display.
 --- @param font_left FontStyle|nil Font style; nil leaves the current font unchanged.
---- @param text_center string|nil Text to display.
+--- @param text_center string|Drawable|nil Text to display.
 --- @param font_center FontStyle|nil Font style; nil leaves the current font unchanged.
---- @param text_right string|nil Text to display.
+--- @param text_right string|Drawable|nil Text to display.
 --- @param font_right FontStyle|nil Font style; nil leaves the current font unchanged.
 --- @return BoundingBox box Bounding box of the drawn text.
 function Draw:Row(cr, y, text_left, font_left, text_center, font_center, text_right, font_right)
@@ -421,7 +453,7 @@ function Draw:Header(cr, text, y)
         return BoundingBox:new(Theme.MarginX, y, 0, 0)
     end
 
-    y = y + math.floor(Theme.Padding * 1.5)
+    local padding = Theme.Padding or 0
     local left = Theme.MarginX
     local right = conky_window.width - Theme.MarginX
     cairo_save(cr)
@@ -429,101 +461,147 @@ function Draw:Header(cr, text, y)
     self:Font(cr, Theme.Header.Text)
     local line = Theme.Header.Line
     local showLine = line and line.Color and line.Width and line.Width > 0
-    local bbText = self:Text(cr, tostring(text or ""), left + (showLine and 9 or 0), y)
-
+    local bbText = self:Text(cr, tostring(text or ""), left + (showLine and 9 or 0), y + padding)
     local bbReturn = bbText:Copy() or BoundingBox:new(left, y, 0, 0)
 
     if showLine then
-        self:Color(cr, line.Color)
-
-        -- small vertical line left to the header label
-        local vertLineHeight = 10
-        cairo_new_path(cr)
-        cairo_rectangle(cr, left, bbText:GetTop() - (vertLineHeight / 2), 3, vertLineHeight)
-        cairo_fill(cr)
-
-        local halfLine = vertLineHeight / 2
-        bbReturn.X = left
-        bbReturn.Y = bbText:GetTop() - halfLine
-        bbReturn.Height = bbReturn.Height + halfLine
-        bbReturn.Width = bbText:GetRight() - left
-        if vertLineHeight > 2 * bbText.Height then
-            local add = halfLine - bbText.Height
-            bbReturn.Height = bbReturn.Height + add
-        end
+        local bbVertLine = BoundingBox:new(left, bbText:GetTop(), 3, bbText.Height)
+        Draw:RectGradient(cr, bbVertLine, { { color = line.Color, offsetStart = 0, offsetEnd = 0.4 } }, 90)
+        bbReturn = bbReturn:Merge(bbVertLine)
 
         -- thin, fading out line to the right of the header label
         local lineStartX = bbText:GetRight() + Theme.Padding
-        local bbHorLine = BoundingBox:new(lineStartX, bbText:GetBottom() - line.Width, right - lineStartX, line.Width)
+        local bbHorLine = BoundingBox:new(lineStartX, bbText:GetBottom() - line.Width - 5, right - lineStartX, line.Width)
         if bbHorLine.Width > 0 then
-            local p = cairo_pattern_create_linear(bbHorLine:GetLeft(), 0, bbHorLine:GetRight(), 0)
-            local r, g, b, a = SplitHexColor(line.Color)
-            if r and g and b and a then
-                cairo_pattern_add_color_stop_rgba(p, 0, r, g, b, a * 0.65)
-                cairo_pattern_add_color_stop_rgba(p, 1, r, g, b, a * 0.06)
-                cairo_set_source(cr, p)
-                cairo_pattern_destroy(p)
-                cairo_new_path(cr)
-                cairo_rectangle(cr, bbHorLine.X, bbHorLine.Y, bbHorLine.Width, bbHorLine.Height)
-                cairo_fill(cr)
-
-                bbReturn.Width = bbHorLine:GetRight() - bbReturn.X
-                bbReturn.Height = math.max(bbReturn.Height, line.Width)
-            end
+            -- WIP: make offsetEnd relative to conky_window.width
+            Draw:RectGradient(cr, bbHorLine, { { color = line.Color, offsetStart = 0, offsetEnd = 0.5 } }, 0)
         end
     end
     cairo_restore(cr)
 
+    bbReturn.Height = bbReturn.Height + padding
     return bbReturn
 end
 
---- Draws a line between two points using the configured stroke.
+--- Draws a filled rectangle with a directional linear gradient.
+--- Missing start or end offsets create a transition from or to transparency.
+--- Colors must be supplied in ascending offset order without overlapping ranges.
+--- At least one offset must be specified for each gradient color.
 --- @param cr cairo_t Cairo drawing context.
---- @param x1 number Horizontal coordinate in pixels.
---- @param y1 number Vertical coordinate in pixels.
---- @param x2 number Horizontal coordinate in pixels.
---- @param y2 number Vertical coordinate in pixels.
---- @param linewidth number|nil Stroke width in pixels.
---- @param color string|nil Hexadecimal color.
-function Draw:Line(cr, x1, y1, x2, y2, linewidth, color)
-    if linewidth == nil or linewidth <= 0 then
-        linewidth = 1
+--- @param bb BoundingBox The bounding box of the rectangle.
+--- @param gradients GradientColor[] The gradient colors and their offsets.
+--- @param angle? number Gradient direction in degrees, clockwise. Defaults to 0.
+--- @return BoundingBox The bounding box of the drawn rectangle.
+function Draw:RectGradient(cr, bb, gradients, angle)
+    local bbEmpty = BoundingBox:Empty(bb and bb.X, bb and bb.Y)
+    if not cr or not bb or not bb:Valid(false) or not gradients or #gradients == 0 then
+        return bbEmpty
     end
 
-    self:Color(cr, color)
+    local validGradients = {}
+    local previousOffset = 0
 
-    if x2 < 0 then
-        x2 = conky_window.width - Theme.MarginX
+    for _, gradient in ipairs(gradients) do
+        local offsetStart = gradient.offsetStart or gradient.offsetEnd
+        local offsetEnd = gradient.offsetEnd or gradient.offsetStart
+
+        if IsHexColor(gradient.color) and type(offsetStart) == "number" and type(offsetEnd) == "number" then
+            offsetStart = math.max(previousOffset, Clamp(offsetStart, 0, 1))
+            offsetEnd = Clamp(offsetEnd, 0, 1)
+
+            if offsetEnd >= offsetStart then
+                validGradients[#validGradients+1] = {
+                    color = gradient.color,
+                    offsetStart = gradient.offsetStart ~= nil and offsetStart or nil,
+                    offsetEnd = gradient.offsetEnd ~= nil and offsetEnd or nil,
+                }
+
+                previousOffset = offsetEnd
+            end
+        end
     end
 
-    cairo_move_to(cr, x1, y1)
-    cairo_line_to(cr, x2, y2)
-    cairo_set_line_width(cr, linewidth)
-    cairo_stroke(cr)
-end
-
---- Draws a rectangle outline.
---- @param cr cairo_t Cairo drawing context.
---- @param x number Horizontal coordinate in pixels.
---- @param y number Vertical coordinate in pixels.
---- @param width number Dimension in pixels.
---- @param height number Dimension in pixels.
---- @param lineheight number|nil Stroke width in pixels.
---- @param bordercolor string|nil Hexadecimal color.
-function Draw:Rect(cr, x, y, width, height, lineheight, bordercolor)
-    if width < 0 then
-        width = conky_window.width - x - Theme.MarginX
+    if #validGradients == 0 then
+        return bbEmpty
     end
 
-    if lineheight == nil or lineheight <= 0 then
-        return
+    gradients = validGradients
+
+    -- Calculate the gradient direction.
+    angle = math.rad((angle or 0) % 360)
+
+    local dx = math.cos(angle)
+    local dy = math.sin(angle)
+
+    -- Calculate the center of the rectangle.
+    local cx = bb.X + bb.Width / 2
+    local cy = bb.Y + bb.Height / 2
+
+    -- Calculate the projected gradient length.
+    local halfLength = (math.abs(dx) * bb.Width + math.abs(dy) * bb.Height) / 2
+
+    local pattern = cairo_pattern_create_linear(cx - dx * halfLength, cy - dy * halfLength, cx + dx * halfLength, cy + dy * halfLength)
+
+    for i, gradient in ipairs(gradients) do
+        local r, g, b, a = SplitHexColor(gradient.color)
+        --- @cast r number
+        --- @cast g number
+        --- @cast b number
+        --- @cast a number
+
+        local offsetStart = gradient.offsetStart or gradient.offsetEnd
+        local offsetEnd = gradient.offsetEnd or gradient.offsetStart
+        --- @cast offsetStart number
+        --- @cast offsetEnd number
+
+        -- Fade in from transparency.
+        if i == 1 and offsetStart > 0 then
+            cairo_pattern_add_color_stop_rgba(pattern, 0, r, g, b, 0)
+        elseif i > 1 and gradient.offsetStart == nil then
+            local previous = gradients[i - 1]
+            local previousEnd = previous.offsetEnd or previous.offsetStart
+
+            --- @cast previousEnd number
+
+            local fadeStart = (previousEnd + offsetStart) / 2
+
+            cairo_pattern_add_color_stop_rgba(pattern, fadeStart, r, g, b, 0)
+        end
+
+        -- Add the gradient color.
+        cairo_pattern_add_color_stop_rgba(pattern, offsetStart, r, g, b, a)
+
+        -- Keep the color constant within the specified range.
+        if offsetEnd > offsetStart then
+            cairo_pattern_add_color_stop_rgba(pattern, offsetEnd, r, g, b, a)
+        end
+
+        -- Fade out to transparency.
+        if i == #gradients and offsetEnd < 1 then
+            cairo_pattern_add_color_stop_rgba(pattern, 1, r, g, b, 0)
+        elseif i < #gradients and gradient.offsetEnd == nil then
+            local nextGradient = gradients[i + 1]
+            local nextStart = nextGradient.offsetStart or nextGradient.offsetEnd
+
+            --- @cast nextStart number
+
+            local fadeEnd = (offsetEnd + nextStart) / 2
+
+            cairo_pattern_add_color_stop_rgba(pattern, fadeEnd, r, g, b, 0)
+        end
     end
 
-    self:Color(cr, bordercolor)
+    -- Draw the gradient rectangle.
+    cairo_save(cr)
+    cairo_new_path(cr)
+    cairo_set_source(cr, pattern)
+    cairo_rectangle(cr, bb.X, bb.Y, bb.Width, bb.Height)
+    cairo_fill(cr)
+    cairo_restore(cr)
 
-    cairo_rectangle(cr, x, y, width, height)
-    cairo_set_line_width(cr, lineheight)
-    cairo_stroke(cr)
+    cairo_pattern_destroy(pattern)
+
+    return bb
 end
 
 --- Draws a filled rectangle.
@@ -688,3 +766,5 @@ end
 function Draw:CurrentFont()
     return self._currentFont
 end
+
+Draw = Draw:new()
