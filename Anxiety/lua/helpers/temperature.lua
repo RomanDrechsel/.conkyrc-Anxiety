@@ -250,3 +250,12 @@ function Temperature:PointDraw(cr, cx, cy)
     local y = cy - GetTextHeight(cr, self:_getFont()) / 2
     return self:Draw(cr, x, y)
 end
+
+--- Checks whether a temperature has no assigned value.
+--- If no temperature is supplied, the current instance is checked.
+--- @param temp? Temperature The temperature to check. Defaults to self.
+--- @return boolean empty True if the temperature has no value, false otherwise.
+function Temperature:IsEmpty(temp)
+    temp = temp or self
+    return temp.Value == nil
+end

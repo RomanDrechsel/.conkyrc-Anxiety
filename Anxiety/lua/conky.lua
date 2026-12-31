@@ -74,7 +74,6 @@ function conky_pre()
     if not cr then
         return
     end
-
     widgetLoader:Update(cr)
     Draw:WindowBackground(cr, conky_window)
     widgetLoader:Display(cr, Theme.MarginY, conky_window.height)

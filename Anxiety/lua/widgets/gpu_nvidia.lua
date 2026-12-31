@@ -63,19 +63,11 @@ end
 function GPU_Nvidia:Display(cr, y)
     local padding = Theme.Padding or 0
 
-    y = Draw:Header(cr, Locale.GPUWidget_Nvidia, y):GetBottom() + padding
+    y = Draw:Header(cr, Locale.GPUWidget, y):GetBottom() + padding
 
     local utilization = self:_formatUtilization()
     local memory = self:_formatVRAM()
-
-    local cardName = Config.GPU.VideoCardNameOverride
-    if not cardName or cardName == "" then
-        if self._data.CardName then
-            cardName = self._data.CardName
-        else
-            cardName = "Nvidia GPU"
-        end
-    end
+    local cardName = self._data and self._data.CardName or Locale.GPUWidget_Nvidia or "Nvidia GPU"
 
     -- card name
     Draw:Font(cr, Theme.Text.Special)
@@ -244,9 +236,9 @@ function GPU_Nvidia:_readMeasurements(refreshStatic)
 
     if refreshStatic then
         self._data.DriverVersion = fields[7] or self._data.DriverVersion or Locale.NA
-        self._data.CardName = fields[8] or self._data.CardName or Locale.NA
         self._data.MemoryTotal = fields[9] or self._data.MemoryTotal or Locale.NA
         self._data.UUID = fields[10] or self._data.UUID or Locale.NA
+        self._data.CardName = Config.GPU.VideoCardNameOverride or not IsEmpty(fields[8]) and fields[8] or self._data.CardName or Locale.GPUWidget_Nvidia or "Nvidia GPU"
     end
     return true, tonumber(fields[6])
 end

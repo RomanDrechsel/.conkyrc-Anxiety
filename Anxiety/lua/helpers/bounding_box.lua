@@ -103,6 +103,15 @@ function BoundingBox:Valid(print)
     return true
 end
 
+--- Checks whether a temperature has no assigned value.
+--- If no temperature is supplied, the current instance is checked.
+--- @param bb? BoundingBox The temperature to check. Defaults to self.
+--- @return boolean empty True if the temperature has no value, false otherwise.
+function BoundingBox:IsEmpty(bb)
+    bb = bb or self
+    return not bb.Valid or not bb:Valid(false)
+end
+
 --- Check if a point is inside the bounding box.
 --- @param x number x coordinate of the point
 --- @param y number y coordinate of the point

@@ -97,11 +97,12 @@ function GPU_AMD:Display(cr, y)
     local yStart = y
     local padding = Theme.Padding or 0
 
-    y = Draw:Header(cr, Locale.GPUWidget_AMD, y):GetBottom() + padding
+    y = Draw:Header(cr, Locale.GPUWidget, y):GetBottom() + padding
 
     -- Card name and kernel driver version share one row.
     Draw:Font(cr, Theme.Text.Special)
-    local bbName = Draw:LeftText(cr, self._cardName or Locale.NA, y)
+    local cardName = not IsEmpty(self._cardName) and self._cardName or Locale.GPUWidget_Nvidia or "Nvidia GPU"
+    local bbName = Draw:LeftText(cr, cardName, y)
 
     Draw:Font(cr, Theme.Text.Info)
     local bbDriver = Draw:RightText(cr, self._driverVersion or Locale.NA, yStart)
@@ -186,7 +187,7 @@ function GPU_AMD:_runOncePerMin()
 
     -- Identify the selected PCI device, not the active OpenGL renderer.
     local name = Config.GPU.VideoCardNameOverride
-    if type(name) ~= "string" or name == "" then
+    if type(name) ~= "string" or IsEmpty(name) then
         name = nil
         if self._pciAddress and self._pciAddress:match("^%x+:%x+:%x+%.%x+$") then
             local result = ReadCli("LC_ALL=C lspci -D -s " .. self._pciAddress .. " 2>/dev/null")
@@ -195,7 +196,8 @@ function GPU_AMD:_runOncePerMin()
             end
         end
     end
-    self._cardName = name or "AMD GPU"
+
+    self._cardName = Config.GPU.VideoCardNameOverride or (not IsEmpty(name) and name) or Locale.GPUWidget_AMD or "AMD GPU"
 
     -- The in-kernel graphics driver follows the kernel release, not Mesa's version.
     local version = self:_readFile("/sys/module/" .. self._driver .. "/version")

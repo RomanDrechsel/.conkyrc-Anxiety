@@ -14,6 +14,7 @@
 --- @field RAMWidget string RAM widget title.
 --- @field RAMWidget_Memory string Memory.
 --- @field RAMWidget_Swap string Swap.
+--- @field GPUWidget string GPU widget title.
 --- @field GPUWidget_Nvidia string Nvidia GPU widget title.
 --- @field GPUWidget_AMD string AMD GPU widget title.
 --- @field GPUWidget_Usage string Usage.

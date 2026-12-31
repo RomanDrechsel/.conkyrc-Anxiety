@@ -33,7 +33,7 @@ function Disk:Display(cr, y)
     Draw:Font(cr, Theme.Text.Label)
 
     local barOnNewLine = false
-    local barX = TextWidth(cr, partitions) + Theme.MarginX + 15
+    local barX = GetTextWidth(cr, partitions) + Theme.MarginX + 15
     if barX > (conky_window.width - (2 * Theme.MarginX)) * 0.6 then
         -- the names of the partitions are too long, so the bar would not have at least 40% of the width
         -- so we draw the bar on the next line
@@ -68,7 +68,7 @@ function Disk:Display(cr, y)
                     temperature.Font = Theme.Text.Info
                     temperature.Colors = Theme.Disk and Theme.Disk.TemperatureColors
 
-                    local right_x = conky_window.width - TextWidth(cr, FormatPercentage(100, Config.Disk.PartitionUsagePercentPrecisions or 2) or Locale.NA) - 10
+                    local right_x = conky_window.width - GetTextWidth(cr, FormatPercentage(100, Config.Disk.PartitionUsagePercentPrecisions or 2) or Locale.NA) - 10
                     local bbTemp = temperature:RightDraw(cr, y, right_x)
                     y = BoundingBox:GetBottom(bbRow, bbTemp)
                 else

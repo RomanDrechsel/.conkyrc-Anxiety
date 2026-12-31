@@ -18,6 +18,7 @@ return {
     RAMWidget_Memory = "Memory",
     RAMWidget_Swap = "SWAP",
 
+    GPUWidget = "Graphics card",
     GPUWidget_Nvidia = "Nvidia Graphics card",
     GPUWidget_AMD = "AMD Graphics card",
     GPUWidget_Usage = "Usage",

@@ -17,7 +17,7 @@
 --- @field Update? fun(self: IService) Updates the service.
 
 --- @class ActiveWidget
---- @field Name string Widget name.
+--- @field ConfigName string Configuration and Theme section name.
 --- @field Instance table Loaded module instance.
 --- @field Update (fun(instance: table, cr: cairo_t))|nil Cached update method.
 --- @field Display (fun(instance: table, cr: cairo_t, y: number): number)|nil Cached display method.
@@ -58,41 +58,46 @@ local globalDependencies = {
 local WidgetLoader = {}
 WidgetLoader.__index = WidgetLoader
 
+--- @type WidgetLoader|nil
+local instance = nil
+
 --- Initializes the widget loader and loads all enabled widgets.
 --- @return WidgetLoader instance
 function WidgetLoader:new()
-    local loader = setmetatable({
-        Widgets = {},
-        _loadedServices = {},
-        _loadedDependencies = {},
-    }, self)
+    if not instance then
+        instance = setmetatable({
+            Widgets = {},
+            _loadedServices = {},
+            _loadedDependencies = {},
+        }, self)
 
-    for _, dependency in ipairs(globalDependencies) do
-        local success, errorMessage = xpcall(WidgetLoader._loadDependency, debug.traceback, loader, dependency)
+        for _, dependency in ipairs(globalDependencies) do
+            local success, errorMessage = xpcall(WidgetLoader._loadDependency, debug.traceback, instance, dependency)
 
-        if not success then
-            print("Dependency '" .. dependency .. "' failed to load:\n" .. tostring(errorMessage))
+            if not success then
+                print("Dependency '" .. dependency .. "' failed to load:\n" .. tostring(errorMessage))
+            end
+        end
+
+        local widgetsOrder = Config.Widgets or { "Clock", "System", "CPU", "RAM", "GPU", "Disk", "Network", "Processes" }
+        for _, name in ipairs(widgetsOrder) do
+            local module = widgetModules[name]
+            if not module then
+                Log("No module available for widget '" .. (name or "<nil>") .. "'\n" .. VarDump(false, widgetsOrder))
+                goto continue
+            end
+
+            local success, errorMessage = xpcall(WidgetLoader._loadWidget, debug.traceback, instance, module)
+
+            if not success then
+                Log("Widget '" .. module .. "' failed to load:\n" .. tostring(errorMessage))
+            end
+
+            ::continue::
         end
     end
 
-    local widgetsOrder = Config.Widgets or { "Clock", "System", "CPU", "RAM", "GPU", "Disk", "Network", "Processes" }
-    for _, name in ipairs(widgetsOrder) do
-        local module = widgetModules[name]
-        if not module then
-            Log("No module available for widget '" .. (name or "<nil>") .. "'\n" .. VarDump(false, widgetsOrder))
-            goto continue
-        end
-
-        local success, errorMessage = xpcall(WidgetLoader._loadWidget, debug.traceback, loader, module)
-
-        if not success then
-            Log("Widget '" .. module .. "' failed to load:\n" .. tostring(errorMessage))
-        end
-
-        ::continue::
-    end
-
-    return loader
+    return instance
 end
 
 --- Updates services and widgets every tick.
@@ -126,6 +131,16 @@ function WidgetLoader:Display(cr, y, height)
         end
     end
     return y
+end
+
+--- Return s all loaded widgets.
+--- @returns string[] ConfigName of all loaded widgets.
+function WidgetLoader:AllWidgets()
+    local returns = {}
+    for _, widget in ipairs(self.Widgets) do
+        returns[#returns+1] = widget.ConfigName
+    end
+    return returns
 end
 
 --- Loads and initializes an individual widget.
@@ -179,7 +194,7 @@ function WidgetLoader:_loadWidget(module)
         return
     else
         self.Widgets[#self.Widgets+1] = {
-            Name = definition.ConfigName,
+            ConfigName = definition.ConfigName,
             Instance = instance,
             Update = type(instance.Update) == "function" and instance.Update or nil,
             Display = type(instance.Display) == "function" and instance.Display or nil,

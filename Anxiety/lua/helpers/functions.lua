@@ -12,10 +12,28 @@ function Trim(s)
 end
 
 --- Checks whether a value is nil or an empty string.
---- @param string string|nil Value to check.
+--- @param value any Value to check.
 --- @return boolean empty
-function IsEmpty(string)
-    return string == nil or string == ""
+function IsEmpty(value)
+    if not value then
+        return true
+    end
+
+    if type(value) == "string" and value == "" then
+        return true
+    end
+
+    if type(value) == "table" then
+        if value.IsEmpty and type(value.IsEmpty) == "function" then
+            return value.IsEmpty()
+        elseif value.Valid and type(value.Valid) == "function" then
+            return not value.Valid()
+        elseif #value == 0 then
+            return true
+        end
+    end
+
+    return false
 end
 
 --- Checks whether a color is a six- or eight-digit hexadecimal string.

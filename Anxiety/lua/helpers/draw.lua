@@ -5,7 +5,7 @@
 --- @class Draw
 --- @field _backgroundImage cairo_surface_t|nil Cached PNG surface.
 --- @field _currentFont FontStyle|nil Cached font name.
---- @field _headerPaddingBottom number Padding below the widget header.
+--- @field _headerFadeStartX number|nil the x-coordinate of the beginning of the header fade out effect of the horizonal line
 Draw = {}
 Draw.__index = Draw
 
@@ -19,8 +19,7 @@ function Draw:new()
         instance = setmetatable({
             _backgroundImage = nil,
             _currentFont = nil,
-            _headerPaddingTop = Theme.Padding or 4,
-            _headerPaddingBottom = Theme.Padding or 4,
+            _headerFadeStartX = nil,
         }, Draw)
     end
 
@@ -463,19 +462,40 @@ function Draw:Header(cr, text, y)
     local showLine = line and line.Color and line.Width and line.Width > 0
     local bbText = self:Text(cr, tostring(text or ""), left + (showLine and 9 or 0), y + padding)
     local bbReturn = bbText:Copy() or BoundingBox:new(left, y, 0, 0)
-
-    if showLine then
+    local lineStartX = bbText:GetRight() + 10  -- 10 is the horizontal gap between text and line
+    if showLine and (right - lineStartX) > 5 then
         local bbVertLine = BoundingBox:new(left, bbText:GetTop(), 3, bbText.Height)
-        Draw:RectGradient(cr, bbVertLine, { { color = line.Color, offsetStart = 0, offsetEnd = 0.4 } }, 90)
+        self:RectGradient(cr, bbVertLine, { { color = line.Color, offsetStart = 0, offsetEnd = 0.4 } }, 90)
         bbReturn = bbReturn:Merge(bbVertLine)
 
         -- thin, fading out line to the right of the header label
-        local lineStartX = bbText:GetRight() + Theme.Padding
         local bbHorLine = BoundingBox:new(lineStartX, bbText:GetBottom() - line.Width - 5, right - lineStartX, line.Width)
-        if bbHorLine.Width > 0 then
-            -- WIP: make offsetEnd relative to conky_window.width
-            Draw:RectGradient(cr, bbHorLine, { { color = line.Color, offsetStart = 0, offsetEnd = 0.5 } }, 0)
+        if not self._headerFadeStartX then
+            -- Get the width of all active widget headers.
+            local headers = {
+                System = Locale.SystemWidget,
+                CPU = Locale.CPUWidget,
+                RAM = Locale.RAMWidget,
+                GPU = Locale.GPUWidget,
+                Disk = Locale.DiskWidget,
+                Network = Locale.NetworkWidget,
+                Processes = Locale.ProcessesWidget,
+            }
+
+            local texts = {}
+            local widgetLoader = require("loader.widget_loader"):new()
+            for _, name in pairs(widgetLoader:AllWidgets()) do
+                if headers[name] then
+                    texts[#texts+1] = headers[name]
+                end
+            end
+
+            local maxTextWidth = #texts > 0 and GetTextWidth(cr, texts) or 0
+            self._headerFadeStartX = bbText:GetLeft() + maxTextWidth
         end
+        local offsetEnd = Clamp((self._headerFadeStartX - bbHorLine.X) / bbHorLine.Width, 0, 1)
+        local bbRect = self:RectGradient(cr, bbHorLine, { { color = line.Color, offsetStart = 0, offsetEnd = offsetEnd } }, 0)
+        bbReturn = bbReturn:Merge(bbRect)
     end
     cairo_restore(cr)
 
@@ -629,7 +649,7 @@ end
 --- @param texts string|string[] Text or array of text strings to measure.
 --- @param font FontStyle|nil Font to use
 --- @return number width
-function TextWidth(cr, texts, font)
+function GetTextWidth(cr, texts, font)
     local prev_font = nil
     if font then
         prev_font = Draw:Font(cr, font)

@@ -219,15 +219,15 @@ function Processes:_calcColumns(cr, font)
     if Draw:IsMonospaceFont(cr) then
         -- width of the longest PID
         local maxPID = ReadNumberFromFile("/proc/sys/kernel/pid_max") or 4194304
-        local pidWidth = TextWidth(cr, tostring(maxPID))
+        local pidWidth = GetTextWidth(cr, tostring(maxPID))
         -- width of the longest CPU usage (100.0%)
         local maxCPU = 100
         if Config.Processes.UseConkyNative or Config.Processes.NormalizeCPUUsage == false then
             maxCPU = 100 * self._cpuStats.CPUCount
         end
-        local cpuWidth = TextWidth(cr, FormatPercentage(maxCPU, Config.Processes.CPUPrecisions))
+        local cpuWidth = GetTextWidth(cr, FormatPercentage(maxCPU, Config.Processes.CPUPrecisions))
         -- width of the longest memory usage (5000.0GiB)
-        local memWidth = TextWidth(cr, FormatBytes(1000 * 1024 ^ 3, 1))
+        local memWidth = GetTextWidth(cr, FormatBytes(1000 * 1024 ^ 3, 1))
         -- width of the process Name
         local nameWidth = conky_window.width - (2 * Theme.MarginX) - (3 * Theme.Processes.ColumnsGap) - pidWidth - cpuWidth - memWidth
         -- maximum length of a process Name
