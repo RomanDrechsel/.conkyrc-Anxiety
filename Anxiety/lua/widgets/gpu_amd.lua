@@ -25,6 +25,7 @@ require("helpers.temperature")
 
 --- Monitors AMD GPUs through DRM and hwmon sysfs interfaces.
 --- @class GPU_AMD : IWidget
+--- @field private _clicksRegistered boolean Whether the widget has registered click events
 --- @field private _path string|nil Selected DRM device path.
 --- @field private _hwmonPath string|nil Selected hwmon path.
 --- @field private _pciAddress string|nil PCI slot address.
@@ -44,6 +45,7 @@ GPU_AMD.__index = GPU_AMD
 --- @return GPU_AMD instance
 function GPU_AMD:new()
     local gpu = setmetatable({
+        _clicksRegistered = false,
         _data = {},
         _hwmonPath = nil,
         _driverVersion = nil,
@@ -103,9 +105,19 @@ function GPU_AMD:Display(cr, y)
     Draw:Font(cr, Theme.Text.Special)
     local cardName = not IsEmpty(self._cardName) and self._cardName or Locale.GPUWidget_Nvidia or "Nvidia GPU"
     local bbName = Draw:LeftText(cr, cardName, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbName, function(event)
+            return CopyToClipboard(cardName, event)
+        end)
+    end
 
     Draw:Font(cr, Theme.Text.Info)
     local bbDriver = Draw:RightText(cr, self._driverVersion or Locale.NA, yStart)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbDriver, function(event)
+            return CopyToClipboard(self._driverVersion, event)
+        end)
+    end
 
     y = BoundingBox:GetBottom(bbName, bbDriver) + padding
 

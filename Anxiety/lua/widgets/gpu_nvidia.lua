@@ -20,6 +20,7 @@ require("helpers.temperature")
 --- @field private _memoryTemperature Temperature|nil Cached VRAM temperature.
 --- @field private _data GPU_Nvidia_Data Cached hardware readings.
 --- @field private _timerStatic Timer Static information refresh timer.
+--- @field private _clicksRegistered boolean Whether the widget has registered click events
 GPU_Nvidia = {}
 GPU_Nvidia.__index = GPU_Nvidia
 
@@ -33,6 +34,7 @@ function GPU_Nvidia:new()
         _memoryTemperature = nil,
         _data = {},
         _timerStatic = Timer:new(60),
+        _clicksRegistered = false,
     }, self)
 
     gpu:_configureLineGraph()
@@ -72,10 +74,20 @@ function GPU_Nvidia:Display(cr, y)
     -- card name
     Draw:Font(cr, Theme.Text.Special)
     local bbName = Draw:LeftText(cr, cardName, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbName, function(event)
+            return CopyToClipboard(cardName, event)
+        end)
+    end
 
     -- driver version
     Draw:Font(cr, Theme.Text.Info)
     local bbDriver = Draw:RightText(cr, self._data.DriverVersion or Locale.NA, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbDriver, function(event)
+            return CopyToClipboard(self._data.DriverVersion, event)
+        end)
+    end
     y = BoundingBox:GetBottom(bbName, bbDriver) + padding
 
     -- line graph

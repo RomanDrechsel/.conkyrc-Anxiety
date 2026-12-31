@@ -21,6 +21,7 @@
 
 --- Displays the highest-ranked processes reported by Conky.
 --- @class Processes : IWidget
+--- @field private _clicksRegistered boolean Whether the widget has registered click events
 --- @field private _processes ProcessInfo[] List of process-data if Config.Processes.UseConkyNative is false
 --- @field private _lastSnapshot ProcessInfo[]|nil Last processed sample.
 --- @field private _cpuStats CPUStats CPU statistics service.
@@ -37,6 +38,7 @@ Processes.__index = Processes
 --- @return Processes instance
 function Processes:new(services)
     return setmetatable({
+        _clicksRegistered = false,
         _processes = {},
         _lastSnapshot = nil,
         _cpuStats = services.CPUStats,
@@ -71,6 +73,7 @@ function Processes:Display(cr, y)
     end
 
     Draw:Font(cr, Theme.Text.Label)
+    -- TODO: sort by head on click
     local bbName = Draw:LeftText(cr, Locale.ProcessesWidget_Name, y)
     local bbPID = Draw:RightText(cr, Locale.ProcessesWidget_PID, y, Theme.MarginX + self._columns.PID.X2)
     local bbCPU = Draw:RightText(cr, Locale.ProcessesWidget_CPU, y, Theme.MarginX + self._columns.CPU.X2)
@@ -125,6 +128,7 @@ function Processes:Display(cr, y)
             txt_mem = FormatBytes(process.Memory, Config.Processes.MemoryPrecisions or 1)
         end
 
+        -- WIP: unregister old values ans register new ones
         bbName = Draw:LeftText(cr, txt_name, y)
         bbPID = Draw:RightText(cr, txt_pid, y, Theme.MarginX + self._columns.PID.X2)
         bbCPU = Draw:RightText(cr, txt_cpu, y, Theme.MarginX + self._columns.CPU.X2)

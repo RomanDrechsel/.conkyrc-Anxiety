@@ -5,6 +5,22 @@
 --- @field Box BoundingBox
 --- @field OnClick MouseClickAction
 
+--- @type table<"mouse_up", boolean>
+local supportedEventTypes = {
+    -- button_down = true,
+    button_up = true,
+    -- mouse_enter = true,
+    -- mouse_leave = true,
+}
+
+
+--- @type table<"left"|"right"|"middle", boolean>
+local supportedEventButtons = {
+    left = true,
+    right = true,
+    middle = true,
+}
+
 --- Manages interactive areas and mouse events.
 --- @class MouseManager : IService
 --- @field private _clickAreas table<string, MouseArea> all registered click areas
@@ -28,10 +44,15 @@ function MouseManager:new()
 end
 
 --- Processes an incoming mouse event.
---- @param event table
---- @return boolean
+--- Unsupported event types and mouse buttons are ignored.
+--- @param event ConkyMouseEvent The mouse event to process.
+--- @return boolean handled True if the event was consumed.
 function MouseManager:Handle(event)
-    if event.type ~= "button_down" or event.button ~= "left" then
+    if not supportedEventTypes[event.type] then
+        return false
+    end
+
+    if not supportedEventButtons[event.button] then
         return false
     end
 

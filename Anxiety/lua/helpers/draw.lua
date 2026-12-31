@@ -109,12 +109,12 @@ function Draw:WindowBorder(cr, conky_window)
     end
 end
 
---- Draws text at the supplied position using a consistent font height.
+--- Draws text using consistent font metrics and preserves whitespace.
 --- @param cr cairo_t Cairo drawing context.
 --- @param text string|Drawable|number|nil Text or value converted to text.
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
---- @return BoundingBox box The bounding box of the drawn text.
+--- @return BoundingBox box The logical bounding box of the text.
 function Draw:Text(cr, text, x, y)
     if type(text) == "table" then
         if type(text.Draw) == "function" then
@@ -139,11 +139,11 @@ function Draw:Text(cr, text, x, y)
     cairo_text_extents(cr, text, extents)
 
     cairo_save(cr)
-    cairo_move_to(cr, x - extents.x_bearing, y + fontExtents.ascent)
+    cairo_move_to(cr, x, y + fontExtents.ascent)
     cairo_show_text(cr, text)
     cairo_restore(cr)
 
-    return BoundingBox:new(x, y, extents.width, height)
+    return BoundingBox:new(x, y, extents.x_advance, height)
 end
 
 --- Draws text at the configured left margin.
@@ -194,7 +194,7 @@ function Draw:CenterText(cr, text, y, offset_x)
 
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
-    local x = (conky_window.width / 2) - (extents.width / 2) + offset_x
+    local x = (conky_window.width / 2) - (extents.x_advance / 2) + offset_x
     return self:Text(cr, text, x, y)
 end
 
@@ -209,7 +209,7 @@ function Draw:RightText(cr, text, y, right_x)
         if type(text.RightDraw) == "function" then
             return text:RightDraw(cr, y, right_x)
         else
-            return BoundingBox:new(0, y, 0, 0)
+            return BoundingBox:new(right_x, y, 0, GetTextHeight(cr))
         end
     end
 
@@ -225,7 +225,7 @@ function Draw:RightText(cr, text, y, right_x)
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
 
-    local x = right_x - extents.width
+    local x = right_x - extents.x_advance
     return self:Text(cr, text, x, y)
 end
 
@@ -252,7 +252,7 @@ function Draw:PointText(cr, text, cx, cy)
 
     local extents = cairo_text_extents_t:create()
     cairo_text_extents(cr, text, extents)
-    local x = cx - extents.width / 2
+    local x = cx - extents.x_advance / 2
     local y = cy - fontHeight / 2
     return self:Text(cr, text, x, y)
 end
@@ -503,6 +503,76 @@ function Draw:Header(cr, text, y)
     return bbReturn
 end
 
+--- Draws an outlined rectangle with the border inside its bounding box.
+--- @param cr cairo_t Cairo drawing context.
+--- @param x number Horizontal coordinate in pixels.
+--- @param y number Vertical coordinate in pixels.
+--- @param width number Width in pixels.
+--- @param height number Height in pixels.
+--- @param lineWidth? number Border width in pixels. Defaults to 1.
+--- @param color? string Hexadecimal border color.
+--- @param borderRadius? number Outer corner radius in pixels. Defaults to 0.
+--- @return BoundingBox bb The bounding box of the rectangle.
+function Draw:Rect(cr, x, y, width, height, lineWidth, color, borderRadius)
+    if width < 0 then
+        width = conky_window.width - x - Theme.MarginX
+    end
+
+    lineWidth = lineWidth or 1
+
+    if width <= 0 or height <= 0 or lineWidth <= 0 then
+        return BoundingBox:Empty(x, y)
+    end
+
+    lineWidth = math.min(lineWidth, width, height)
+    borderRadius = math.max(0, math.min(borderRadius or 0, width / 2, height / 2))
+
+    local halfLine = lineWidth / 2
+    local innerRadius = math.max(0, borderRadius - halfLine)
+
+    cairo_save(cr)
+
+    self:Color(cr, color)
+    cairo_set_line_width(cr, lineWidth)
+    cairo_set_line_join(cr, CAIRO_LINE_JOIN_MITER)
+
+    self:_roundedRectPath(cr, x + halfLine, y + halfLine, width - lineWidth, height - lineWidth, innerRadius)
+
+    cairo_stroke(cr)
+    cairo_restore(cr)
+
+    return BoundingBox:new(x, y, width, height)
+end
+
+--- Draws a filled rectangle with optionally rounded corners.
+--- @param cr cairo_t Cairo drawing context.
+--- @param x number Horizontal coordinate in pixels.
+--- @param y number Vertical coordinate in pixels.
+--- @param width number Width in pixels.
+--- @param height number Height in pixels.
+--- @param color? string Hexadecimal fill color.
+--- @param borderRadius? number Corner radius in pixels. Defaults to 0.
+--- @return BoundingBox bb The bounding box of the rectangle.
+function Draw:FillRect(cr, x, y, width, height, color, borderRadius)
+    if width < 0 then
+        width = conky_window.width - x - Theme.MarginX
+    end
+
+    if width <= 0 or height <= 0 then
+        return BoundingBox:Empty(x, y)
+    end
+
+    cairo_save(cr)
+
+    self:Color(cr, color)
+    self:_roundedRectPath(cr, x, y, width, height, borderRadius)
+
+    cairo_fill(cr)
+    cairo_restore(cr)
+
+    return BoundingBox:new(x, y, width, height)
+end
+
 --- Draws a filled rectangle with a directional linear gradient.
 --- Missing start or end offsets create a transition from or to transparency.
 --- Colors must be supplied in ascending offset order without overlapping ranges.
@@ -511,8 +581,9 @@ end
 --- @param bb BoundingBox The bounding box of the rectangle.
 --- @param gradients GradientColor[] The gradient colors and their offsets.
 --- @param angle? number Gradient direction in degrees, clockwise. Defaults to 0.
+--- @param borderRadius? number Corner radius in pixels. Defaults to 0.
 --- @return BoundingBox The bounding box of the drawn rectangle.
-function Draw:RectGradient(cr, bb, gradients, angle)
+function Draw:RectGradient(cr, bb, gradients, angle, borderRadius)
     local bbEmpty = BoundingBox:Empty(bb and bb.X, bb and bb.Y)
     if not cr or not bb or not bb:Valid(false) or not gradients or #gradients == 0 then
         return bbEmpty
@@ -612,10 +683,12 @@ function Draw:RectGradient(cr, bb, gradients, angle)
     end
 
     -- Draw the gradient rectangle.
+    -- Draw the gradient rectangle.
     cairo_save(cr)
-    cairo_new_path(cr)
+
     cairo_set_source(cr, pattern)
-    cairo_rectangle(cr, bb.X, bb.Y, bb.Width, bb.Height)
+    self:_roundedRectPath(cr, bb.X, bb.Y, bb.Width, bb.Height, borderRadius)
+
     cairo_fill(cr)
     cairo_restore(cr)
 
@@ -624,24 +697,34 @@ function Draw:RectGradient(cr, bb, gradients, angle)
     return bb
 end
 
---- Draws a filled rectangle.
+--- Creates a rectangular path with optionally rounded corners.
+--- The radius is automatically limited to half the smallest dimension.
+--- @private
 --- @param cr cairo_t Cairo drawing context.
 --- @param x number Horizontal coordinate in pixels.
 --- @param y number Vertical coordinate in pixels.
---- @param width number Dimension in pixels.
---- @param height number Dimension in pixels.
---- @param color string|nil Hexadecimal color.
---- @return BoundingBox bb The bounding box.
-function Draw:FillRect(cr, x, y, width, height, color)
-    if width < 0 then
-        width = conky_window.width - x - Theme.MarginX
+--- @param width number Rectangle width in pixels.
+--- @param height number Rectangle height in pixels.
+--- @param borderRadius? number Corner radius in pixels. Defaults to 0.
+function Draw:_roundedRectPath(cr, x, y, width, height, borderRadius)
+    borderRadius = math.max(0, math.min(borderRadius or 0, width / 2, height / 2))
+
+    cairo_new_path(cr)
+
+    if borderRadius == 0 then
+        cairo_rectangle(cr, x, y, width, height)
+        return
     end
 
-    self:Color(cr, color)
-    cairo_rectangle(cr, x, y, width, height)
-    cairo_fill(cr)
+    local right = x + width
+    local bottom = y + height
 
-    return BoundingBox:new(x, y, width, height)
+    cairo_arc(cr, right - borderRadius, y + borderRadius, borderRadius, -math.pi / 2, 0)
+    cairo_arc(cr, right - borderRadius, bottom - borderRadius, borderRadius, 0, math.pi / 2)
+    cairo_arc(cr, x + borderRadius, bottom - borderRadius, borderRadius, math.pi / 2, math.pi)
+    cairo_arc(cr, x + borderRadius, y + borderRadius, borderRadius, math.pi, math.pi * 1.5)
+
+    cairo_close_path(cr)
 end
 
 --- Measures the maximum horizontal text advance in a collection.
@@ -758,6 +841,85 @@ function TrimTextToWidth(cr, text, maxWidth, suffix, font, trimStart)
     end
 
     return suffix
+end
+
+--- Wraps text into multiple lines without exceeding the specified width.
+--- Prefers whitespace boundaries and splits oversized words at UTF-8 character boundaries.
+--- Existing line breaks are preserved.
+--- @param cr cairo_t Cairo drawing context.
+--- @param text string The text to wrap.
+--- @param maxWidth number Maximum line width in pixels.
+--- @param font? FontStyle Optional font used for measuring.
+--- @return string[] lines The wrapped text lines.
+function WrapTextToWidth(cr, text, maxWidth, font)
+    if not cr or type(text) ~= "string" or maxWidth <= 0 then
+        return {}
+    end
+
+    local lines = {}
+    local extents = cairo_text_extents_t:create()
+
+    cairo_save(cr)
+
+    local previousFont = Draw:CurrentFont()
+
+    if font then
+        Draw:Font(cr, font)
+    end
+
+    --- Measures the width of a string.
+    --- @param value string
+    --- @return number
+    local function getWidth(value)
+        cairo_text_extents(cr, value, extents)
+        return extents.width
+    end
+
+    text = text:gsub("\r\n", "\n"):gsub("\r", "\n")
+
+    for paragraph in (text .. "\n"):gmatch("(.-)\n") do
+        local currentLine = ""
+
+        for word in paragraph:gmatch("%S+") do
+            local candidate = currentLine == "" and word or currentLine .. " " .. word
+
+            if getWidth(candidate) <= maxWidth then
+                currentLine = candidate
+            else
+                if currentLine ~= "" then
+                    lines[#lines+1] = currentLine
+                    currentLine = ""
+                end
+
+                if getWidth(word) <= maxWidth then
+                    currentLine = word
+                else
+                    -- Split oversized words at UTF-8 character boundaries.
+                    for _, codepoint in utf8.codes(word) do
+                        local character = utf8.char(codepoint)
+                        candidate = currentLine .. character
+
+                        if currentLine ~= "" and getWidth(candidate) > maxWidth then
+                            lines[#lines+1] = currentLine
+                            currentLine = character
+                        else
+                            currentLine = candidate
+                        end
+                    end
+                end
+            end
+        end
+
+        lines[#lines+1] = currentLine
+    end
+
+    if font then
+        Draw:Font(cr, previousFont)
+    end
+
+    cairo_restore(cr)
+
+    return lines
 end
 
 --- Returns the maximum number of characters that can be displayed in the given width.

@@ -629,3 +629,45 @@ end
 function Clamp(value, low, high)
     return math.max(low, math.min(high, value))
 end
+
+--- Copies text to the system clipboard under X11 or Wayland.
+--- @param value string|number|number Text or value to copy.
+--- @param event ConkyMouseEvent|nil if set, a popup is displayed on the mouse position.
+--- @return boolean success Whether the text was successfully copied.
+function CopyToClipboard(value, event)
+    if IsEmpty(value) then
+        return false
+    end
+
+    local sessionType = os.getenv("XDG_SESSION_TYPE")
+
+    if sessionType ~= "wayland" and sessionType ~= "x11" then
+        Log("Can't copy to clickboard: unknown session type " .. sessionType)
+        return false
+    elseif sessionType == "wayland" and DependenciesResult.Available["wl-copy"] ~= true then
+        Log("Can't copy to clickboard: wl-copy is not available")
+        return false
+    elseif sessionType == "x11" and DependenciesResult.Available["xclip"] ~= true then
+        Log("Can't copy to clickboard: xclip is not available")
+        return false
+    end
+
+    local command = sessionType == "wayland" and "wl-copy" or "xclip -selection clipboard -in"
+
+    local pipe = io.popen(command, "w")
+    if not pipe then
+        return false
+    end
+    pipe:write(tostring(value))
+    if pipe:close() == true then
+        if event then
+            Popup:new():Show(event.x, event.y, "Copied to clipboard", "success")
+        end
+        return true
+    else
+        if event then
+            Popup:new():Show(event.x, event.y, "Failed to copy to clipboard", "error")
+        end
+        return false
+    end
+end

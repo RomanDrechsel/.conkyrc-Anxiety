@@ -1,5 +1,6 @@
 --- Tracks configured filesystem usage and renders storage bars.
 --- @class Disk : IWidget
+--- @field private _clicksRegistered boolean Whether the widget has registered click events
 --- @field private _graphs table<string, BarGraph> Partition usage graphs.
 --- @field private _storage Storage Cached physical device data.
 local Disk = {}
@@ -10,6 +11,7 @@ Disk.__index = Disk
 --- @return Disk instance
 function Disk:new(services)
     return setmetatable({
+        _clicksRegistered = false,
         _graphs = {},
         _storage = services.Storage,
     }, self)
@@ -47,6 +49,11 @@ function Disk:Display(cr, y)
             local usage = self:_formatUsage(data.used, data.size)
             if usage then
                 local bbPart = Draw:LeftText(cr, part, y)
+                if not self._clicksRegistered then
+                    MouseManager:Register(bbPart, function(event)
+                        return CopyToClipboard(part, event)
+                    end)
+                end
                 local bbBar = nil
 
                 local graph = Theme.BarGraph and Theme.BarGraph.Graph
@@ -131,11 +138,23 @@ function Disk:_drawDevice(cr, y, device, config)
     Draw:Font(cr, Theme.Text.Info)
 
     if showType then
-        y = Draw:LeftText(cr, device.Name .. " · " .. device.Kind, y):GetBottom()
+        local bbLeft = Draw:LeftText(cr, device.Name .. " · " .. device.Kind, y)
+        if not self._clicksRegistered then
+            MouseManager:Register(bbLeft, function(event)
+                return CopyToClipboard(device.Name .. " · " .. device.Kind, event)
+            end)
+        end
+        y = bbLeft:GetBottom()
     end
 
     if showModel then
-        y = Draw:LeftText(cr, device.Model, y):GetBottom()
+        local bbLeft = Draw:LeftText(cr, device.Model, y)
+        if not self._clicksRegistered then
+            MouseManager:Register(bbLeft, function(event)
+                return CopyToClipboard(device.Model, event)
+            end)
+        end
+        y = bbLeft:GetBottom()
     end
 
     return y

@@ -16,7 +16,6 @@ Storage.__index = Storage
 --- @type Storage|nil
 local instance = nil
 
-
 --- @class DiskUsage
 --- @field size number Total bytes.
 --- @field used number Used bytes.

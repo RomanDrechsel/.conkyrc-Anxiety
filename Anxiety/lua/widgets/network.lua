@@ -14,6 +14,7 @@
 
 --- Tracks interface counters, public IP and network latency.
 --- @class NET : IWidget
+--- @field private _clicksRegistered boolean Whether the widget has registered click events
 --- @field private _currentIP string Current public IP text.
 --- @field private _currentPing number|nil Latency in milliseconds or a negative sentinel.
 --- @field private _graphLine LineGraph|nil Network transfer history.
@@ -29,6 +30,7 @@ NET.__index = NET
 --- @return NET instance
 function NET:new()
     local net = setmetatable({
+        _clicksRegistered = false,
         _currentIP = Locale.NA,
         _currentPing = -1,
         _lastInet = nil,
@@ -76,7 +78,23 @@ function NET:Display(cr, y)
     y = Draw:Header(cr, Locale.NetworkWidget, y):GetBottom()
 
     y = Draw:Row(cr, y, Locale.NetworkWidget_ExternalIP, Theme.Text.Label, nil, nil, Locale.NetworkWidget_Ping, nil):GetBottom()
-    y = Draw:Row(cr, y, self._currentIP, Theme.Text.Large, nil, nil, self:_formatPing(), nil):GetBottom() + padding
+
+    Draw:Font(cr, Theme.Text.Large)
+    local bbIP = Draw:LeftText(cr, self._currentIP, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbIP, function(event)
+            return CopyToClipboard(self._currentIP, event)
+        end)
+    end
+
+    local ping = self:_formatPing()
+    local bbPing = Draw:RightText(cr, ping, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbPing, function(event)
+            return CopyToClipboard(ping, event)
+        end)
+    end
+    y = BoundingBox:Merge(bbIP, bbPing):GetBottom() + padding
 
     if self._networkTraffic then
         local down = self._networkTraffic["speed_down"]

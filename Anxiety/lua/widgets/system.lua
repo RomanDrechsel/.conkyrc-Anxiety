@@ -7,7 +7,7 @@
 --- @field private _kernel string Kernel release.
 --- @field private _user string Current user.
 --- @field private _formatUptime string Reserved uptime information.
---- @field private _clickActions table<ClickActionNames, table<string, MouseClickAction>> Click actions.
+--- @field private _clicksRegistered boolean Whether the widget has registered click events
 System = {}
 System.__index = System
 
@@ -17,6 +17,7 @@ function System:new()
     local s = setmetatable({
         _operatingSystem = "",
         _uptime = Locale.NA,
+        _clicksRegistered = false,
     }, self)
 
     local sys = ReadCli("hostnamectl | grep \"Operating System:\"")
@@ -57,16 +58,50 @@ function System:Display(cr, y)
     y = Draw:Header(cr, Locale.SystemWidget, y):GetBottom()
 
     -- System + Kernel
-    y = Draw:Row(cr, y, self._operatingSystem, Theme.Text.Label, nil, nil, self._kernel, Theme.Text.Info):GetBottom()
+    Draw:Font(cr, Theme.Text.Label)
+    local bbLeft = Draw:LeftText(cr, self._operatingSystem, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbLeft, function(event)
+            return CopyToClipboard(self._operatingSystem, event)
+        end)
+    end
+
+    Draw:Font(cr, Theme.Text.Info)
+    local bbRight = Draw:RightText(cr, self._kernel, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbRight, function(event)
+            return CopyToClipboard(self._kernel, event)
+        end)
+    end
+    y = BoundingBox:GetBottom(bbLeft, bbRight)
 
     -- Host + User
-    y = Draw:Row(cr, y, Locale.SystemWidget_Host, Theme.Text.Label, nil, nil, self._host .. " / " .. self._user, Theme.Text.Info):GetBottom()
+    Draw:Font(cr, Theme.Text.Label)
+    bbLeft = Draw:LeftText(cr, Locale.SystemWidget_Host, y)
+
+    Draw:Font(cr, Theme.Text.Info)
+    bbRight = Draw:RightText(cr, self._host, y)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbRight, function(event)
+            return CopyToClipboard(self._host, event)
+        end)
+    end
+    local bbRight2 = Draw:RightText(cr, " / ", y, bbRight.X)
+    local bbRight3 = Draw:RightText(cr, self._user, y, bbRight2.X)
+    if not self._clicksRegistered then
+        MouseManager:Register(bbRight3, function(event)
+            return CopyToClipboard(self._user, event)
+        end)
+    end
+    y = BoundingBox:GetBottom(bbLeft, bbRight, bbRight2, bbRight3)
 
     -- Uptime
     y = Draw:Row(cr, y, Locale.SystemWidget_Uptime, Theme.Text.Label, nil, nil, self:_formatUptime(), Theme.Text.Info):GetBottom()
 
     -- processes
     y = Draw:Row(cr, y, Locale.SystemWidget_Processes, Theme.Text.Label, nil, nil, self:_formatProcesses(), Theme.Text.Info):GetBottom()
+
+    self._clicksRegistered = true;
 
     return y + (Theme.Padding or 0)
 end
@@ -78,6 +113,9 @@ function System:GetDefinition()
         ConfigName = "System",
         Services = {
             "MouseManager",
+        },
+        Dependencies = {
+            "helpers.popup",
         },
     }
 end

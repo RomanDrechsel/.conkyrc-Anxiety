@@ -9,6 +9,7 @@
 --- @field Header { Text: FontStyle, Line: { Color: string, Width: number } } Section header style.
 --- @field Text { Label: FontStyle, Info: FontStyle, Special: FontStyle, Large: FontStyle } General text styles.
 --- @field Colors { Cyan: string, Blue: string, Violet: string, Text: string, Muted: string, GridLine: string, Invalid: string } Shared palette.
+--- @field Popup PopupTheme Popup theme defaults.
 --- @field LineGraph LineGraphTheme Line graph defaults.
 --- @field PieGraph PieGraphTheme Pie graph defaults.
 --- @field BarGraph BarGraphTheme Bar graph defaults.
@@ -59,6 +60,14 @@
 --- @field Graph LineStyle
 --- @field Border GraphBorder
 --- @field Grid GraphGrid
+
+--- @class PopupTheme
+--- @field Margin number Popup margin.
+--- @field Padding number Popup padding.
+--- @field Text FontStyle
+--- @field Background string Popup background color.
+--- @field Border GraphBorder
+--- @field BorderRadius number Popup corner radius.
 
 --- @class CPUCoresTheme
 --- @field Background string color of the background of the piegraphs area
@@ -185,6 +194,19 @@ Theme = {
         Large = _ENV.font(dataFont, 17, colors.Text, true),
     },
     Colors = colors,
+
+    --- Popup window styling.
+    Popup = {
+        Margin = 4,
+        Padding = 8,
+        Text = _ENV.font(headerFont, 16, colors.Text, false),
+        Background = "#101D2E",
+        Border = {
+            Color = "#55E6FF",
+            LineWidth = 1,
+        },
+        BorderRadius = 8,
+    },
 
     -- Historical line graph defaults.
     LineGraph = {

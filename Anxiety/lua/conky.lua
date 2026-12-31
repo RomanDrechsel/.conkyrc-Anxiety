@@ -28,9 +28,8 @@ end
 addModulePath("")  -- my stuff
 addModulePath("vendor/lunajson/src")  -- json implementation - https://github.com/grafi-tt/lunajson
 
-LunaJson = require("lunajson")
 require("helpers.functions")
-
+LunaJson = require("lunajson")
 MouseManager = require("services.mouse_manager"):new()
 
 -- Load config
@@ -53,10 +52,54 @@ Locale = require("loader.language_loader"):load(root, Config.Language)
 Log("Using localization: '" .. Config.Language .. "'")
 Log("Using theme: '" .. Config.Theme .. "'")
 
+--- check, if all dependency packages are installed
+do
+    require("helpers.dependency_check")
+    DependenciesResult = CheckDependencies({
+        {
+            Command = "wl-copy",
+            Package = "wl-clipboard",
+            Description = "Clipboard support under Wayland",
+            When = function()
+                return os.getenv("XDG_SESSION_TYPE") == "wayland"
+            end,
+        },
+        {
+            Command = "xclip",
+            Description = "Clipboard support under X11",
+            When = function()
+                return os.getenv("XDG_SESSION_TYPE") == "x11"
+            end,
+        },
+        {
+            Command = "nvidia-smi",
+            Description = "NVIDIA GPU monitoring",
+            TestCommand = "nvidia-smi -L",
+            Packages = {
+                pacman = "nvidia-utils",
+            },
+            When = function()
+                return Config.GPU ~= nil and Config.GPU.Driver == "nvidia"
+            end,
+        },
+    })
+
+    if not DependenciesResult.Success then
+        os.exit(1, true)
+        return
+    end
+
+    package.loaded["helpers.dependency_check"] = nil
+end
+collectgarbage("collect")
+
 require("cairo")
 CacheDir = HomePath() .. ".cache/conky-Anxiety/"
 
 local widgetLoader = require("loader.widget_loader"):new()
+
+CopyToClipboard("ogog")
+
 
 --- Refreshes system data and renders the enabled widgets into the Conky surface.
 --- @diagnostic disable-next-line: lowercase-global

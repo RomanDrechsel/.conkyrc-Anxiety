@@ -1,4 +1,4 @@
---- Built-in default user configuration.
+--- @alias GPUDriver "nvidia"|"amd" available GPU manufacturers
 
 --- @class ClockConfig
 --- @field Enabled? boolean display clock widget?
@@ -30,7 +30,7 @@
 --- @field PowerConsumptionPrecision? integer number of decimals to display power consumption, default is 2
 --- @field PowerConsumptionPercentagePrecision? integer number of decimals to display power consumption percentage, default is 1
 --- @field FanSpeedPrecision? integer number of decimals to display fan speed (in percent), default is 2
---- @field Driver? string 'nvidia' or 'amd', other manufacturers are not supported
+--- @field Driver GPUDriver 'nvidia' or 'amd', other manufacturers are not supported
 --- @field VideoCardNameOverride? string display as video card name, if nil or empty, an attempt will be made to determine the name
 --- @field AMDGPUAddress? string optional PCI address of the AMD GPU to monitor - e.g. '0000:01:00.0'. If nil, the first supported AMD GPU is selected automatically
 --- @field LineGraphMaxSamples? integer how many samples to store for the line graph, overrides Theme.LineGraph.MaxSamples and Config.LineGraph.MaxSamples

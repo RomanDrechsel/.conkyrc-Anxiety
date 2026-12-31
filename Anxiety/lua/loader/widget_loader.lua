@@ -130,6 +130,10 @@ function WidgetLoader:Display(cr, y, height)
             y = (widget.Display(widget.Instance, cr, y) + (Theme.Padding or 0)) or y
         end
     end
+
+    Popup:DrawAll(cr)
+    Popup:UpdateAll()
+
     return y
 end
 
