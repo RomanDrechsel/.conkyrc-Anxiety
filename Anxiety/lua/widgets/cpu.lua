@@ -183,7 +183,11 @@ local function readTemperatureAttribute(path)
 
     local value = file:read("*l")
     file:close()
-    return value and value:match("^%s*(.-)%s*$") or nil
+    if value then
+        value = Trim(value)
+        --- @cast value string|nil
+    end
+    return value or nil
 end
 
 --- Reads a temperature in millidegrees Celsius and normalizes it to Celsius.

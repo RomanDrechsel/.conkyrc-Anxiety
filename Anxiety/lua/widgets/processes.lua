@@ -1,9 +1,10 @@
---- @diagnostic disable: unused-local
 --- ProcessInfos
 --- @class ProcessInfo
 --- @field PID number Process ID.
+--- @field Executable string Full path to executable.
 --- @field Name string Process name.
---- @field CPU number CPU usage in percent.
+--- @field CPU number CPU usage of this one core in percent
+--- @field CPUNormalized number CPU usage in percent, normalized for all cores.
 --- @field Memory number Resident memory in bytes.
 
 --- ColumnInfo
@@ -19,9 +20,10 @@
 --- @field CPU Column left-edge X-Coodinate and width of process-cpu column
 --- @field Mem Column left-edge X-Coodinate and width of process-memory column
 
+--- @alias ProcessProperty "Name"|"Executable"|"PID" -- process properties, that can be copied to clipboard
+
 --- Displays the highest-ranked processes reported by Conky.
 --- @class Processes : IWidget
---- @field private _clicksRegistered boolean Whether the widget has registered click events
 --- @field private _processes ProcessInfo[] List of process-data if Config.Processes.UseConkyNative is false
 --- @field private _lastSnapshot ProcessInfo[]|nil Last processed sample.
 --- @field private _cpuStats CPUStats CPU statistics service.
@@ -30,6 +32,7 @@
 --- @field private _numProcesses integer|nil Number of processes to show
 --- @field private _initializationTime integer Initialization timestamp
 --- @field private _initializationTimeout integer Maximum initialization time in seconds, after that, an error message will be displayed instead of loading message
+--- @field private _rowClickHandlers table<ProcessProperty, string>[] handlers of registered clickAreas for each process-row
 Processes = {}
 Processes.__index = Processes
 
@@ -38,7 +41,6 @@ Processes.__index = Processes
 --- @return Processes instance
 function Processes:new(services)
     return setmetatable({
-        _clicksRegistered = false,
         _processes = {},
         _lastSnapshot = nil,
         _cpuStats = services.CPUStats,
@@ -47,6 +49,7 @@ function Processes:new(services)
         _numProcesses = nil,
         _initializationTime = os.time(),
         _initializationTimeout = math.max(5, (Config.Processes.UpdateInterval or 2) * 3),
+        _rowClickHandlers = {},
     }, self)
 end
 
@@ -118,19 +121,43 @@ function Processes:Display(cr, y)
                 end
                 txt_name = TrimTextToWidth(cr, Trim(process.Name), self._columns.Name.X2 - self._columns.Name.X1, "…", self._dataFont, true)
             else
+                txt_name = txt_name:match("([^/]+)$")
                 if self._columns.Name.MaxChars then
                     txt_name = txt_name:sub(1, self._columns.Name.MaxChars)
                 end
                 txt_name = TrimTextToWidth(cr, Trim(process.Name), self._columns.Name.X2 - self._columns.Name.X1, "…")
             end
             txt_pid = tostring(process.PID)
-            txt_cpu = FormatPercentage(process.CPU, Config.Processes.CPUPrecisions)
+            txt_cpu = FormatPercentage(Config.Processes and Config.Processes.NormalizeCPUUsage ~= false and process.CPU or process.CPUNormalized, Config.Processes.CPUPrecisions)
             txt_mem = FormatBytes(process.Memory, Config.Processes.MemoryPrecisions or 1)
         end
 
-        -- WIP: unregister old values ans register new ones
+        local register = false
+        if not self._rowClickHandlers[i] then
+            self._rowClickHandlers[i] = {}
+            register = true
+        end
+
         bbName = Draw:LeftText(cr, txt_name, y)
+        if register then
+            local bbCellName = BoundingBox:new(self._columns.Name.X1, y, self._columns.Name.X2 - self._columns.Name.X1, bbName.Height)
+            local handler = MouseManager:Register(bbCellName, function(event)
+                return CopyToClipboard(self:_getProcessProperty(i, "Executable"), event)
+            end)
+            if handler then
+                self._rowClickHandlers[i].Name = handler
+            end
+        end
         bbPID = Draw:RightText(cr, txt_pid, y, Theme.MarginX + self._columns.PID.X2)
+        if register then
+            local bbCellPID = BoundingBox:new(self._columns.PID.X1, y, self._columns.PID.X2 - self._columns.PID.X1, bbPID.Height)
+            local handler = MouseManager:Register(bbCellPID, function(event)
+                return CopyToClipboard(self:_getProcessProperty(i, "PID"), event)
+            end)
+            if handler then
+                self._rowClickHandlers[i].PID = handler
+            end
+        end
         bbCPU = Draw:RightText(cr, txt_cpu, y, Theme.MarginX + self._columns.CPU.X2)
         bbMem = Draw:RightText(cr, txt_mem, y, Theme.MarginX + self._columns.Mem.X2)
         y = BoundingBox:GetBottom(bbName, bbPID, bbCPU, bbMem)
@@ -162,10 +189,9 @@ function Processes:Update(cr)
     local sortFields = { CPU = "CPU", pcpu = "CPU", Memory = "Memory", rss = "Memory", PID = "PID", pid = "PID", Name = "Name", comm = "Name" }
     local sort = sortFields[Config.Processes.SortBy or "CPU"] or "CPU"
     local descending = Config.Processes.Descending ~= false
-    local multiplier = Config.Processes and Config.Processes.NormalizeCPUUsage ~= false and 1 or self._cpuStats.CPUCount
     local processes = {}
     for _, process in ipairs(self._cpuStats.Processes) do
-        processes[#processes+1] = { PID = process.PID, Name = process.Name, Memory = process.Memory, CPU = process.CPU * multiplier }
+        processes[#processes+1] = process
     end
     table.sort(processes, function(a, b)
         if a[sort] == b[sort] then
@@ -189,6 +215,9 @@ function Processes:GetDefinition()
         ConfigName = "Processes",
         Services = {
             "CPUStats",
+        },
+        Dependencies = {
+            "helpers.popup",
         },
     }
 end
@@ -290,6 +319,32 @@ function Processes:_calcColumnsProportionalFont()
             X2 = Theme.MarginX + column_width_processes + (4 * column_width),
         },
     }
+end
+
+--- returns an property of the process in the given line.
+--- @private
+--- @param line integer Line number of the process.
+--- @param field ProcessProperty property to get. @see ProcessProperty
+--- @return string|nil property value of the property. @see ProcessProperty
+function Processes:_getProcessProperty(line, field)
+    if line < 1 or line > #self._processes then
+        return nil
+    end
+
+    local process = self._processes[line]
+    if not process then
+        return nil
+    end
+
+    local value = process[field]
+    if field == "Executable" and (IsEmpty(value) or value == "-") then
+        value = process["Name"]
+    end
+
+    if field == "Executable" and Config.Processes.TrimPaths ~= false then
+        value = string.gsub(value, ".*/", "")
+    end
+    return value
 end
 
 --- Returns the current CPU measurement status.

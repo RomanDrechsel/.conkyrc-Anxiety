@@ -98,9 +98,6 @@ CacheDir = HomePath() .. ".cache/conky-Anxiety/"
 
 local widgetLoader = require("loader.widget_loader"):new()
 
-CopyToClipboard("ogog")
-
-
 --- Refreshes system data and renders the enabled widgets into the Conky surface.
 --- @diagnostic disable-next-line: lowercase-global
 function conky_pre()

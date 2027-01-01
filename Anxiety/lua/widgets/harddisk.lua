@@ -100,6 +100,7 @@ function Disk:GetDefinition()
         Dependencies = {
             "graphs.graphstyle",
             "graphs.bargraph",
+            "helpers.popup",
         },
         Services = {
             "Storage",

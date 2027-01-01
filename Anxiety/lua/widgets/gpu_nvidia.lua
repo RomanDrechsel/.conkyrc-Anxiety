@@ -116,6 +116,7 @@ function GPU_Nvidia:GetDefinition()
         Dependencies = {
             "graphs.graphstyle",
             "graphs.linegraph",
+            "helpers.popup",
         },
     }
 end
@@ -227,7 +228,7 @@ function GPU_Nvidia:_readMeasurements(refreshStatic)
 
     if type(output) == "string" and output ~= "" then
         for field in (output .. ","):gmatch("(.-),") do
-            fields[#fields+1] = field:match("^%s*(.-)%s*$")
+            fields[#fields+1] = Trim(field) or ""
         end
     end
 

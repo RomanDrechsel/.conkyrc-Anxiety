@@ -160,6 +160,7 @@ function GPU_AMD:GetDefinition()
         Dependencies = {
             "graphs.graphstyle",
             "graphs.linegraph",
+            "helpers.popup",
         },
     }
 end
@@ -386,8 +387,9 @@ function GPU_AMD:_readFile(path)
     if not value then
         return nil
     end
-    value = value:match("^%s*(.-)%s*$")
-    return value ~= "" and value or nil
+    value = Trim(value)
+    --- @cast value string|nil
+    return not IsEmpty(value) and value or nil
 end
 
 --- Reads a finite numeric value from a sysfs file.

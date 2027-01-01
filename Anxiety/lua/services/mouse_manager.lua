@@ -5,7 +5,7 @@
 --- @field Box BoundingBox
 --- @field OnClick MouseClickAction
 
---- @type table<"mouse_up", boolean>
+--- @type table<"button_up", boolean>
 local supportedEventTypes = {
     -- button_down = true,
     button_up = true,

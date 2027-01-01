@@ -4,13 +4,6 @@ function Log(str)
     print(((Config and Config.LogPrefix) or "") .. VarDump(false, str))
 end
 
---- Converts a value to text and removes surrounding whitespace.
---- @param s any Value to convert to text.
---- @return string text
-function Trim(s)
-    return tostring(s):match("^%s*(.-)%s*$")
-end
-
 --- Checks whether a value is nil or an empty string.
 --- @param value any Value to check.
 --- @return boolean empty
@@ -339,25 +332,15 @@ function ReadNumberFromFile(file, default)
     return default
 end
 
---- Removes surrounding whitespace.
+--- Removes surrounding whitespace from a value.
 --- @param value any Value to trim.
---- @return string|nil trimmed
+--- @return string|nil trimmed The trimmed string or nil for unsupported types.
 function Trim(value)
-    if type(value) == "number" then
-        value = tostring(value)
-    end
-
-    if type(value) ~= "string" then
+    if value == nil or type(value) == "table" then
         return nil
     end
 
-    value = value:match("^%s*(.-)%s*$")
-
-    if value ~= "" then
-        return value
-    end
-
-    return nil
+    return tostring(value):match("^%s*(.-)%s*$")
 end
 
 --- Parses a value to a boolean
@@ -383,7 +366,7 @@ end
 --- Converts multiple values into a diagnostic string recursively.
 --- @param print_output boolean|nil Prints the string unless explicitly set to false.
 --- @param ... any Values to process.
---- @return string|nil text
+--- @return string text
 function VarDump(print_output, ...)
     --- @type table<table, boolean>
     local visited = {}
@@ -426,7 +409,9 @@ function VarDump(print_output, ...)
 
     for i = 1, select("#", ...) do
         local value = select(i, ...)
-        if type(value) ~= "table" then
+        if value == nil then
+            parts[#parts+1] = "nil"
+        elseif type(value) ~= "table" then
             parts[#parts+1] = tostring(value)
         else
             parts[#parts+1] = dump(select(i, ...))
@@ -436,6 +421,7 @@ function VarDump(print_output, ...)
     local text = table.concat(parts, "\n")
     if print_output ~= false then
         print(text)
+        return ""
     else
         return text
     end
@@ -631,10 +617,14 @@ function Clamp(value, low, high)
 end
 
 --- Copies text to the system clipboard under X11 or Wayland.
---- @param value string|number|number Text or value to copy.
+--- @param value string|number|nil Text or value to copy.
 --- @param event ConkyMouseEvent|nil if set, a popup is displayed on the mouse position.
 --- @return boolean success Whether the text was successfully copied.
 function CopyToClipboard(value, event)
+    if event and event.type ~= "button_up" then
+        return false
+    end
+
     if IsEmpty(value) then
         return false
     end

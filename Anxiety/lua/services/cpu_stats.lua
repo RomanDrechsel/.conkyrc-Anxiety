@@ -2,7 +2,9 @@
 --- @class ProcessSample
 --- @field Ticks integer Cumulative user and system CPU ticks.
 --- @field Start string Process start time in clock ticks.
---- @field Name string Process name or executable path.
+--- @field Name string Process name
+--- @field Comm string Original kernel process name.
+--- @field Executable string Process executable path.
 --- @field Memory integer Resident memory usage in bytes.
 
 --- Reads aggregate and per-CPU counters without counting guest time twice.
@@ -59,9 +61,8 @@ local function readProcess(pid)
 end
 
 --- Enumerates processes once; ps supplies names and RSS, not CPU percentages.
---- @param trimPaths boolean? Whether to trim executable paths.
 --- @return ProcessSample[]? samples Process samples, or nil on error.
-local function readProcesses(trimPaths)
+local function readProcesses()
     local output = ReadCli("LC_ALL=C ps -ww -eo pid=,rss=,exe= 2>/dev/null")
     if type(output) ~= "string" or output == "" then
         return nil
@@ -72,14 +73,24 @@ local function readProcesses(trimPaths)
         if pid and rss then
             local sample = readProcess(pid)
             if sample then
-                exe = (exe or ""):match("^%s*(.-)%s*$")
-                -- /proc supplies the name if the executable path is unavailable.
-                local name = exe ~= "" and exe ~= "-" and exe or sample.Name
-                if trimPaths then
-                    name = name:match("([^/]+)$") or name
-                end
-                sample.Name = name
+                sample.Comm = sample.Name
                 sample.Memory = tonumber(rss) * 1024
+                sample.Executable = Trim(exe) or ""
+                if sample.Executable == "-" then
+                    sample.Executable = ""
+                end
+                if not IsEmpty(sample.Executable) then
+                    sample.Name = sample.Executable:match("([^/]+)$")
+                end
+
+                if IsEmpty(sample.Name) or sample.Name == "-" then
+                    sample.Name = "unknown"
+                end
+
+                if IsEmpty(sample.Executable) then
+                    sample.Executable = sample.Name
+                end
+
                 samples[tonumber(pid)] = sample
             end
         end
@@ -93,10 +104,10 @@ end
 --- @field CPUCount integer Number of logical CPUs.
 --- @field CoreIndices integer[] Available CPU core indices.
 --- @field Usage table<integer, number> CPU utilization by index.
+--- @field Processes ProcessInfo[] Process information.
 --- @field private _sampleProcesses boolean Whether process statistics are collected.
 --- @field private _enabled boolean Whether statistics collection is enabled.
 --- @field private _timer Timer|nil Update interval timer.
---- @field private _trimPaths boolean Whether executable paths are shortened.
 local CPUStats = {}
 CPUStats.__index = CPUStats
 
@@ -118,7 +129,6 @@ function CPUStats:new()
         local sampleCPU = cpu.Enabled ~= false and cpu.UseConkyNative ~= true
         instance._enabled = sampleCPU or instance._sampleProcesses
         instance._timer = instance._sampleProcesses and Timer:new(processes.UpdateInterval or 2, true) or nil
-        instance._trimPaths = processes.TrimPaths ~= false
         local _, count = readCPUs()
         instance.CPUCount = math.max(1, count)
         instance._previous = nil
@@ -149,9 +159,9 @@ function CPUStats:Update()
         self.Processes = {}
         return
     end
-    local processes = self._sampleProcesses and readProcesses(self._trimPaths) or nil
+    local processes = self._sampleProcesses and readProcesses() or nil
     local previous = self._previous
-    local usage, ranked = {}, {}
+    local usage, ranked = {}, {}  --- @cast ranked ProcessInfo[]
     if previous and count == self.CPUCount then
         for index, sample in pairs(samples) do
             local old = previous[index]
@@ -168,7 +178,8 @@ function CPUStats:Update()
             for pid, sample in pairs(processes) do
                 local old = self._previousProcesses[pid]
                 if old and old.Start == sample.Start and sample.Ticks >= old.Ticks then
-                    ranked[#ranked+1] = { PID = pid, Name = sample.Name, Memory = sample.Memory, CPU = 100 * (sample.Ticks - old.Ticks) / totalDelta }
+                    local cpu = 100 * (sample.Ticks - old.Ticks) / totalDelta
+                    ranked[#ranked+1] = { PID = pid, Name = sample.Name, Executable = sample.Executable, Memory = sample.Memory, CPU = cpu, CPUNormalized = cpu * self.CPUCount }
                 end
             end
         end

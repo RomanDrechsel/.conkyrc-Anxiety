@@ -162,6 +162,7 @@ function NET:GetDefinition()
         Dependencies = {
             "graphs.graphstyle",
             "graphs.linegraph",
+            "helpers.popup",
         },
     }
 end
